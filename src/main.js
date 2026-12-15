@@ -37,12 +37,23 @@ const game = new Phaser.Game({
   callbacks: { preBoot: (g) => { const { settings, direct } = loadSettings(); g.settings = settings; g.direct = direct; } },      // map + bot chosen in the lobby (or in the address)
 });
 
-const resize = () => { if (isPortrait()) return;   // keep the landscape game as it is while the phone is upright
-  const f = fit(); game.scale.resize(f.w, f.h); game.scale.setZoom(f.zoom); };
+// Re-measure the screen. Entering fullscreen makes browsers report a few in-between sizes (sometimes 0, sometimes the old size, with the final one arriving late and without
+// another resize event), so: ignore silly sizes, only resize when the size really changed, wait for it to settle, and check again a little later.
+let settle = 0;
+const apply = () => {
+  if (isPortrait() || window.innerWidth < 200 || window.innerHeight < 120) return;      // upright phone or a half-finished fullscreen switch: keep the game as it is
+  const f = fit(), sc = game.scale;
+  if (f.w === sc.width && f.h === sc.height && Math.abs(f.zoom - sc.zoom) < 1e-6) return;
+  sc.resize(f.w, f.h); sc.setZoom(f.zoom);
+};
+const resize = () => { clearTimeout(settle); settle = setTimeout(apply, 120); };
+const resizeSoon = () => { resize(); setTimeout(apply, 450); setTimeout(apply, 1100); };
 window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+window.addEventListener('orientationchange', () => setTimeout(apply, 200));
+document.addEventListener('fullscreenchange', resizeSoon); document.addEventListener('webkitfullscreenchange', resizeSoon);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 window.RUCKUS = game; // handy for debugging in the browser console
-game.refit = resize;   // re-measure the arena (used when an online match starts or ends)
+game.refit = apply;   // re-measure the arena (used when an online match starts or ends)
 
 // Fullscreen: browsers only allow it from a tap/click/key, so it kicks in on the first one (then locks to landscape where supported).
 // iPhone Safari has no fullscreen for web pages: there, "Add to Home Screen" opens the game fullscreen (see the meta tags in index.html).
