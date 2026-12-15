@@ -6,7 +6,7 @@ canvas{image-rendering:pixelated;background:#cfe3ef;border-bottom:2px solid #3b4
 <script type="module">
 import { StickmanRenderer, solvePose } from '../src/character/Rig.js';
 import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose } from '../src/character/Poses.js';
-const R = new StickmanRenderer(), Z = 3, out = document.getElementById('out');
+let R = new StickmanRenderer(), Z = 3; const out = document.getElementById('out');
 function row(title, poses) {
   const h = document.createElement('h3'); h.textContent = title; out.appendChild(h);
   const d = document.createElement('div'); d.className = 'row'; out.appendChild(d);
@@ -16,6 +16,8 @@ function row(title, poses) {
   }
 }
 const N = 8, ph = (i) => i / N;
+const params = new URLSearchParams(location.search);
+if (params.has('thick')) R = new StickmanRenderer({ thick: +params.get('thick'), headMul: +(params.get('head') || 1) });
 row('idle: breathed out / in', [idlePose(0), idlePose(0.5), idlePose(1)]);
 row('walk (8 phases)', Array.from({ length: N }, (_, i) => walkPose(ph(i))));
 row('run (8 phases)', Array.from({ length: N }, (_, i) => runPose(ph(i))));

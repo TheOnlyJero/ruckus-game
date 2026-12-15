@@ -9,7 +9,7 @@ export const FLOOR_Y = 130;            // top of the floor
 
 // The stickman is drawn live from a rig (src/character), so its size is just a number.
 // CHARACTER_SCALE 1 = the full 64px design, 0.7 = about 36 px tall on a 180 px screen.
-export const CHARACTER = { scale: 0.7, frame: 48, feetRow: 45 };
+export const CHARACTER = { scale: 0.7, frame: 48, feetRow: 45, thick: 1.5, headMul: 1.15 }; // thick/headMul: chunkier limbs and head so he keeps the full-size look
 
 export const PLAYER = {
   walkSpeed: 48,        // px/s at a gentle stick push

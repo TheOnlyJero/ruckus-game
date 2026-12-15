@@ -46,7 +46,8 @@ export function solvePose(p) {
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
 export class StickmanRenderer {
-  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6 } = {}) {
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1 } = {}) {
+    this.thick = thick; this.headMul = headMul;
     this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
     this.cvFar = mk(); this.cvNear = mk();
@@ -61,7 +62,7 @@ export class StickmanRenderer {
   }
 
   stroke(ctx, pts, w) {
-    ctx.lineWidth = w * this.S * this.K; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = w * this.thick * this.S * this.K; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); pts.forEach((q, i) => { const m = this.map(q); i ? ctx.lineTo(m[0], m[1]) : ctx.moveTo(m[0], m[1]); }); ctx.stroke();
   }
 
@@ -77,7 +78,7 @@ export class StickmanRenderer {
     this.stroke(n, [J.hip, J.shoulder], D.torsoW);
     this.stroke(n, [J.arms[0].root, J.arms[0].elbow, J.arms[0].hand], D.armW[0]);
     this.stroke(n, [J.head, J.shoulder], D.neckW);
-    const h = this.map(J.head); n.beginPath(); n.arc(h[0], h[1], D.headR * this.S * K, 0, Math.PI * 2); n.fill();
+    const h = this.map(J.head); n.beginPath(); n.arc(h[0], h[1], D.headR * this.headMul * this.S * K, 0, Math.PI * 2); n.fill();
 
     const far = this.cxFar.getImageData(0, 0, F * K, F * K).data, near = this.cxNear.getImageData(0, 0, F * K, F * K).data;
     const o = this.out.data, W = F * K, need = (K * K * 255) / 2;
