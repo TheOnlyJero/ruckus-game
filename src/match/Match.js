@@ -121,12 +121,13 @@ export class Match {
       this.koT += rdt; this.vic.update(rdt);
       if (this.koT > 1.0) {
         if (this.pressed) this.rematch();
-        else if (this.recolorKey) this.vic.recolor();
+        else if (this.lobbyKey) this.toLobby();
       }
     }
   }
 
   rematch() { if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
+  toLobby() { if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.start('LobbyScene'); }
   leave() { const t = this.s.touch; t.onTap = null; t.show(true); }
 
   knockOut(f) {

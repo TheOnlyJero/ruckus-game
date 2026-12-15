@@ -1,0 +1,21 @@
+// What the lobby lets you choose besides your colour (the colour is remembered by characters.js). Remembered between visits.
+// Opening the game with ?stage=... or ?bot=... skips the lobby and starts a match straight away (handy for testing). Those values are not saved.
+export const MAPS = [
+  { id: 'chamber', name: 'CHAMBER' },
+  { id: 'desert', name: 'DESERT' },
+  { id: 'scorched', name: 'SCORCHED' },
+];
+export const BOTS = ['easy', 'normal', 'hard', 'dummy'];
+const KEY = 'ruckus_menu';
+
+export function loadSettings() {
+  const q = new URLSearchParams(location.search), s = { stage: 'chamber', bot: 'normal' };
+  try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* private mode: defaults */ }
+  if (!MAPS.some((m) => m.id === s.stage)) s.stage = 'chamber';
+  if (!BOTS.includes(s.bot)) s.bot = 'normal';
+  const direct = q.has('stage') || q.has('bot');
+  if (q.has('stage')) s.stage = q.get('stage');
+  if (q.has('bot')) s.bot = q.get('bot');
+  return { settings: s, direct };
+}
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ stage: s.stage, bot: s.bot })); } catch (e) { /* ignore */ } }

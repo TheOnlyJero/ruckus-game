@@ -13,7 +13,7 @@ const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 /**
  * The win screen: a neon speed-line sky, a "#1 CHAMPION" banner, the winner dropping in and doing the victory dance of their
- * character (data in characters.js), the winner's stats and the REMATCH / COLOR buttons. Everything is pixel art on the game grid.
+ * character (data in characters.js), the winner's stats and the REMATCH / BACK TO LOBBY buttons. Everything is pixel art on the game grid.
  */
 export class Victory {
   constructor(scene, match, winner) {
@@ -92,17 +92,15 @@ export class Victory {
     lines.forEach((l, i) => add(scene.add.image(17, H - 49 + i * 13, pixelText(scene, l, WHITE, 2, 0)).setOrigin(0, 0).setDepth(D + 22)));
 
     // --- buttons (bottom right) ---
-    this.btn = { rematch: { x: W - 108, y: H - 48, w: 100, h: 18 }, color: { x: W - 108, y: H - 26, w: 100, h: 18 } };
-    const mk = (b, fill, edge, label, tx) => {
+    this.btn = { rematch: { x: W - 136, y: H - 48, w: 128, h: 18 }, lobby: { x: W - 136, y: H - 26, w: 128, h: 18 } };
+    const mk = (b, fill, edge, label) => {
       add(scene.add.rectangle(b.x, b.y + 2, b.w, b.h, edge).setOrigin(0, 0).setDepth(D + 20));
       const r = add(scene.add.rectangle(b.x, b.y, b.w, b.h, fill).setOrigin(0, 0).setDepth(D + 21));
-      add(scene.add.image(b.x + tx, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0, 0.5).setDepth(D + 22));
+      add(scene.add.image(b.x + b.w / 2, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0.5, 0.5).setDepth(D + 22));
       return r;
     };
-    this.rBtn = mk(this.btn.rematch, 0xffec28, 0xa88a00, 'REMATCH', 22);
-    this.cBtn = mk(this.btn.color, 0xcdb9ff, 0x6a58b0, 'COLOR', 22);
-    this.swatch = add(scene.add.rectangle(this.btn.color.x + 5, this.btn.color.y + 4, 11, 11, 0).setOrigin(0, 0).setDepth(D + 22).setStrokeStyle(1, 0x140a30));
-    this.paintSwatch();
+    this.rBtn = mk(this.btn.rematch, 0xffec28, 0xa88a00, 'REMATCH');
+    this.lBtn = mk(this.btn.lobby, 0xcdb9ff, 0x6a58b0, 'BACK TO LOBBY');
     this.hint = add(scene.add.image(this.btn.rematch.x - 4, H - 48 + 9, pixelText(scene, '<', WHITE, 2, 0)).setOrigin(1, 0.5).setDepth(D + 22).setVisible(false));
 
     // --- confetti ---
@@ -113,8 +111,6 @@ export class Victory {
     this.conf.forEach((q) => q.r.setVisible(false));
     scene.tweens.add({ targets: this.bg, alpha: 1, duration: 220 });
   }
-
-  paintSwatch() { const c = this.s.player.colors.near; this.swatch.setFillStyle((c[0] << 16) | (c[1] << 8) | c[2]); }
 
   drawActor(t) {
     const v = this.w.character.victory(t), p = { ...v.pose };
@@ -145,11 +141,6 @@ export class Victory {
   /** a tap at (fx, fy) = fractions of the screen */
   tap(fx, fy) {
     const x = fx * this.W, y = fy * this.H, hit = (b) => x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 2 && y <= b.y + b.h + 4;
-    if (hit(this.btn.rematch)) this.m.rematch(); else if (hit(this.btn.color)) this.recolor();
-  }
-
-  recolor() {
-    this.s.recolor(); this.s.sfx.play('color'); this.rend.colors = this.w.colors; this.paintSwatch();
-    this.s.tweens.add({ targets: this.cBtn, scaleY: { from: 0.8, to: 1 }, duration: 120 });
+    if (hit(this.btn.rematch)) this.m.rematch(); else if (hit(this.btn.lobby)) this.m.toLobby();
   }
 }

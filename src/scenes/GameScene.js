@@ -6,7 +6,7 @@ import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain } from '../ai/Brain.js';
-import { SKINS, savedSkin, saveSkin } from '../character/characters.js';
+import { SKINS, savedSkin } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 import { Sfx } from '../audio/Sfx.js';
@@ -27,8 +27,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    const name = new URLSearchParams(location.search).get('stage');
-    const st = STAGES[name] || STAGES[DEFAULT_STAGE];
+    const st = STAGES[this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // chosen in the lobby (or ?stage= in the address)
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
@@ -89,7 +88,7 @@ export class GameScene extends Phaser.Scene {
 
     // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
-    const which = new URLSearchParams(location.search).get('bot') || 'normal';
+    const which = this.game.settings.bot || 'normal';
     this.brain = which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     this.skinIx = savedSkin();                                         // your colour (remembered); the opponent gets another one
     this.botSkinIx = [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
@@ -129,7 +128,7 @@ export class GameScene extends Phaser.Scene {
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
     this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || this.keyboard.hitPressed || this.keyboard.jumpPressed);
-    this.match.recolorKey = over && this.keyboard.guardPressed;
+    this.match.lobbyKey = over && this.keyboard.guardPressed;
     this.brain.think(p2, p1, dt, this.arena);
     p1.step([this.touch, this.keyboard], dt);
     p2.step([this.brain], dt);
@@ -140,12 +139,6 @@ export class GameScene extends Phaser.Scene {
 
   /** freeze the fight for `sec` real seconds (a hit's weight) */
   hitStop(sec) { this.freezeT = Math.max(this.freezeT, sec); }
-
-  /** next colour for you (skips the opponent's) */
-  recolor() {
-    do { this.skinIx = (this.skinIx + 1) % SKINS.length; } while (this.skinIx === this.botSkinIx);
-    saveSkin(this.skinIx); this.player.setColors(SKINS[this.skinIx]);
-  }
 
   /** slow motion for the whole game (1 = normal) */
   setSlow(f) { this.slow = f; this.sfx.slow = f; this.physics.world.timeScale = 1 / f; this.tweens.timeScale = f; this.time.timeScale = f; }

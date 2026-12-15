@@ -25,8 +25,8 @@ On GitHub Pages it runs straight from the `main` branch.
 - `tools/pose-lab.html`: preview every pose
 - `src/audio/`: sound (see Audio below). `tools/sound-lab.html` plays every sound; `node tools/audio/check_sounds.mjs` checks them and writes WAVs
 - `src/levels/arena.js`: the stage (platforms, blast zones, spawns)
-- `src/levels/desert.js`: draws the desert stage at runtime, sized to the screen (uses `vendor/pixel.js`). `node tools/world/preview_desert.mjs` renders previews to /tmp. Play it with `?stage=desert` (open stage: walk off a side and you lose a stock).
-- `src/levels/scorched.js`: the scorched plaza (pillars, lava, animated fire), drawn at runtime like the desert. Play it with `?stage=scorched`. The fire is redrawn ~12x a second onto its own layer.
+- `src/levels/desert.js`: draws the desert stage at runtime, sized to the screen (uses `vendor/pixel.js`). `node tools/world/preview_desert.mjs` renders previews to /tmp. Pick it in the lobby, or `?stage=desert` (open stage: walk off a side and you lose a stock).
+- `src/levels/scorched.js`: the scorched plaza (pillars, lava, animated fire), drawn at runtime like the desert. Pick it in the lobby, or `?stage=scorched`. The fire is redrawn ~12x a second onto its own layer.
 - Clouds can be tinted per stage: set `cloudTint: 0xRRGGBB` on the stage in `src/levels/arena.js` (the sprites are multiplied by it), or call `scene.clouds.setTint(0xRRGGBB)` at runtime (`null` clears it).
 - `tools/world/make_clouds.js`: generates the low-poly cloud sprites into `assets/world/clouds/` (drawn by `src/levels/clouds.js` on stages with `clouds: true`, desert only for now).
 - `tools/world/make_background.py`: draws the white chamber tile and the shaded floor tile
@@ -42,19 +42,26 @@ Small steps, always playable, mobile and PC both, no systems before they are nee
 ## Pixel rules
 The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3x phone that is 1.33 CSS px per game pixel), so every pixel is the same size. Never scale sprites by fractions. Place everything on whole pixels.
 
+## Lobby
+
+- The game opens in the lobby (`src/scenes/LobbyScene.js`), laid out like a battle-game lobby: your fighter in the middle on a glowing pad, the MAP card (top left, with a picture of the stage), the COLOR locker (top right, 8 colours), and bottom left the BOT difficulty and the big READY button. The room behind is the white test chamber.
+- Mouse / touch: tap anything. PC keys: left / right = map, W / S (or up / down) = colour, B = bot, Enter / J / X / Space = READY.
+- The choices are remembered (`src/menu/settings.js`; the colour in `characters.js`). Map previews are drawn by code once, at a quarter of the stage size.
+- `?stage=desert&bot=hard` in the address skips the lobby and starts that match straight away (not saved). To add a map: a new entry in `STAGES` (`levels/arena.js`) and in `MAPS` (`menu/settings.js`).
+
 ## Match and bot
 
 - You (P1, black) fight a bot (teal). Both can be hurt: every hit adds damage %, and the higher the %, the farther you fly. Leave the screen and you lose a stock (3 stocks each).
 - Flow: READY? / FIGHT! intro, slow-motion KO with a burst at the edge, respawn with a short blink, final K.O. and a results screen (hits, best combo, damage). Press hit (or J / X / Space) to rematch.
-- The bot uses the same moves as you. Difficulty: `?bot=easy`, `?bot=normal` (default), `?bot=hard`, or `?bot=dummy` for a punching bag. Example: `?stage=desert&bot=hard`.
+- The bot uses the same moves as you. Difficulty (lobby, or `?bot=` in the address): easy, normal (default), hard, or dummy for a punching bag.
 - Code: `src/entities/Fighter.js` (one class for both fighters), `src/ai/Brain.js`, `src/match/Match.js`.
 
 ## Game feel, characters and the win screen
 
 - Every hit freezes the fight for a blink (hit-stop). Finishers, long combos and damaged victims freeze longer and shake the screen more.
 - Characters are data on one shared skeleton (`src/character/characters.js`): skins, stats (speed, jump, weight, power) and a victory dance. A new character is a new entry, not new animation files.
-- Your colour is remembered. Change it on the win screen with the COLOR button (tap, or K / C on PC).
-- Win screen (`src/match/Victory.js`): neon speed lines, a "1 CHAMPION" banner, the winner drops in and does their victory dance, stats, REMATCH (tap, or J / X / Space).
+- Your colour is remembered; you pick it in the lobby.
+- Win screen (`src/match/Victory.js`): neon speed lines, a "1 CHAMPION" banner, the winner drops in and does their victory dance, stats, REMATCH (tap, or J / X / Space) and BACK TO LOBBY (tap, or K / C).
 
 ## Audio
 

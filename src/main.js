@@ -1,5 +1,7 @@
 import { GAME_WIDTH, GAME_HEIGHT, BG_COLOR } from './config.js';
 import { GameScene } from './scenes/GameScene.js';
+import { LobbyScene } from './scenes/LobbyScene.js';
+import { loadSettings } from './menu/settings.js';
 
 // The arena IS the screen. The zoom is a whole number of DEVICE pixels (so every game pixel is an exact block of
 // screen pixels) and the game size is whatever that zoom needs to cover the whole screen, so there are no bars.
@@ -25,7 +27,8 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.NONE, zoom: f0.zoom },
   input: { activePointers: 4 },   // multi-touch: up to 4 fingers at once
   physics: { default: 'arcade', arcade: { gravity: { y: 0 } } },
-  scene: [GameScene],
+  scene: [LobbyScene, GameScene],      // the lobby comes first; READY starts the match, BACK TO LOBBY on the win screen comes back
+  callbacks: { preBoot: (g) => { const { settings, direct } = loadSettings(); g.settings = settings; g.direct = direct; } },      // map + bot chosen in the lobby (or in the address)
 });
 
 const resize = () => { if (isPortrait()) return;   // keep the landscape game as it is while the phone is upright

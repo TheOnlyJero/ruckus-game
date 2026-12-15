@@ -1,0 +1,227 @@
+import { FLOOR_H } from '../levels/arena.js';
+import { buildDesert } from '../levels/desert.js';
+import { buildScorched } from '../levels/scorched.js';
+import { pixelText } from '../ui/PixelText.js';
+import { StickmanAnimator } from '../character/StickmanAnimator.js';
+import { SKINS, savedSkin, saveSkin } from '../character/characters.js';
+import { TouchControls } from '../input/TouchControls.js';
+import { Sfx } from '../audio/Sfx.js';
+import { MAPS, BOTS, saveSettings } from '../menu/settings.js';
+
+const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52];
+const INK = 0x14121a, PANEL = 0x120a30, T = 24, M = 10;          // T: wall tile size, M: margin
+const THUMB_W = 120, THUMB_H = 68;                              // map preview: a 480x270 stage at a quarter of the size
+
+/**
+ * The lobby, laid out like a battle-game lobby: your fighter in the middle on a glowing pad, the map card on the left, the colour locker
+ * on the right, the bot and the big READY button bottom left. The room behind is the white test chamber.
+ * Mouse / touch: tap things. Keyboard: left / right = map, up / down = colour, B = bot, Enter / J / X / Space = READY.
+ * It only edits `game.settings` (map, bot) and your saved colour; GameScene reads them when the match starts.
+ */
+export class LobbyScene extends Phaser.Scene {
+  constructor() { super('LobbyScene'); }
+
+  preload() { for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); }
+
+  create() {
+    const game = this.game;
+    if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
+    this.st = game.settings; this.skinIx = savedSkin(); this.going = false; this.t = 0; this.acc = 0; this.hits = [];
+    this.sfx = game.sfx || (game.sfx = new Sfx());
+    this.touch = game.touch || (game.touch = new TouchControls());
+    this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
+    this.events.once('shutdown', () => { this.touch.onTap = null; this.touch.show(true); });
+    this.scale.once('resize', () => (this.going ? this.scene.start('GameScene') : this.scene.restart()));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
+    this.cameras.main.setScroll(0, 0);
+
+    const W = this.W = this.scale.width, H = this.H = this.scale.height, gy = H - FLOOR_H;
+    // --- the test room: white tiles, shaded floor, dark line where they meet ---
+    const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);
+    back.tilePositionY = ((-gy % T) + T) % T;
+    this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
+    this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
+
+    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildPlayPanel(); this.buildHero();
+    this.refresh();
+    // the stage previews are drawn by code; do the chosen one first and the rest a moment later, so the lobby opens at once
+    this.thumbFor(this.st.stage);
+    MAPS.forEach((m, i) => this.time.delayedCall(120 * (i + 1), () => { this.thumbFor(m.id); this.refresh(); }));
+  }
+
+  // ------------------------------------------------------------------ pieces
+  label(x, y, str, col = WHITE, scale = 2, shadow = 2, ox = 0, oy = 0) { return this.add.image(x, y, pixelText(this, str, col, scale, shadow)).setOrigin(ox, oy).setDepth(62); }
+  panel(x, y, w, h) {
+    this.add.rectangle(x, y, w, h, PANEL, 0.8).setOrigin(0, 0).setDepth(60);
+    this.add.rectangle(x, y, 3, h, 0xffe45a).setOrigin(0, 0).setDepth(61);
+  }
+  /** a tappable rectangle. fn runs on tap. */
+  hit(x, y, w, h, fn) { this.hits.push({ x, y, w, h, fn }); }
+  arrow(x, y, ch, fn) {            // a small square button with < or >
+    this.add.rectangle(x, y + 2, 16, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61);
+    this.add.rectangle(x, y, 16, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62);
+    this.add.image(x + 8, y + 8, pixelText(this, ch, DARK, 2, 0)).setDepth(63);
+    this.hit(x - 3, y - 3, 22, 22, fn);
+  }
+
+  buildHeader() {
+    this.label(M, 7, 'RUCKUS', GOLD, 3);
+    this.label(M + 78, 12, 'LOBBY', GREY, 2, 0);
+    if (!('ontouchstart' in window)) this.label(Math.round(this.W / 2), 10, '< > MAP   W S COLOR   B BOT   ENTER PLAY', GREY, 1, 0, 0.5);   // PC only
+  }
+
+  buildMapCard() {
+    const x = M, y = 30, w = THUMB_W + 8;
+    this.panel(x, y, w, 114);
+    this.label(x + 9, y + 5, 'MAP', GOLD);
+    this.add.rectangle(x + 3, y + 17, THUMB_W + 2, THUMB_H + 2, INK).setOrigin(0, 0).setDepth(61);
+    this.thumb = this.add.image(x + 4, y + 18, '__DEFAULT').setOrigin(0, 0).setDepth(62).setVisible(false);
+    this.thumbBlank = this.add.rectangle(x + 4, y + 18, THUMB_W, THUMB_H, 0x2a2540).setOrigin(0, 0).setDepth(62);
+    this.arrow(x + 5, y + 92, '<', () => this.setMap(-1));
+    this.arrow(x + w - 21, y + 92, '>', () => this.setMap(1));
+    this.mapName = this.label(x + w / 2, y + 100, 'CHAMBER', WHITE, 2, 0, 0.5, 0.5);
+    this.hit(x, y + 16, w, THUMB_H + 4, () => this.setMap(1));        // tapping the picture goes to the next map
+  }
+
+  buildLocker() {
+    const w = 104, x = this.W - M - w, y = 30;
+    this.panel(x, y, w, 88);
+    this.label(x + 9, y + 5, 'COLOR', GOLD);
+    this.swatches = SKINS.map((sk, i) => {
+      const sx = x + 9 + (i % 4) * 22, sy = y + 21 + Math.floor(i / 4) * 22;
+      this.add.rectangle(sx - 1, sy - 1, 20, 20, INK).setOrigin(0, 0).setDepth(61);
+      this.add.rectangle(sx, sy, 18, 18, (sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]).setOrigin(0, 0).setDepth(62);
+      this.hit(sx - 2, sy - 2, 22, 22, () => this.setSkin(i));
+      return { sx, sy };
+    });
+    this.ring = this.add.rectangle(0, 0, 22, 22).setOrigin(0, 0).setDepth(63).setStrokeStyle(2, 0xffffff);
+    this.skinName = this.label(x + w / 2 + 2, y + 73, 'SHADOW', WHITE, 2, 0, 0.5, 0.5);
+  }
+
+  buildPlayPanel() {
+    const x = M, w = THUMB_W + 8, h = 90, y = this.H - M - h;
+    this.panel(x, y, w, h);
+    this.label(x + 9, y + 5, 'VERSUS', GOLD);
+    this.label(x + 9, y + 22, 'BOT', GREY, 2, 0);
+    this.arrow(x + 33, y + 19, '<', () => this.setBot(-1));
+    this.arrow(x + w - 21, y + 19, '>', () => this.setBot(1));
+    this.botName = this.label(x + 33 + 16 + (w - 21 - 33 - 16) / 2, y + 27, 'NORMAL', WHITE, 2, 0, 0.5, 0.5);
+    // the big READY button
+    const bx = x + 6, by = y + 44, bw = w - 12, bh = 38;
+    this.add.rectangle(bx, by + 3, bw, bh, 0xa88a00).setOrigin(0, 0).setDepth(61);
+    this.ready = this.add.rectangle(bx, by, bw, bh, 0xffec28).setOrigin(0, 0).setDepth(62);
+    this.label(bx + bw / 2, by + bh / 2, 'READY', DARK, 4, 0, 0.5, 0.5).setDepth(63);
+    this.hit(bx - 2, by - 2, bw + 4, bh + 6, () => this.go());
+  }
+
+  buildHero() {
+    const W = this.W, H = this.H, cx = Math.round(W / 2), py = H - 40;
+    // the glowing pad
+    const key = this.padTexture();
+    this.pad = this.add.image(cx, py, key).setDepth(10);
+    this.tweens.add({ targets: this.pad, alpha: { from: 1, to: 0.82 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // the fighter: the same rig and animator as in the match, drawn big
+    const S = this.S = Math.min(4.4, Math.max(2.4, (H - 100) / 50)), FRAME = Math.round(S * 80), FEET = Math.round(S * 73.75);
+    this.anim = new StickmanAnimator({ size: FRAME, scale: S, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skinIx] });
+    if (this.textures.exists('lobby_actor')) this.textures.remove('lobby_actor');
+    this.tex = this.textures.createCanvas('lobby_actor', FRAME, FRAME);
+    const feetY = py - 1;
+    this.actor = this.add.image(cx, feetY - (FEET - FRAME / 2), 'lobby_actor').setDepth(20);
+    this.drawActor(0);
+    // name tag above the head
+    const ty = Math.round(feetY - 47 * S - 26);
+    this.tagBg = this.add.rectangle(cx, ty, 50, 14, PANEL, 0.85).setDepth(30).setStrokeStyle(1, 0xffe45a);
+    this.tagDot = this.add.rectangle(cx - 17, ty, 7, 7, 0xffffff).setDepth(31).setStrokeStyle(1, 0x140a30);
+    this.label(cx + 5, ty, 'P1', WHITE, 2, 0, 0.5, 0.5).setDepth(31);
+    this.add.triangle(cx, ty + 12, 0, 0, 10, 0, 5, 5, 0xffe45a).setDepth(30);
+  }
+
+  padTexture() {
+    const key = 'lobby_pad';
+    if (this.textures.exists(key)) return key;
+    const rx = 60, ry = 11, w = rx * 2 + 8, h = ry * 2 + 12, tex = this.textures.createCanvas(key, w, h), c = tex.getContext(), cx = w / 2, cy = ry + 4, TH = 5;
+    const d = (x, y, oy) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy - oy) / ry) ** 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const top = d(x, y, 0), under = d(x, y, -TH);
+      let col = null;
+      if (top <= 0.8) col = y < cy - 3 ? 'rgb(240,246,255)' : 'rgb(222,232,246)';
+      else if (top <= 1) col = 'rgb(96,222,255)';
+      else if (under <= 1 && y > cy) col = under > 0.85 ? 'rgb(40,56,96)' : 'rgb(66,88,132)';
+      else if (top <= 1.22) col = 'rgba(120,230,255,0.4)';
+      if (col) { c.fillStyle = col; c.fillRect(x, y, 1, 1); }
+    }
+    tex.refresh(); return key;
+  }
+
+  /** the picture of a stage, made once (the painted stages are drawn by code at 480x270 and shrunk to a quarter) */
+  thumbFor(id) {
+    const key = `lobby_map_${id}`;
+    if (this.textures.exists(key)) return key;
+    const SW = 480, SH = 270, full = document.createElement('canvas'); full.width = SW; full.height = SH;
+    const c = full.getContext('2d'), gy = SH - Math.round(SH * 0.12);
+    if (id === 'chamber') {
+      const g = SH - FLOOR_H, wall = this.textures.get('wall_tile').getSourceImage(), floor = this.textures.get('ground_tile').getSourceImage();
+      c.fillStyle = c.createPattern(wall, 'repeat'); c.save(); c.translate(0, ((-g % T) + T) % T); c.fillRect(0, -T, SW, g + T); c.restore();
+      c.save(); c.beginPath(); c.rect(0, g, SW, FLOOR_H); c.clip(); c.translate(0, g); c.fillStyle = c.createPattern(floor, 'repeat'); c.fillRect(0, 0, SW, FLOOR_H); c.restore();
+      c.fillStyle = '#14121a'; c.fillRect(0, g - 2, SW, 2);
+    } else {
+      P.blit((id === 'scorched' ? buildScorched : buildDesert)(SW, SH, gy), c, 0, 0);
+    }
+    const tex = this.textures.createCanvas(key, THUMB_W, THUMB_H), t = tex.getContext();
+    t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high'; t.drawImage(full, 0, 0, THUMB_W, THUMB_H); tex.refresh();
+    return key;
+  }
+
+  // ------------------------------------------------------------------ state
+  refresh() {
+    const m = MAPS.find((o) => o.id === this.st.stage) || MAPS[0], key = `lobby_map_${m.id}`;
+    if (this.textures.exists(key)) { this.thumb.setTexture(key).setVisible(true); this.thumbBlank.setVisible(false); } else { this.thumb.setVisible(false); this.thumbBlank.setVisible(true); }
+    this.mapName.setTexture(pixelText(this, m.name, WHITE, 2, 0));
+    this.botName.setTexture(pixelText(this, this.st.bot.toUpperCase(), WHITE, 2, 0));
+    const s = this.swatches[this.skinIx], sk = SKINS[this.skinIx];
+    this.ring.setPosition(s.sx - 2, s.sy - 2);
+    this.skinName.setTexture(pixelText(this, sk.name, WHITE, 2, 0));
+    this.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
+    this.anim.renderer.colors = sk;
+  }
+  setMap(d) {
+    const i = (MAPS.findIndex((o) => o.id === this.st.stage) + d + MAPS.length) % MAPS.length;
+    this.st.stage = MAPS[i].id; saveSettings(this.st); this.thumbFor(this.st.stage); this.refresh(); this.sfx.play('color');
+  }
+  setBot(d) {
+    const i = (BOTS.indexOf(this.st.bot) + d + BOTS.length) % BOTS.length;
+    this.st.bot = BOTS[i]; saveSettings(this.st); this.refresh(); this.sfx.play('color');
+  }
+  setSkin(i) {
+    this.skinIx = (i + SKINS.length) % SKINS.length; saveSkin(this.skinIx); this.refresh(); this.sfx.play('color');
+    this.drawActor(0);
+  }
+  go() {
+    if (this.going) return; this.going = true; this.sfx.play('select');
+    const f = this.add.rectangle(0, 0, this.W, this.H, 0xffffff, 0).setOrigin(0, 0).setDepth(100);
+    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => this.scene.start('GameScene') });
+  }
+  tap(x, y) {
+    if (this.going) return;
+    const h = this.hits.find((o) => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h);
+    if (h) h.fn();
+  }
+
+  drawActor(dt) {
+    this.tex.context.putImageData(this.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); this.tex.refresh();
+  }
+
+  update(time, delta) {
+    const dt = Math.min(delta / 1000, 0.05); this.acc += dt;
+    if (this.acc >= 1 / 30) { this.drawActor(this.acc); this.acc = 0; }
+    if (this.going) return;
+    const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
+    if (J(k.left) || J(k.a)) this.setMap(-1);
+    if (J(k.right) || J(k.d)) this.setMap(1);
+    if (J(k.up) || J(k.w)) this.setSkin(this.skinIx - 1);
+    if (J(k.down) || J(k.s)) this.setSkin(this.skinIx + 1);
+    if (J(k.bot)) this.setBot(1);
+    if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.go();
+  }
+}
