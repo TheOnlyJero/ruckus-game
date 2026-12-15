@@ -195,7 +195,7 @@ export class LobbyScene extends Phaser.Scene {
     const hat = this.hat; this.anim.renderer.hat = hat;
     this.hatName.setTexture(pixelText(this, hat ? hat.name : 'NONE', hat ? RARITY_COLOR[hat.rarity] : WHITE, 1, 0));
     this.hatRarity.setTexture(pixelText(this, hat ? hat.rarity : '-', hat ? RARITY_COLOR[hat.rarity] : GREY, 1, 0));
-    this.tag.y = this.tagBase - (hat ? Math.max(0, Math.round((hat.ay - 5) * this.S)) : 0);
+    this.tag.y = this.tagBase - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
   }
   setMap(d) {
     const i = (MAPS.findIndex((o) => o.id === this.st.stage) + d + MAPS.length) % MAPS.length;

@@ -26,7 +26,7 @@ export function solvePose(p) {
   const n = [cos(p.lean), sin(p.lean)];           // across the torso (toward the front)
   const sh = [hip[0] + D.torso * u[0], hip[1] + D.torso * u[1] - p.rise];
   const head = [sh[0] + D.headUp * sin(p.headLean), sh[1] - D.headUp * cos(p.headLean) - p.rise * 0.2];
-  const J = { hip, shoulder: sh, head, headLean: p.headLean, legs: [], arms: [] };      // headLean: a hat tilts with the head
+  const J = { hip, shoulder: sh, head, headLean: p.headLean, headPitch: p.headPitch || 0, headYaw: p.headYaw || 0, legs: [], arms: [] };      // headLean: a hat tilts with the head
   for (let i = 0; i < 2; i++) {
     const root = [hip[0] + n[0] * D.hipSpread[i], hip[1] + n[1] * D.hipSpread[i]];
     const th = p.leg[i][0], k = p.leg[i][1];
@@ -94,7 +94,7 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
-    if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0);      // the hat goes on last, on top of everything
+    if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }
 }

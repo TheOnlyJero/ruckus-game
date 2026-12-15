@@ -78,4 +78,5 @@ The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3
 - Hats are data: `src/cosmetics/hatData.js` holds palette-indexed pixel rows. It is generated, so don't edit it by hand.
 - `src/cosmetics/hats.js` compiles them and stamps a hat onto the stickman's head every frame, following the head lean and the facing direction.
 - Pick a hat in the lobby with the HAT row or the **H** key. It is saved in localStorage (`ruckus_hat`). The bot wears a random hat 70% of the time.
+- Each hat has 5 views (side, front, back, plus in-between qf / qb) and is stamped by head tilt, `headPitch` and `headYaw` (pose keys; the head is a plain circle, so only hats show them).
 - Regenerate: `python3 tools/cosmetics/cut_hats.py` (cuts hats out of `tools/cosmetics/reference/*.png`), then `node tools/cosmetics/make_hats.js` (needs the codixel `core/pixel.js`; set `CODIXEL_CORE` if it isn't found automatically).

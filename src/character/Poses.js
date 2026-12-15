@@ -1,5 +1,7 @@
 // Pose recipes. A pose is plain numbers so any two poses can be blended smoothly.
 //   lean/headLean : torso and head tilt (+ = forward)       rise : chest lift (breathing)
+//   headPitch : head looks down (+) / up (-); headYaw : head turn in radians, 0 = side view (facing forward), PI/2 = facing the camera, PI = facing away; negative = turned the other way
+//   (only hats read these two: the stickman's head is a plain circle)
 //   lift : extra body height (run flight)                   dx   : body shift forward
 //   leg[i] = [thigh angle, knee bend]    arm[i] = [upper arm angle, elbow bend]     i: 0 = near, 1 = far
 const TAU = Math.PI * 2;
@@ -8,7 +10,7 @@ export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); r
 export const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 
 export const pose = (o) => ({
-  lean: 0, headLean: 0, rise: 0, lift: 0, dx: 0,
+  lean: 0, headLean: 0, headPitch: 0, headYaw: 0, rise: 0, lift: 0, dx: 0,
   leg: [[0, 0], [0, 0]], arm: [[0, 0], [0, 0]], ...o,
 });
 
@@ -16,6 +18,7 @@ export function lerpPose(a, b, t) {
   const l = (x, y) => x + (y - x) * t;
   const r = {};
   for (const k of ['lean', 'headLean', 'rise', 'lift', 'dx']) r[k] = l(a[k], b[k]);
+  for (const k of ['headPitch', 'headYaw']) r[k] = l(a[k] || 0, b[k] || 0);
   r.leg = a.leg.map((v, i) => [l(v[0], b.leg[i][0]), l(v[1], b.leg[i][1])]);
   r.arm = a.arm.map((v, i) => [l(v[0], b.arm[i][0]), l(v[1], b.arm[i][1])]);
   return r;

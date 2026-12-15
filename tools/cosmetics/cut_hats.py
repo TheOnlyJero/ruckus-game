@@ -8,26 +8,21 @@ os.makedirs(OUT, exist_ok=True)
 from PIL import Image
 from scipy import ndimage as ndi
 S = {k: Image.open(f'{REF}/{v}.png') for k, v in (('s1','hats_common'),('s2','hats_ninja'),('s3','hats_seraph'))}
-# id, sheet, cell x, cell y (336x189 cells; s3: crop given explicitly), head centre in crop, head r (ref px), mirror, keep radius (x r)
-HATS = [
- ('cap',    's1', (0*336+100, 0*189+68, 0*336+236, 0*189+189), 'side'),
- ('cowboy', 's1', (2*336+100, 0*189+68, 2*336+236, 0*189+189), 'side'),
- ('hardhat','s1', (0*336+100, 1*189+68, 0*336+236, 1*189+189), 'side'),
- ('wizard', 's1', (3*336+100, 1*189+68, 3*336+236, 1*189+189), 'side'),
- ('tophat', 's1', (0*336+100, 2*189+68, 0*336+236, 2*189+189), 'side'),
- ('pirate', 's1', (3*336+100, 2*189+68, 3*336+236, 2*189+189), 'side'),
- ('viking', 's1', (1*336+100, 3*189+68, 1*336+236, 3*189+189), 'side'),
- ('chef',   's1', (2*336+100, 1*189+68, 2*336+236, 1*189+189), 'side'),
- ('hachi',  's2', (0*336+100, 0*189+68, 0*336+236, 0*189+189), 'side'),
- ('kasa',   's2', (1*336+100, 0*189+68, 1*336+236, 0*189+189), 'side'),
- ('military','s1', (1*336+100, 0*189+68, 1*336+236, 0*189+189), 'side'),
- ('seraph', 's3', (0, 100, 270, 330), 'front'),
-]
-def run(name, sheet, box, view):
+# id -> (sheet, col, row). Each cell of sheets 1 and 2 (336x189) shows the hat from the FRONT, SIDE and BACK; the stand-in head sits at x = 63 / 168 / 272, y = 124.
+CELLS = {'cap':('s1',0,0), 'military':('s1',1,0), 'cowboy':('s1',2,0), 'hardhat':('s1',0,1), 'chef':('s1',2,1), 'wizard':('s1',3,1), 'tophat':('s1',0,2),
+         'pirate':('s1',3,2), 'viking':('s1',1,3), 'hachi':('s2',0,0), 'kasa':('s2',1,0)}
+VX = {'front': 63, 'side': 168, 'back': 272}
+# sheet 3 (seraph crown, 01): crop box and head centre (in the crop) of each view; the wings of neighbouring views come close, so the boxes are tight. r = 50
+SERAPH = {'front': ((6, 100, 255, 330), (124, 140)), 'side': ((262, 100, 434, 330), (74, 140)), 'back': ((436, 100, 685, 330), (114, 140))}
+HATS = []   # (name, view, sheet, crop box, head centre in the crop, r)
+for n, (sh, c, r) in CELLS.items():
+    for v, cx in VX.items():
+        x0 = max(0, cx - 68); HATS.append((n, v, sh, (c*336 + x0, r*189 + 68, c*336 + min(336, cx + 68), r*189 + 189), (cx - x0, 56), 25))
+for v, (box, hc) in SERAPH.items(): HATS.append(('seraph', v, 's3', box, hc, 50))
+def run(name, sheet, box, hc, r):
     im = np.array(S[sheet].crop(box).convert('RGB')).astype(int)
     h, w, _ = im.shape
-    if sheet == 's3': hc, r, keep = (130-box[0], 240-box[1]), 50, 3.2
-    else: hc, r, keep = (168-100-0, 124-68), 25, 2.0
+    keep = 3.2 if sheet == 's3' else 2.0
     lum = im.mean(2); sat = im.max(2) - im.min(2)
     bglike = (lum > 214) & (sat < 26)
     lab, n = ndi.label(bglike)
@@ -54,13 +49,16 @@ def run(name, sheet, box, view):
     img = Image.fromarray(out, 'RGBA')
     return img, hc, r
 meta = {}
-for name, sheet, box, view in HATS:
-    img, hc, r = run(name, sheet, box, view)
-    img.save(f'{OUT}/{name}.png'); meta[name] = {'hc': hc, 'r': r, 'size': img.size}
+for name, view, sheet, box, hc, r in HATS:
+    img, hc, r = run(name, sheet, box, hc, r)
+    key = name if view == 'side' else f'{name}_{view}'
+    img.save(f'{OUT}/{key}.png'); meta[key] = {'hc': hc, 'r': r, 'size': img.size}
 json.dump(meta, open(f'{OUT}/meta.json', 'w'))
-# preview sheet
-tiles = [Image.open(f'{OUT}/{n}.png') for n,_,_,_ in HATS]
-tw = max(t.width for t in tiles); th = max(t.height for t in tiles)
-sh = Image.new('RGB', (tw*4, th*3), (120, 160, 200))
-for i, t in enumerate(tiles): sh.paste(t, ((i%4)*tw, (i//4)*th), t)
-sh.save(f'{OUT}/_sheet.png'); print('cut', len(tiles), 'hats into', OUT)
+# preview sheet: side, front, back for every hat
+names = list(dict.fromkeys(h[0] for h in HATS))
+tiles = [[Image.open(f'{OUT}/{n if v == "side" else f"{n}_{v}"}.png') for v in ('front', 'side', 'back')] for n in names]
+tw = max(t.width for row in tiles for t in row); th = max(t.height for row in tiles for t in row)
+sh = Image.new('RGB', (tw*6, th*2*((len(names)+1)//2) ), (120, 160, 200))
+for i, row in enumerate(tiles):
+    for j, t in enumerate(row): sh.paste(t, (((i%2)*3 + j)*tw, (i//2)*th), t)
+sh.save(f'{OUT}/_sheet.png'); print('cut', len(names), 'hats x 3 views into', OUT)

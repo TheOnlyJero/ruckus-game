@@ -8,16 +8,20 @@ import { HAT_DATA } from './hatData.js';
  */
 export const RARITY_COLOR = { COMMON: [244, 246, 250], RARE: [120, 200, 255], EPIC: [210, 130, 255], LEGENDARY: [255, 176, 48] };
 
-/** the data turned into RGBA pixels once */
-const compile = (d) => {
+/** one view of a hat turned into RGBA pixels once */
+const compileView = (d) => {
   const px = new Uint8ClampedArray(d.w * d.h * 4);
   d.rows.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch === '.') return;
     const c = d.pal[ch], i = (y * d.w + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255;
   }));
-  // the farthest corner from the anchor (how far from the head centre this hat reaches)
+  // the farthest corner from the anchor (how far from the head centre this view reaches)
   const reach = Math.ceil(Math.max(...[[0, 0], [d.w, 0], [0, d.h], [d.w, d.h]].map(([x, y]) => Math.hypot(x - d.ax, y - d.ay))));
   return { ...d, px, reach };
+};
+const compile = (d) => {
+  const views = Object.fromEntries(Object.entries(d.views).map(([n, v]) => [n, compileView(v)]));
+  return { id: d.id, name: d.name, rarity: d.rarity, views, ...views.side, reach: Math.max(...Object.values(views).map((v) => v.reach)) };   // (the side view's fields stay on the hat itself: w, h, ax, ay, px)
 };
 export const HATS = HAT_DATA.map(compile);
 export const hatById = (id) => HATS.find((h) => h.id === id) || null;
@@ -27,20 +31,34 @@ export function savedHat() { try { return hatById(localStorage.getItem(KEY)); } 
 export function saveHat(hat) { try { hat ? localStorage.setItem(KEY, hat.id) : localStorage.removeItem(KEY); } catch (e) { /* private mode: fine */ } }
 
 /**
- * Draw `hat` onto `img` (an ImageData) with the head centre at (cx, cy) in image pixels. `scale` = image pixels per hat pixel,
- * `ang` = how far the head is tilted (radians, + = forward / clockwise). Each image pixel looks up its hat pixel (nearest), so edges stay hard.
+ * Which view of the hat to draw for a head turn `yaw` (radians: 0 = side, PI/2 = front, PI = back; negative = turned the other way, so the view is mirrored).
+ * Views: side (0), qf (45 deg, front 3/4), front (90), qb (135, back 3/4), back (180).
  */
-export function stampHat(img, hat, cx, cy, scale, ang) {
-  if (Math.abs(ang) < 0.07) ang = 0;                                   // tiny tilts would only make jagged edges
-  const c = Math.cos(ang), s = Math.sin(ang), R = Math.ceil(hat.reach * scale) + 1, W = img.width, H = img.height, d = img.data;
+export function hatView(hat, yaw) {
+  const n = ((yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, a = Math.abs(n);   // -PI..PI, and 0..PI
+  return { v: hat.views[['side', 'qf', 'front', 'qb', 'back'][Math.round(a / (Math.PI / 4))]], flip: n < 0 };
+}
+
+/**
+ * Draw `hat` onto `img` (an ImageData) with the head centre at (cx, cy) in image pixels. `scale` = image pixels per hat pixel.
+ * ang = head tilt (radians, + = forward / clockwise). pitch = head looks down (+) or up (-). yaw = head turn (see hatView).
+ * Each image pixel looks up its hat pixel (nearest), so edges stay hard.
+ * Looking up / down: seen from the side the hat tips with the head (pitch adds to the tilt); seen from the front or back it slides on the head instead.
+ */
+export function stampHat(img, hat, cx, cy, scale, ang, pitch = 0, yaw = 0) {
+  const { v, flip } = hatView(hat, yaw), side = Math.abs(Math.cos(yaw)), front = Math.abs(Math.sin(yaw));
+  ang = (ang + pitch * 1.2 * side) * 1.15;                              // the hat leans a little more than the head: it reads better at this size
+  cy += Math.sin(pitch) * 4 * front * scale;                            // looking down: the hat slides forward = lower on screen
+  if (Math.abs(ang) < 0.035) ang = 0;                                   // tiny tilts would only make jagged edges
+  const c = Math.cos(ang), s = Math.sin(ang), R = Math.ceil(v.reach * scale) + 1, W = img.width, H = img.height, d = img.data;
   for (let y = Math.max(0, Math.floor(cy - R)); y < Math.min(H, Math.ceil(cy + R)); y++) {
     for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(W, Math.ceil(cx + R)); x++) {
-      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-      const ix = Math.floor((dx * c + dy * s) / scale + hat.ax), iy = Math.floor((-dx * s + dy * c) / scale + hat.ay);
-      if (ix < 0 || iy < 0 || ix >= hat.w || iy >= hat.h) continue;
-      const i = (iy * hat.w + ix) * 4;
-      if (hat.px[i + 3] < 128) continue;
-      const o = (y * W + x) * 4; d[o] = hat.px[i]; d[o + 1] = hat.px[i + 1]; d[o + 2] = hat.px[i + 2]; d[o + 3] = 255;
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = (dx * c + dy * s) / scale;
+      const ix = Math.floor(flip ? v.ax - u : u + v.ax), iy = Math.floor((-dx * s + dy * c) / scale + v.ay);
+      if (ix < 0 || iy < 0 || ix >= v.w || iy >= v.h) continue;
+      const i = (iy * v.w + ix) * 4;
+      if (v.px[i + 3] < 128) continue;
+      const o = (y * W + x) * 4; d[o] = v.px[i]; d[o + 1] = v.px[i + 1]; d[o + 2] = v.px[i + 2]; d[o + 3] = 255;
     }
   }
 }
