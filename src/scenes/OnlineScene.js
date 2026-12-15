@@ -69,20 +69,20 @@ export class OnlineScene extends Phaser.Scene {
       lines.forEach((l, i) => this.text(p.cx, p.y + 36 + i * 12, l, GREY, 1, 0));
       this.button(p.cx, p.y + 72, 100, 20, 'BACK', back);
     } else if (state === 'menu') {
-      const p = this.panel(240, 100); this.text(p.cx, p.y + 8, info || 'PLAY WITH A NEARBY FRIEND', info ? RED : WHITE, 1, 0);
+      const p = this.panel(240, 100); this.text(p.cx, p.y + 8, info || 'PLAY WITH A FRIEND', info ? RED : WHITE, 1, 0);
       this.button(p.cx, p.y + 24, 200, 26, 'HOST A GAME', () => this.host(), true);
       this.button(p.cx, p.y + 58, 200, 26, 'JOIN A GAME', () => this.join());
       this.button(88, this.H - FLOOR_H + 14, 70, 18, 'BACK', back);
     } else if (state === 'hosting') {
       const p = this.panel(260, 110); this.text(p.cx, p.y + 10, 'WAITING FOR A PLAYER', WHITE, 2);
       this.text(p.cx, p.y + 32, 'ROOM', GREY, 1, 0); this.text(p.cx, p.y + 44, this.code || '....', GOLD, 4);
-      this.text(p.cx, p.y + 72, 'ON THE SAME WI-FI, THEY TAP JOIN', GREY, 1, 0);
+      this.text(p.cx, p.y + 72, 'THEY TAP  JOIN A GAME', GREY, 1, 0);
       this.button(p.cx, p.y + 86, 100, 18, 'CANCEL', () => { this.client.ctl({ t: 'leave' }); this.show('menu'); });
     } else if (state === 'joining') {
-      const rows = Math.min(4, this.rooms.length), p = this.panel(260, 60 + Math.max(1, rows) * 28);
+      const rows = Math.min(4, this.rooms.length), p = this.panel(280, 60 + Math.max(1, rows) * 28);
       this.text(p.cx, p.y + 8, 'OPEN GAMES', WHITE, 2);
-      if (!rows) this.text(p.cx, p.y + 34, 'NONE NEARBY... ASK THEM TO HOST', GREY, 1, 0);
-      this.rooms.slice(0, 4).forEach((r, i) => this.button(p.cx, p.y + 26 + i * 28, 220, 22, `${i + 1}  ${r.name}  ${r.code}`, () => this.client.ctl({ t: 'join', code: r.code }), i === 0));
+      if (!rows) this.text(p.cx, p.y + 34, 'NONE YET... ASK THEM TO HOST', GREY, 1, 0);
+      this.rooms.slice(0, 4).forEach((r, i) => this.button(p.cx, p.y + 26 + i * 28, 240, 22, `${i + 1} ${r.name} ${r.code}${r.near ? ' NEAR' : ''}`, () => this.client.ctl({ t: 'join', code: r.code }), i === 0));
       this.button(p.cx, p.y + 34 + Math.max(1, rows) * 28 - 4 + 0, 100, 18, 'BACK', () => { this.stopPoll(); this.show('menu'); });
     } else if (state === 'starting') { const p = this.panel(240, 60); this.text(p.cx, p.y + 22, info || 'STARTING...', GOLD, 2); }
   }
@@ -107,8 +107,8 @@ export class OnlineScene extends Phaser.Scene {
     if (m.t === 'hosted') { this.code = m.code; if (this.state === 'hosting') this.show('hosting'); }
     else if (m.t === 'rooms') { this.rooms = m.rooms; if (this.state === 'joining') this.show('joining'); }
     else if (m.t === 'error') { this.stopPoll(); this.show('menu', m.why); }
-    else if (m.t === 'guest') this.show('starting', 'PLAYER JOINED');
-    else if (m.t === 'joined') { this.stopPoll(); this.show('starting', 'JOINED ' + m.code); this.client.send({ k: 'hello', skin: savedSkin(1), hat: this.hatId() }); }
+    else if (m.t === 'guest') { this.show('starting', 'PLAYER JOINED'); this.client.startDirect(true); }
+    else if (m.t === 'joined') { this.stopPoll(); this.show('starting', 'JOINED ' + m.code); this.client.startDirect(false); this.client.send({ k: 'hello', skin: savedSkin(1), hat: this.hatId() }); }
     else if (m.t === 'peer-left') this.show('menu', 'THE OTHER PLAYER LEFT');
     else if (m.t === 'closed') this.show('error', 'CONNECTION LOST');
     else if (m.t === 'msg') {

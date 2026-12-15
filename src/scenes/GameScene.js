@@ -12,6 +12,7 @@ import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MOVES } from '../combat/moves.js';
+import { pixelText } from '../ui/PixelText.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
@@ -113,6 +114,7 @@ export class GameScene extends Phaser.Scene {
     this.keyboard = new KeyboardControls(this, this.two ? 'p1' : 'solo');
     this.keyboard2 = this.two ? new KeyboardControls(this, 'p2') : null;
 
+    if (this.netSession) { this.netTag = this.add.image(4, this.scale.height - 4, pixelText(this, 'RELAY', [255, 200, 90], 2, 1)).setOrigin(0, 1).setDepth(70).setAlpha(0.8); this.tagShown = 'RELAY'; }
     if (this.netSession) { this.netSession.scene = this; if (this.netSession.host) this.netSession.attachHost(this); }
     // the screen size changed (rotation, resize): rebuild the room to the new size. (Online the arena has a fixed size, so there is nothing to rebuild.)
     if (!this.netSession) { this.onResize = () => this.scene.restart(); this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize)); }
@@ -137,6 +139,7 @@ export class GameScene extends Phaser.Scene {
       if (f.acc >= 1 / 12) { f.acc = 0; f.buf.px.fill(0); f.maker.draw(f.buf, f.t); P.blit(f.buf, f.tex.getContext(), 0, 0); f.tex.refresh(); }
     }
     const [p1, p2] = this.fighters;
+    if (this.netSession) this.updateNetTag();
     if (this.guest) { this.updateGuest(rdt, dt); return; }
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
@@ -167,6 +170,11 @@ export class GameScene extends Phaser.Scene {
     for (const f of this.fighters) f.step([], dt);
     this.fighters[0].showCombo(this.fighters[1].combo.count); this.fighters[1].showCombo(this.fighters[0].combo.count);
     this.match.update(rdt);
+  }
+  /** online: show whether the match runs phone to phone (DIRECT) or through the server (RELAY) */
+  updateNetTag() {
+    const d = this.netSession.client.direct ? 'DIRECT' : 'RELAY';
+    if (d !== this.tagShown) { this.tagShown = d; this.netTag.setTexture(pixelText(this, d, d === 'DIRECT' ? [120, 255, 140] : [255, 200, 90], 2, 1)); }
   }
   /** a host event arrived (sound, spark, banner...) */
   netEvent(e) { this.netSession.playEvent(this, e); }

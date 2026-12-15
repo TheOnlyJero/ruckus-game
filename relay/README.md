@@ -20,6 +20,7 @@ It only passes messages between the two players; the fight itself runs on the ho
 5. Commit and push. Done: the GitHub Pages game now has working ONLINE.
 
 ## Good to know
+- Everyone sees every open game. Games from your own Wi-Fi (same public IP) are marked NEAR and listed first.
+- The relay only introduces the two phones. Once matched, the game tries a direct phone-to-phone link (WebRTC): on the same Wi-Fi that uses no relay messages at all. A small tag at the bottom left of the match says DIRECT or RELAY. If the direct link can't open (some Wi-Fi networks block phones from seeing each other), the match runs through the relay instead, with less traffic.
 - Free plan limits: 100,000 requests a day (WebSocket messages count 1 for every 20 messages). Going over never charges you; the relay just stops answering until midnight UTC.
-- "Nearby" = the same public IP (same Wi-Fi). Phones on mobile data can see strangers on the same carrier address, which is fine: you only ever see open games, and only the host's colour name.
 - To try it locally: `npx wrangler dev` then open the game with `?relay=ws://127.0.0.1:8787/ws`.

@@ -55,7 +55,7 @@ export class TouchControls {
   layout() {
     const dpr = window.devicePixelRatio || 1;
     this.dpr = dpr;
-    this.s = Math.max(2, Math.round(UI_CSS_PX * dpr));           // device px per art px
+    this.s = Math.max(2, Math.round(UI_CSS_PX * dpr * (this.two ? 0.62 : 1)));           // device px per art px (about 40% smaller in 2-player: there are two sets on the screen)
     // CSS size = the real visible window (100vh is taller than the window on phones with a browser bar, which stretched the controls)
     this.canvas.style.width = window.innerWidth + 'px'; this.canvas.style.height = window.innerHeight + 'px';
     this.W = this.canvas.width = Math.round(window.innerWidth * dpr);
@@ -66,12 +66,18 @@ export class TouchControls {
     p.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: this.H - my - TOUCH.buttonRadius * s - 4 * s };
     p.hitPos = { x: p.btnPos.x - 38 * s, y: p.btnPos.y + 5 * s };       // punch: left of jump
     p.guardPos = { x: p.btnPos.x - 8 * s, y: p.btnPos.y - 38 * s };     // guard: above jump (hold)
-    // player 2: the same stick; the three buttons in one row (the screen is not tall enough for a second stack) just above player 1's guard button
+    p.zone = { x0: 0, x1: this.W / 2 };
+    // 2-player: the screen is split down the middle. Player 1 (left): stick at the left edge, buttons just left of the middle. Player 2 (right): stick just right
+    // of the middle, buttons at the right edge. The sticks float under the thumb inside their own strip (zone) of the screen.
     const q = this.pads[1];
     if (q) {
-      const y2 = p.guardPos.y - TOUCH.buttonRadius * s - 4 * s - TOUCH.buttonRadius * s;
-      q.rest = { x: p.rest.x, y: Math.round(this.H * 0.4) };
-      q.btnPos = { x: p.btnPos.x, y: y2 }; q.hitPos = { x: p.btnPos.x - 38 * s, y: y2 + 5 * s }; q.guardPos = { x: p.btnPos.x - 76 * s, y: y2 };
+      p.btnPos = { x: Math.round(this.W * 0.37), y: p.btnPos.y };
+      p.hitPos = { x: p.btnPos.x - 38 * s, y: p.btnPos.y + 5 * s }; p.guardPos = { x: p.btnPos.x - 8 * s, y: p.btnPos.y - 38 * s };
+      p.zone = { x0: 0, x1: Math.round(this.W * 0.26) };
+      q.rest = { x: Math.round(this.W * 0.64), y: p.rest.y };
+      q.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: p.btnPos.y };
+      q.hitPos = { x: q.btnPos.x - 38 * s, y: q.btnPos.y + 5 * s }; q.guardPos = { x: q.btnPos.x - 8 * s, y: q.btnPos.y - 38 * s };
+      q.zone = { x0: Math.round(this.W * 0.5), x1: Math.round(this.W * 0.74) };
     }
     for (const pd of this.pads) if (pd.stickId === null) { pd.origin = { ...pd.rest }; pd.knobAt = { ...pd.rest }; }
     this.draw();
@@ -105,25 +111,27 @@ export class TouchControls {
       this.onTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); return;
     }
     const p = this.pt(e), s = this.s;
-    if (p.x < this.W / 2) {
-      // the stick: in 2-player the top half of the screen is player 2's, the bottom half player 1's
-      const top = this.two && p.y < this.H / 2, pad = this.pads[top ? 1 : 0];
+    const startStick = (pad) => {                          // a floating stick: appears under the thumb, kept inside its strip of the screen
       if (pad.stickId !== null) return;
       pad.stickId = e.pointerId;
-      const r = (TOUCH.stickRadius + 2) * s, lo = this.two && !top ? this.H / 2 : 0, hi = this.two && top ? this.H / 2 : this.H;
-      pad.origin = { x: Math.min(Math.max(p.x, r), this.W / 2 - r), y: Math.min(Math.max(p.y, lo + r), hi - r) };      // floating: appears under the thumb, kept in its half
+      const r = (TOUCH.stickRadius + 2) * s;
+      pad.origin = { x: Math.min(Math.max(p.x, pad.zone.x0 + r), pad.zone.x1 - r), y: Math.min(Math.max(p.y, r), this.H - r) };
       this.updateStick(pad, p);
-    } else {
+    };
+    const pressNearest = () => {                           // the nearest free button under the finger
       const reach = (TOUCH.buttonRadius + TOUCH.buttonGrab) * s, d2 = (b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2, list = [];
       for (const pad of this.pads) for (const [k, pos, id] of [['jump', pad.btnPos, pad.buttonId], ['hit', pad.hitPos, pad.hitId], ['guard', pad.guardPos, pad.guardId]]) if (id === null && d2(pos) <= reach * reach) list.push([k, pos, pad]);
-      list.sort((a, b) => d2(a[1]) - d2(b[1]));                                  // the nearest free button under the finger
-      if (!list.length) return;
+      list.sort((a, b) => d2(a[1]) - d2(b[1]));
+      if (!list.length) return false;
       const [k, , pad] = list[0];
       if (k === 'jump') { pad.buttonId = e.pointerId; pad.jumpHeld = true; pad._jumpPressed = true; }
       else if (k === 'hit') { pad.hitId = e.pointerId; pad._hitPressed = true; }
       else { pad.guardId = e.pointerId; pad.guardHeld = true; }
       this.draw();
-    }
+      return true;
+    };
+    if (this.two) { if (!pressNearest()) { const pad = this.pads.find((pd) => p.x >= pd.zone.x0 && p.x < pd.zone.x1); if (pad) startStick(pad); } return; }
+    if (p.x < this.W / 2) startStick(this.pads[0]); else pressNearest();
   }
 
   onMove(e) { for (const pad of this.pads) if (e.pointerId === pad.stickId) this.updateStick(pad, this.pt(e)); }

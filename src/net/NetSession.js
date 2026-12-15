@@ -17,10 +17,13 @@ export class NetSession {
   constructor(game, client, role, { stage, loadout }) {
     this.game = game; this.client = client; this.role = role; this.stage = stage; this.loadout = loadout;      // loadout: { p1: { skin, hat }, p2: { skin, hat } }
     this.pad = new RemotePad(); this.latest = null; this.seq = 0; this.appliedSeq = -1; this.scene = null; this.depth = 0; this.record = true; this.left = false;
-    this.sendT = 0; this.lastIn = ''; this.rttT = 0;
+    this.sendT = 0; this.lastIn = ''; this.evq = []; this.snapT = 0; this.lastSnap = ''; this.idleT = 0;
+    this.viaRelay = location.protocol !== 'http:' || new URLSearchParams(location.search).has('relay');      // the hosted relay has a daily message allowance, so send less when going through it
     client.handler = (m) => this.onMsg(m);
   }
   get host() { return this.role === 'host'; }
+  /** true while messages go through the hosted relay (a direct link or the LAN server can take the full rate) */
+  get slow() { return this.viaRelay && !this.client.direct; }
 
   onMsg(m) {
     if (m.t === 'peer-left' || m.t === 'closed') { this.left = true; if (this.scene && this.scene.onNetLeft) this.scene.onNetLeft(); return; }
@@ -29,7 +32,7 @@ export class NetSession {
     if (this.host) {
       if (d.k === 'in') this.pad.apply(d);
       else if (d.k === 'rematch' && this.scene && this.scene.match) this.scene.match.rematch();
-    } else if (d.k === 's') { this.latest = d; this.seq++; }
+    } else if (d.k === 's') { if (!this.latest || d.n > this.latest.n) this.latest = d; if (d.e && this.scene) d.e.forEach((e) => this.scene.netEvent(e)); }
     else if (d.k === 'ev') { if (this.scene) this.scene.netEvent(d.e); }
     else if (d.k === 'restart') { if (this.scene) this.scene.netRestart(); }
     else if (d.k === 'lobby') { if (this.scene) this.scene.netToLobby(); }
@@ -42,7 +45,7 @@ export class NetSession {
     const wrap = (obj, method, enc) => {
       const orig = obj[method].bind(obj);
       obj[method] = (...a) => {
-        if (this.depth === 0 && this.record) this.client.send({ k: 'ev', e: enc(...a) });
+        if (this.depth === 0 && this.record) this.evq.push(enc(...a));      // sent together with the next snapshot
         this.depth++; try { return orig(...a); } finally { this.depth--; }
       };
     };
@@ -67,7 +70,17 @@ export class NetSession {
     ]);
     const m = scene.match, win = m.winner ? scene.fighters.indexOf(m.winner) : -1;
     if (m.state === 'over') this.record = false;           // the win screen runs by itself on each side
-    this.client.send({ k: 's', n: ++this.seq, m: m.state, w: win, f: fs });
+    // Messages cost: on the hosted relay snapshots go out at 30 per second (the guest smooths between them), and none at all
+    // while nothing has changed. Events (sounds, hits) always go out, in the next snapshot.
+    const dt = Math.min(0.1, scene.game.loop.delta / 1000);
+    this.snapT += dt; this.idleT += dt;
+    if (this.slow && this.snapT < 0.03 && !this.evq.length) return;
+    const key = JSON.stringify([m.state, win, fs]);
+    if (key === this.lastSnap && !this.evq.length && this.idleT < 0.5) return;
+    this.lastSnap = key; this.snapT = 0; this.idleT = 0;
+    const out = { k: 's', n: ++this.seq, m: m.state, w: win, f: fs };
+    if (this.evq.length) { out.e = this.evq; this.evq = []; }
+    this.client.send(out);
   }
 
   // ------------------------------------------------------------------ guest side
@@ -75,7 +88,7 @@ export class NetSession {
   sendInput(dt, pad) {
     this.sendT += dt;
     const s = JSON.stringify(pad);
-    if (s !== this.lastIn || this.sendT > 0.1) { this.lastIn = s; this.sendT = 0; this.client.send({ k: 'in', ...pad }); }
+    if (s !== this.lastIn || this.sendT > (this.slow ? 0.3 : 0.1)) { this.lastIn = s; this.sendT = 0; this.client.send({ k: 'in', ...pad }); }
   }
   /** apply the newest snapshot to the fighters (once per snapshot) */
   applyLatest(scene) {

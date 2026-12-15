@@ -93,7 +93,7 @@ In the lobby, set **VS** (the opponent row) to **2 PLAYER**. Both fighters show 
 
 ## Online
 
-In the lobby set VS to **ONLINE**, press the button, then **HOST A GAME** on one device and **JOIN A GAME** on the other. Games hosted on the same Wi-Fi show up in the JOIN list. The host is P1 and runs the fight; the guest sends inputs and draws what the host sends (`src/net/`). While online the arena is a fixed 480x270 on both screens. Rematch / Back to lobby work from the win screen; leaving ends the match for both.
+In the lobby set VS to **ONLINE**, press the button, then **HOST A GAME** on one device and **JOIN A GAME** on the other. Everyone sees every open game; ones on your own Wi-Fi are marked NEAR. Once matched, the phones try a direct link (WebRTC), so a match on the same Wi-Fi doesn't touch the relay at all; if that fails it falls back to the relay (bottom-left tag: DIRECT / RELAY). The host is P1 and runs the fight; the guest sends inputs and draws what the host sends (`src/net/`). While online the arena is a fixed 480x270 on both screens. Rematch / Back to lobby work from the win screen; leaving ends the match for both.
 
 Two ways to connect the devices:
 - **Hosted relay** (for the GitHub Pages game): deploy `relay/` to Cloudflare once, see `relay/README.md`, and set `RELAY_URL` in `src/net/config.js`.

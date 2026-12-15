@@ -1,5 +1,5 @@
 // RUCKUS relay for Cloudflare Workers (free plan). Same protocol as server/lan.js, but it also works for the GitHub Pages version of the game.
-// One Durable Object ("Hub") holds every connection. "Nearby" games are the ones hosted from the same public IP (same Wi-Fi). It uses the
+// One Durable Object ("Hub") holds every connection. Everyone sees every open game; the ones from the same public IP (same Wi-Fi) are marked "near" and listed first. It uses the
 // WebSocket Hibernation API, so it costs nothing while idle and all state lives on the sockets themselves (nothing is stored).
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -41,7 +41,10 @@ export class Hub {
       this.set(ws, { code, role: 'host', name: String(m.name || 'PLAYER').slice(0, 12), full: false });
       this.send(ws, { t: 'hosted', code });
     } else if (m.t === 'list') {
-      const rooms = this.hosts().filter((h) => h !== ws && !this.att(h).full && this.att(h).net === me.net).map((h) => ({ code: this.att(h).code, name: this.att(h).name }));
+      // everyone's open games; the ones on your own Wi-Fi (same public IP) come first and are marked near
+      const rooms = this.hosts().filter((h) => h !== ws && !this.att(h).full)
+        .map((h) => ({ code: this.att(h).code, name: this.att(h).name, near: this.att(h).net === me.net }))
+        .sort((a, b) => b.near - a.near).slice(0, 8);
       this.send(ws, { t: 'rooms', rooms });
     } else if (m.t === 'join') {
       const code = String(m.code || '').toUpperCase(), host = this.hosts().find((h) => this.att(h).code === code);

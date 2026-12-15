@@ -112,10 +112,9 @@ export class LobbyScene extends Phaser.Scene {
     const x = M, w = THUMB_W + 8, h = 90, y = this.H - M - h;
     this.panel(x, y, w, h);
     this.label(x + 9, y + 5, 'VERSUS', GOLD);
-    this.label(x + 9, y + 22, 'VS', GREY, 2, 0);
-    this.arrow(x + 33, y + 19, '<', () => this.setBot(-1));
+    this.arrow(x + 5, y + 19, '<', () => this.setBot(-1));
     this.arrow(x + w - 21, y + 19, '>', () => this.setBot(1));
-    this.botName = this.label(x + 33 + 16 + (w - 21 - 33 - 16) / 2, y + 27, 'NORMAL', WHITE, 2, 0, 0.5, 0.5);
+    this.botName = this.label(x + w / 2, y + 27, 'NORMAL', WHITE, 2, 0, 0.5, 0.5);
     // the big READY button
     const bx = x + 6, by = y + 44, bw = w - 12, bh = 38;
     this.add.rectangle(bx, by + 3, bw, bh, 0xa88a00).setOrigin(0, 0).setDepth(61);
@@ -190,7 +189,10 @@ export class LobbyScene extends Phaser.Scene {
     if (this.textures.exists(key)) { this.thumb.setTexture(key).setVisible(true); this.thumbBlank.setVisible(false); } else { this.thumb.setVisible(false); this.thumbBlank.setVisible(true); }
     this.mapName.setTexture(pixelText(this, m.name, WHITE, 2, 0));
     this.readyLbl.setTexture(this.st.bot === 'online' ? pixelText(this, 'ONLINE', DARK, 3, 0) : pixelText(this, 'READY', DARK, 4, 0));
-    this.botName.setTexture(pixelText(this, this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot.toUpperCase(), this.st.bot === 'p2' || this.st.bot === 'online' ? GOLD : WHITE, 2, 0));
+    const botTxt = this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot.toUpperCase(), botCol = this.st.bot === 'p2' || this.st.bot === 'online' ? GOLD : WHITE;
+    let botKey = pixelText(this, botTxt, botCol, 2, 0);
+    if (this.textures.get(botKey).getSourceImage().width > THUMB_W + 8 - 46) botKey = pixelText(this, botTxt, botCol, 1, 0);      // too wide for the space between the arrows: smaller letters
+    this.botName.setTexture(botKey);
     this.colorLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} COLOR` : 'COLOR', GOLD, 2, 2));
     this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
