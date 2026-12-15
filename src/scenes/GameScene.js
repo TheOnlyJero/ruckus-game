@@ -1,22 +1,16 @@
-import { GAME_WIDTH, GAME_HEIGHT, CHARACTER_FRAME, FLOOR_Y, CONTROL_STYLES } from '../config.js';
+import { GAME_WIDTH, GAME_HEIGHT, CHARACTER_FRAME, FLOOR_Y } from '../config.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
-
-const loadStyle = () => { try { return localStorage.getItem('ruckus.controlStyle'); } catch (e) { return null; } };
-const saveStyle = (s) => { try { localStorage.setItem('ruckus.controlStyle', s); } catch (e) { /* storage can be blocked */ } };
 
 export class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   preload() {
     this.load.spritesheet('stickman_idle', 'assets/character/stickman_idle.png', { frameWidth: CHARACTER_FRAME, frameHeight: CHARACTER_FRAME });
-    for (const s of CONTROL_STYLES) {
-      this.load.image(`stick_base_${s}`, `assets/ui/stick_base_${s}.png`);
-      this.load.image(`stick_knob_${s}`, `assets/ui/stick_knob_${s}.png`);
-      this.load.spritesheet(`btn_${s}`, `assets/ui/btn_${s}.png`, { frameWidth: 32, frameHeight: 32 });
-    }
-    this.load.spritesheet('style_btn', 'assets/ui/style_btn.png', { frameWidth: 20, frameHeight: 13 });
+    this.load.image('stick_base', 'assets/ui/stick_base.png');
+    this.load.image('stick_knob', 'assets/ui/stick_knob.png');
+    this.load.spritesheet('btn', 'assets/ui/btn.png', { frameWidth: 33, frameHeight: 33 });
     this.load.image('title', 'assets/ui/title.png');
   }
 
@@ -27,7 +21,7 @@ export class GameScene extends Phaser.Scene {
     this.addBlock(200, FLOOR_Y - 34, 56, 6, 0x5b6b7a, 0x3b4753);
     this.addBlock(70, FLOOR_Y - 62, 56, 6, 0x5b6b7a, 0x3b4753);
 
-    this.add.image(GAME_WIDTH / 2, 12, 'title').setOrigin(0.5, 0);
+    this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 12, 'title').setOrigin(0, 0);
 
     this.anims.create({
       key: 'stickman_idle',
@@ -39,20 +33,8 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, GAME_WIDTH / 2, FLOOR_Y - 29);
     this.physics.add.collider(this.player, this.platforms);
 
-    this.style = CONTROL_STYLES.includes(loadStyle()) ? loadStyle() : 'a';
-    this.touch = new TouchControls(this, this.style);
+    this.touch = new TouchControls(this);
     this.keyboard = new KeyboardControls(this);
-
-    // small button, top right: tap to cycle joystick style
-    this.styleBtn = this.add.sprite(GAME_WIDTH - 12, 8, 'style_btn', CONTROL_STYLES.indexOf(this.style))
-      .setOrigin(1, 0).setDepth(1001).setInteractive();
-    this.styleBtn.on('pointerdown', (p, lx, ly, ev) => {
-      ev.stopPropagation();
-      this.style = CONTROL_STYLES[(CONTROL_STYLES.indexOf(this.style) + 1) % CONTROL_STYLES.length];
-      saveStyle(this.style);
-      this.touch.setStyle(this.style);
-      this.styleBtn.setFrame(CONTROL_STYLES.indexOf(this.style));
-    });
   }
 
   addBlock(x, y, w, h, fill, edge) {

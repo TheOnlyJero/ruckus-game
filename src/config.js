@@ -17,11 +17,10 @@ export const PLAYER = {
 };
 
 export const TOUCH = {
-  stickRadius: 24,      // base art is 49x49
+  stickRadius: 24,      // base art is 49x49 (centre pixel 24)
   stickTravel: 13,      // how far the knob can move from the centre
   deadzone: 0.25,       // fraction of travel that is ignored
-  buttonRadius: 16,     // jump button art is 32x32
+  buttonRadius: 16,     // jump button art is 33x33 (centre pixel 16)
   buttonGrab: 10,       // extra px around the button that still counts as a press
 };
 
-export const CONTROL_STYLES = ['a', 'b', 'c'];

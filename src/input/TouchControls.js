@@ -6,7 +6,7 @@ import { GAME_WIDTH, GAME_HEIGHT, TOUCH } from '../config.js';
  * Reads as plain data:  moveX (-1..1), jumpHeld, jumpPressed (true for one frame).
  */
 export class TouchControls {
-  constructor(scene, style) {
+  constructor(scene) {
     this.scene = scene;
     this.moveX = 0;
     this.jumpHeld = false;
@@ -16,7 +16,7 @@ export class TouchControls {
     this.origin = { x: 0, y: 0 };
     this.rest = { x: 8 + TOUCH.stickRadius + 4, y: GAME_HEIGHT - TOUCH.stickRadius - 6 };
     this.btnPos = { x: GAME_WIDTH - TOUCH.buttonRadius - 10, y: GAME_HEIGHT - TOUCH.buttonRadius - 12 };
-    this.build(style);
+    this.build();
 
     const input = scene.input;
     input.on('pointerdown', this.onDown, this);
@@ -27,15 +27,13 @@ export class TouchControls {
     input.on('gameout', this.releaseAll, this);
   }
 
-  build(style) {
-    this.base?.destroy(); this.knob?.destroy(); this.button?.destroy();
+  build() {
     const d = 1000;
-    this.base = this.scene.add.image(this.rest.x, this.rest.y, `stick_base_${style}`).setDepth(d).setAlpha(0.55);
-    this.knob = this.scene.add.image(this.rest.x, this.rest.y, `stick_knob_${style}`).setDepth(d + 1).setAlpha(0.75);
-    this.button = this.scene.add.sprite(this.btnPos.x, this.btnPos.y, `btn_${style}`, 0).setDepth(d).setAlpha(0.8);
+    // Art has odd sizes, so anchor on the true centre pixel (not a half pixel).
+    this.base = this.scene.add.image(this.rest.x, this.rest.y, 'stick_base').setOrigin(24 / 49, 24 / 49).setDepth(d).setAlpha(0.55);
+    this.knob = this.scene.add.image(this.rest.x, this.rest.y, 'stick_knob').setOrigin(11 / 23, 11 / 23).setDepth(d + 1).setAlpha(0.75);
+    this.button = this.scene.add.sprite(this.btnPos.x, this.btnPos.y, 'btn', 0).setOrigin(16 / 33, 16 / 33).setDepth(d).setAlpha(0.8);
   }
-
-  setStyle(style) { this.releaseAll(); this.build(style); }
 
   get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }
 
