@@ -53,6 +53,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.dead) return;
     this.stun = Math.max(0, this.stun - dt); this.invuln = Math.max(0, this.invuln - dt); this.flash = Math.max(0, this.flash - dt);
+    this.chainT = Math.max(0, (this.chainT || 0) - dt); if (this.chainT <= 0) this.chain = 0;          // how many hits in a row he has taken (each hit keeps the chain alive for a second)
+    if (this.stun > 0 && (this.chain || 0) >= 5 && guardH) this.breakFree();                           // comboed 5+ times: holding guard breaks out of it
     const hurt = this.stun > 0;
     if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; specialP = false; specialH = false; }
     this.specialHeld = specialH;                                   // (the water gun's stream reads this)
@@ -138,6 +140,13 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.itemFrame = Math.floor(this.scene.time.now / 90) % 4;
   }
 
+  /** combo breaker: after 5 hits in a row, holding guard shakes off the stun, a short moment of safety and a small shove away from the corner */
+  breakFree() {
+    this.stun = 0; this.chain = 0; this.chainT = 0; this.invuln = Math.max(this.invuln, 0.6); this.flash = 0.12; this.hurtKey = 0; this.hitBuf = 0;
+    this.setVelocityX(-this.facing * 90 * UNITS);
+    this.scene.spark(Math.round(this.x), Math.round(this.y - 4), [[255, 255, 255], [150, 220, 255]], 10); this.scene.sfx.play('block', { x: this.x });
+  }
+
   /** a hit connects. hit = { id, dmg, dir (+1 / -1: the way the attacker faces), knock: { angle, mul }, reaction }. Returns 'hit', 'blocked' or 'none' (cannot be hurt right now). */
   receive(hit) {
     if (this.dead || this.invuln > 0) return 'none';
@@ -150,6 +159,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg; this.flash = 0.09; this.setVelocityX(this.body.velocity.x + hit.dir * 25 * UNITS);
       return 'hit';
     }
+    this.chain = (this.chainT > 0 ? this.chain || 0 : 0) + 1; this.chainT = 1.0;
     this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg;
     this.hurtKey = HURT_POSES[hit.reaction] ? hit.reaction : 'back'; this.hurtPose = HURT_POSES[this.hurtKey];
     const speed = Math.min(COMBAT.knockBase * 16, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
@@ -218,7 +228,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
-    this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
+    this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
   destroy(fromScene) { if (this.comboLabel) this.comboLabel.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }
