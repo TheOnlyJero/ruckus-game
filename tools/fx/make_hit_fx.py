@@ -1,6 +1,6 @@
 """RUCKUS hit effects (manga-style impact bursts). Every pixel is placed by integer maths, no anti-aliasing.
 Run from the repo root:  python3 tools/fx/make_hit_fx.py      Output: assets/fx/fx_<name>_<frame>.png  (frames 0 grow, 1 peak, 2 break up)
-Look: white spiky body, a grey shade on the lower right (light from the top left), thin ink hairlines at the tips, ink outline."""
+Look: white spiky body with a grey shade on the lower right (light from the top left), no outline."""
 import math, os, random
 import numpy as np
 from PIL import Image, ImageDraw
@@ -46,7 +46,7 @@ def burst(w, h, cx, cy, r, n, seed, inner=0.5, hole=0.0, directional=False, ligh
     yy, xx = np.mgrid[0:h, 0:w]
     shaded = body & (((xx - cx) + (yy - cy)) / max(1, r) > 0.28)                       # lower right
     out[body] = (*light, 255); out[shaded] = (*shade, 255)
-    out[ring | hair] = INK
+    # (no outline or hairlines: the white burst stands on its own)
     return Image.fromarray(out)
 
 def save(name, frames):
