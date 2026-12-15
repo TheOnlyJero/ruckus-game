@@ -1,6 +1,7 @@
 import { CHARACTER, STOCKS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
+import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
@@ -25,7 +26,7 @@ export class GameScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
-    this.clouds = null;
+    this.clouds = null; this.fire = null;
     this.cameras.main.setScroll(0, 0);
 
     this.physics.world.setBounds(-1000, -1000, W + 2000, H + 2000);
@@ -38,16 +39,25 @@ export class GameScene extends Phaser.Scene {
       const key = 'stage_live';
       if (this.textures.exists(key)) this.textures.remove(key);
       const tex = this.textures.createCanvas(key, W, H);
-      P.blit(buildDesert(W, H, gy, { sky: !st.clouds }), tex.getContext(), 0, 0); tex.refresh();
+      const build = st.art === 'scorched' ? buildScorched : buildDesert;
+      P.blit(build(W, H, gy, { sky: !st.clouds }), tex.getContext(), 0, 0); tex.refresh();
       this.add.image(0, 0, key).setOrigin(0, 0).setDepth(-20);
       if (st.clouds) {
         // clouds float between the sky and the mountains, so the scenery is drawn without its sky and the sky goes behind
         const skyKey = 'sky_live';
         if (this.textures.exists(skyKey)) this.textures.remove(skyKey);
         const sk = this.textures.createCanvas(skyKey, W, H);
-        P.blit(buildDesert(W, H, gy), sk.getContext(), 0, 0); sk.refresh();
+        P.blit(build(W, H, gy), sk.getContext(), 0, 0); sk.refresh();
         this.add.image(0, 0, skyKey).setOrigin(0, 0).setDepth(-22);
-        this.clouds = new Clouds(this, W, H - HORIZON_ABOVE_BOTTOM, -21);
+        this.clouds = new Clouds(this, W, H - HORIZON_ABOVE_BOTTOM, -21, st.cloudTint ?? null);
+      }
+      if (st.art === 'scorched') {
+        // the fire is the one animated part: redrawn ~12 times a second onto its own clear layer in front of the scenery
+        const fk = 'fire_live';
+        if (this.textures.exists(fk)) this.textures.remove(fk);
+        const ft = this.textures.createCanvas(fk, W, H);
+        this.add.image(0, 0, fk).setOrigin(0, 0).setDepth(-19);
+        this.fire = { tex: ft, buf: new P.Buf(W, H), maker: makeScorchedFire(W, H), acc: 1, t: 0 };
       }
       this.addSolid(-300, gy, W + 600, H - gy + 40);        // runs past the edges so you walk off the side (and lose a stock) instead of dropping
     } else {
@@ -103,6 +113,10 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     this.keyboard.update(dt);
     if (this.clouds) this.clouds.update(dt);
+    if (this.fire) {
+      const f = this.fire; f.t += dt * 5.5; f.acc += dt;
+      if (f.acc >= 1 / 12) { f.acc = 0; f.buf.px.fill(0); f.maker.draw(f.buf, f.t); P.blit(f.buf, f.tex.getContext(), 0, 0); f.tex.refresh(); }
+    }
     this.player.step([this.touch, this.keyboard], dt);
 
     const { w, h } = this.arena, p = this.player;
