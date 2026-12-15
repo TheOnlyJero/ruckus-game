@@ -7,7 +7,7 @@ import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain } from '../ai/Brain.js';
 import { HATS, savedHat, hatById } from '../cosmetics/hats.js';
-import { SKINS, savedSkin } from '../character/characters.js';
+import { SKINS, savedSkin, savedCharacter } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 import { Sfx } from '../audio/Sfx.js';
@@ -110,8 +110,8 @@ export class GameScene extends Phaser.Scene {
     this.skinIx = lo ? lo.p1.skin : savedSkin();                       // your colour (remembered); the opponent gets another one
     this.botSkinIx = lo ? lo.p2.skin : this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
     if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
-    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
+    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : Math.random() < 0.5 ? 'brute' : 'stick', hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
     this.player = p1; this.bot = p2; this.fighters = [p1, p2];
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
@@ -221,7 +221,7 @@ export class GameScene extends Phaser.Scene {
     if (!hb || vic.dead || vic.lastHitBy[att.uid] === att.moveId) return;
     const b = vic.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
-    const m = att.move, dir = att.facing, mul = att.combo.damageMul, dmg = m.dmg * mul;
+    const m = att.move, dir = att.facing, mul = att.combo.damageMul, dmg = m.dmg * mul * att.stat.power;
     const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction });
     if (res === 'none') return;
     vic.lastHitBy[att.uid] = att.moveId;

@@ -49,7 +49,8 @@ export function solvePose(p) {
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
 export class StickmanRenderer {
-  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS, hat = null, item = null } = {}) {
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS, hat = null, item = null, shape = null } = {}) {
+    this.shape = shape;      // null = the stickman. Else a build: { d: DESIGN overrides, v: [shoulder width, waist width] (a V-shaped torso), delt, fist (disc radii), back: how far the back item sits out }
     this.colors = colors; this.cover = cover; this.thick = thick; this.headMul = headMul;
     this.hat = hat;      // an entry of HATS (src/cosmetics/hats.js) or null
     this.item = item; this.itemFrame = 0; this.itemHeld = false;      // an entry of ITEMS (src/items/items.js) or null. Carried on the back; itemHeld = in the near hand (throwing). itemFrame picks the flicker frame
@@ -81,23 +82,53 @@ export class StickmanRenderer {
     const K = this.K, sc = this.S * this.headMul, it = this.item;
     if (this.itemHeld) { const hd = this.map(J.arms[0].hand); stampItem(this.out, it, hd[0] / K + it.hold[0] * sc, hd[1] / K + it.hold[1] * sc, sc, this.itemFrame); return; }
     let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;      // along the torso, hip -> shoulder
-    const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = (DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
+    const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = ((this.shape && this.shape.back) || DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
     const b = this.map([J.hip[0] + ux * up - nx * out, J.hip[1] + uy * up - ny * out]);
     const bk = it.back || [0, 0];      // an item that is long or tilted sits a little further back / higher so that it can be seen: [back, up] in sprite pixels
     stampItem(this.out, it, Math.round(b[0] / K - bk[0] * sc * (0.4 + 0.6 * turn)), Math.round(b[1] / K - bk[1] * sc), sc, this.itemFrame, turn >= 0, it.backFlip);
   }
 
-  render(J) {
-    const D = DESIGN, { F, K } = this;
+  disc(ctx, pt, r) { const m = this.map(pt); ctx.beginPath(); ctx.arc(m[0], m[1], r * this.thick * this.S * this.K, 0, Math.PI * 2); ctx.fill(); }
+  /** the V: a trapezoid across the torso, wide at the shoulders, narrow at the waist. Seen from the side it is thin, seen from the front it is wide */
+  vTorso(ctx, J) {
+    const [ws, wh] = this.shape.v, f = 0.4 + 0.6 * Math.abs(Math.sin(J.headYaw || 0));
+    let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;
+    const nx = -uy, ny = ux, q = (b, w, s) => this.map([b[0] + nx * w * f * s / 2, b[1] + ny * w * f * s / 2]);
+    const pts = [q(J.shoulder, ws, 1), q(J.shoulder, ws, -1), q(J.hip, wh, -1), q(J.hip, wh, 1)];
+    ctx.beginPath(); pts.forEach((m, i) => (i ? ctx.lineTo(m[0], m[1]) : ctx.moveTo(m[0], m[1]))); ctx.closePath(); ctx.fill();
+    ctx.lineWidth = 2.2 * this.thick * this.S * this.K; ctx.lineJoin = 'round'; ctx.stroke();      // (rounds the corners)
+  }
+
+  /** seen from the front a wide body has its arms out at the sides of the V and its legs apart; from the side they stay in line. Moves every joint of a limb sideways (across the torso) */
+  spread(J, sp) {
+    const fr = Math.abs(Math.sin(J.headYaw || 0));
+    if (fr < 0.01) return J;
+    let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;
+    const nx = -uy, ny = ux, mv = (pt, o) => [pt[0] + nx * o, pt[1] + ny * o];
+    const ao = [-1, 1].map((sg) => sg * fr * sp.v[0] * 0.3), lo = [-1, 1].map((sg) => sg * fr * (sp.leg || 2.4));
+    const arms = J.arms.map((a, i) => ({ root: mv(a.root, ao[i]), elbow: mv(a.elbow, ao[i]), hand: mv(a.hand, ao[i]) }));
+    const legs = J.legs.map((l, i) => ({ root: mv(l.root, lo[i]), knee: mv(l.knee, lo[i]), foot: mv(l.foot, lo[i]) }));
+    return { ...J, arms, legs, plain: J };
+  }
+
+  render(J0) {
+    let J = J0;
+    const sp = this.shape, D = sp && sp.d ? { ...DESIGN, ...sp.d } : DESIGN, { F, K } = this;
+    if (sp && sp.v) J = this.spread(J, sp);      // (the hat and the item below use the plain joints; drawing uses the spread ones)
     for (const cx of [this.cxFar, this.cxNear, this.cxHead]) { cx.clearRect(0, 0, F * K, F * K); cx.strokeStyle = cx.fillStyle = '#fff'; }
     // far layer (grey): far leg, far arm
     this.stroke(this.cxFar, [J.legs[1].root, J.legs[1].knee, J.legs[1].foot], D.legW[1]);
     this.stroke(this.cxFar, [J.arms[1].root, J.arms[1].elbow, J.arms[1].hand], D.armW[1]);
+    if (sp && sp.delt) this.disc(this.cxFar, J.arms[1].root, sp.delt * 0.9);
+    if (sp && sp.fist) this.disc(this.cxFar, J.arms[1].hand, sp.fist * 0.9);
     // near layer (black): near leg, torso, near arm, neck, head
     const n = this.cxNear;
     this.stroke(n, [J.legs[0].root, J.legs[0].knee, J.legs[0].foot], D.legW[0]);
     this.stroke(n, [J.hip, J.shoulder], D.torsoW);
+    if (sp && sp.v) this.vTorso(n, J);
     this.stroke(n, [J.arms[0].root, J.arms[0].elbow, J.arms[0].hand], D.armW[0]);
+    if (sp && sp.delt) this.disc(n, J.arms[0].root, sp.delt);
+    if (sp && sp.fist) this.disc(n, J.arms[0].hand, sp.fist);
     this.stroke(n, [J.head, J.shoulder], D.neckW);
     const h = this.map(J.head), hc = this.cxHead; hc.beginPath(); hc.arc(h[0], h[1], D.headR * this.headMul * this.S * K, 0, Math.PI * 2); hc.fill();
 
@@ -111,7 +142,7 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
-    if (this.item) this.stampItem(J);      // the item goes on the back (or in the hand), under the hat
+    if (this.item) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
     if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }

@@ -3,7 +3,7 @@ import { buildDesert } from '../levels/desert.js';
 import { buildScorched } from '../levels/scorched.js';
 import { pixelText } from '../ui/PixelText.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
-import { SKINS, savedSkin, saveSkin } from '../character/characters.js';
+import { SKINS, CHARACTER_LIST, CHARACTERS, savedCharacter, saveCharacter, savedSkin, saveSkin } from '../character/characters.js';
 import { HATS, RARITY_COLOR, savedHat, saveHat } from '../cosmetics/hats.js';
 import { ITEMS, savedItem, saveItem } from '../items/items.js';
 import { TouchControls } from '../input/TouchControls.js';
@@ -29,7 +29,7 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const game = this.game;
     if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
-    this.st = game.settings; this.two = this.st.bot === 'p2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
+    this.st = game.settings; this.two = this.st.bot === 'p2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
@@ -37,7 +37,7 @@ export class LobbyScene extends Phaser.Scene {
     this.onResize = () => (this.going ? this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') : this.scene.restart());
     this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, tab: K.TAB, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
+    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, char: K.C, tab: K.TAB, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
     this.cameras.main.setScroll(0, 0);
 
     const W = this.W = this.scale.width, H = this.H = this.scale.height, gy = H - FLOOR_H;
@@ -47,7 +47,7 @@ export class LobbyScene extends Phaser.Scene {
     this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
     this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
 
-    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildItemPanel(); this.buildPlayPanel(); this.buildHero();
+    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildItemPanel(); this.buildPlayPanel(); this.buildHero(); this.buildFighterPick();
     this.refresh();
     // the stage previews are drawn by code; do the chosen one first and the rest a moment later, so the lobby opens at once
     this.thumbFor(this.st.stage);
@@ -136,6 +136,15 @@ export class LobbyScene extends Phaser.Scene {
     tex.refresh(); return key;
   }
 
+  /** FIGHTER < name > : which character the one being edited plays (the stick, the brute) */
+  buildFighterPick() {
+    const x = M, w = THUMB_W + 8, y = 30 + 114 + 4, h = 22;
+    if (y + h > this.H - M - 90 - 2) return;      // (a very short screen: no room, the saved one is used)
+    this.panel(x, y, w, h);
+    this.arrow(x + 5, y + 3, '<', () => this.setChar(-1));
+    this.arrow(x + w - 21, y + 3, '>', () => this.setChar(1));
+    this.charName = this.label(x + w / 2, y + 11, 'STICK', WHITE, 2, 0, 0.5, 0.5);
+  }
   buildPlayPanel() {
     const x = M, w = THUMB_W + 8, h = 90, y = this.H - M - h;
     this.panel(x, y, w, h);
@@ -159,7 +168,7 @@ export class LobbyScene extends Phaser.Scene {
       const pad = this.add.image(cx, py, key).setDepth(10).setScale(this.two ? 0.8 : 1);
       this.tweens.add({ targets: pad, alpha: { from: 1, to: 0.82 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       // the fighter: the same rig and animator as in the match, drawn big
-      const anim = new StickmanAnimator({ size: FRAME, scale: S, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] });
+      const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] });
       const tk = `lobby_actor${i}`; if (this.textures.exists(tk)) this.textures.remove(tk);
       const tex = this.textures.createCanvas(tk, FRAME, FRAME), actor = this.add.image(cx, feetY - (FEET - FRAME / 2), tk).setDepth(20);
       // name tag above the head
@@ -225,12 +234,13 @@ export class LobbyScene extends Phaser.Scene {
     this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
-      h.anim.renderer.item = this.items[h.i];
+      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.S = this.S * ch.size;
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
-      h.tag.y = h.tagBase - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
+      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size - 1)) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
       h.tagArrow.setVisible(on || !this.two); h.tag.setAlpha(on || !this.two ? 1 : 0.55); h.actor.setAlpha(on || !this.two ? 1 : 0.7);
     }
+    if (this.charName) this.charName.setTexture(pixelText(this, CHARACTERS[this.chars[this.ed]].name, WHITE, 2, 0));
     const sx = this.swatches[this.skins[this.ed]], sk = SKINS[this.skins[this.ed]], hat = this.hats[this.ed];
     this.ring.setPosition(sx.sx - 2, sx.sy - 2);
     this.skinName.setTexture(pixelText(this, sk.name, WHITE, 2, 0));
@@ -260,6 +270,10 @@ export class LobbyScene extends Phaser.Scene {
   setHat(d) {
     const e = this.ed, i = HATS.indexOf(this.hats[e]), n = HATS.length + 1, j = (i + 1 + d + n) % n;       // 0 = no hat, 1.. = the hats
     this.hats[e] = j === 0 ? null : HATS[j - 1]; saveHat(this.hats[e], e + 1); this.refresh(); this.drawActor(0); this.sfx.play('color');
+  }
+  setChar(d) {
+    const e = this.ed, i = CHARACTER_LIST.findIndex((c) => c.id === this.chars[e]), n = CHARACTER_LIST.length;
+    this.chars[e] = CHARACTER_LIST[(i + d + n) % n].id; saveCharacter(this.chars[e], e + 1); this.refresh(); this.drawActor(0); this.sfx.play('color');
   }
   setItem(d) {
     const e = this.ed, i = ITEMS.indexOf(this.items[e]), n = ITEMS.length + 1, j = (i + 1 + d + n) % n;       // 0 = no item, 1.. = the items
@@ -294,6 +308,7 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.bot)) this.setBot(1);
     if (J(k.hat)) this.setHat(1);
     if (J(k.item)) this.setItem(1);
+    if (J(k.char)) this.setChar(1);
     if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.go();
   }
 }

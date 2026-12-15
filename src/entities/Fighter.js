@@ -26,9 +26,10 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const tex = scene.textures.createCanvas(key, F, F);
     super(scene, x, y, key);
     scene.add.existing(this); scene.physics.add.existing(this);
-    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.texKey = key; this.tex = tex;
-    this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
-    this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset((F - PLAYER.bodyW) / 2, CHARACTER.feetRow - PLAYER.bodyH);
+    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.texKey = key; this.tex = tex;
+    this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
+    const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
+    this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);                 // leaving the blast zone costs a stock (the match decides)
     this.coyote = 0; this.buffered = 0; this.facing = facing; this.setFlipX(facing < 0);
@@ -84,7 +85,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.move = !onGround ? (down ? MOVES.dive : MOVES.airkick) : down ? MOVES.sweep : up ? MOVES.upkick : this.combo.next();     // stick direction picks the kick, otherwise random
       if (this.move.dive) this.setVelocity(this.facing * 70 * UNITS, 260 * UNITS);
       this.scene.sfx.swing(this.move, this.x);
-      this.moveT = 0; this.moveSpeed = this.combo.speed; this.moveId++; this.hitBuf = 0; this.lunged = false;
+      this.moveT = 0; this.moveSpeed = this.combo.speed * (this.character.attack || 1); this.moveId++; this.hitBuf = 0; this.lunged = false;
     }
     this.moveAt = this.move ? this.moveT / this.moveSpeed : 0;         // time in the move at normal speed (what the pose uses)
 
@@ -185,9 +186,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const m = this.move; if (!m || this.dead || !m.hitbox) return null;      // (the item's specials have no hitbox: their bomb does the hurting)
     const [w, a] = m.t;
     if (this.moveAt < w || this.moveAt >= w + a) return null;
-    const hb = m.hitbox, feet = this.body.bottom, f = this.facing, x0 = this.x + f * hb.x0, x1 = this.x + f * hb.x1;
+    const hb = m.hitbox, z = this.size, feet = this.body.bottom, f = this.facing, x0 = this.x + f * hb.x0 * z, x1 = this.x + f * hb.x1 * z;
     if (!this.lunged) { this.lunged = true; this.setVelocityX(this.body.velocity.x + f * m.lunge); }
-    return { x: Math.min(x0, x1), y: feet + hb.y0, w: Math.abs(x1 - x0), h: hb.y1 - hb.y0 };
+    return { x: Math.min(x0, x1), y: feet + hb.y0 * z, w: Math.abs(x1 - x0), h: (hb.y1 - hb.y0) * z };
   }
 
   /** skip to the recovery of the current move (the strike is over: landed on the ground, or bounced off a hit) */

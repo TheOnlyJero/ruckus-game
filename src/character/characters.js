@@ -50,14 +50,44 @@ function stickVictory(t) {
   return { pose: danceAt(t - DROP - 0.25), rise: 0 };
 }
 
+// --- the brute's victory: drops in, lands heavy, then flexes: double biceps facing us, a pump, a side pose ---
+const FLEX = [[-1.57, -1.57], [1.57, 1.57]], BWIDE = [[0.5, 0.1], [-0.5, 0.1]];
+const FLEXES = [
+  { t: 0.0, p: K({ headYaw: YAW.front, lean: 0, headLean: 0, lift: 0, leg: BWIDE, arm: FLEX }) },
+  { t: 0.5, p: K({ headYaw: YAW.front, lean: 0.06, headLean: 0.1, lift: 0, leg: [[0.55, 0.2], [-0.55, 0.2]], arm: [[-1.35, -1.9], [1.35, 1.9]] }) },       // squeeze in
+  { t: 1.0, p: K({ headYaw: YAW.front, lean: -0.05, headLean: -0.1, lift: 3, leg: BWIDE, arm: [[-1.75, -1.2], [1.75, 1.2]] }) },                           // flare out
+];
+const FLEX_CYCLE = 1.4;
+function bruteVictory(t) {
+  const DROP = 0.55;
+  if (t < DROP) { const f = smooth(0, 1, t / DROP); return { pose: K({ lean: 0.08, leg: [[0.3, 0.6], [-0.3, 0.9]], arm: [[2.4, 0.2], [2.2, 0.3]] }), rise: (1 - f * f) * 120 }; }
+  if (t < DROP + 0.3) return { pose: lerpPose(crouchPose, FLEXES[0].p, smooth(0, 1, (t - DROP) / 0.3)), rise: 0 };
+  const ph = (((t - DROP - 0.3) % FLEX_CYCLE) + FLEX_CYCLE) % FLEX_CYCLE;
+  let i = FLEXES.length - 1; for (let k = 0; k < FLEXES.length; k++) if (ph >= FLEXES[k].t) i = k;
+  const a = FLEXES[i], b = FLEXES[(i + 1) % FLEXES.length], end = i + 1 < FLEXES.length ? b.t : FLEX_CYCLE;
+  return { pose: lerpPose(a.p, b.p, smooth(0, 1, (ph - a.t) / (end - a.t))), rise: 0 };
+}
+
 export const CHARACTERS = {
   stick: {
     id: 'stick', name: 'STICK',
     skins: SKINS,
     stats: { speed: 1, jump: 1, weight: 1, power: 1 },     // weight: higher = flies less far. power: multiplies damage dealt.
     victory: stickVictory,
+    size: 1, attack: 1, shape: null,
+  },
+  // the V-FLEX brute: a bigger body (bigger hitbox, bigger reach), slower swings, hits harder, hard to launch. Slower on his feet and a lower jump.
+  brute: {
+    id: 'brute', name: 'BRUTE',
+    skins: SKINS,
+    stats: { speed: 0.86, jump: 0.9, weight: 1.55, power: 1.4 },
+    victory: bruteVictory,
+    size: 1.12,          // body, reach and drawing scale
+    attack: 1.35,        // every swing takes this much longer (windup and recovery)
+    shape: { d: { torsoW: 6, neckW: 3.6, headR: 4.4, legW: [6, 5.4], armW: [6.0, 5.2] }, v: [27, 8], delt: 4.6, fist: 3.6, back: 6, leg: 2.6 },
   },
 };
+export const CHARACTER_LIST = Object.values(CHARACTERS);
 export const DEFAULT_CHARACTER = 'stick';
 
 /** your colour is remembered between visits (slot 1 = player 1, slot 2 = the second player in local 2-player; slot 2 starts as another colour) */
@@ -66,3 +96,10 @@ export function savedSkin(slot = 1) {
   try { const i = SKINS.findIndex((s) => s.id === localStorage.getItem(SKIN_KEY(slot))); return i >= 0 ? i : (slot === 2 ? 1 : 0); } catch (e) { return slot === 2 ? 1 : 0; }
 }
 export function saveSkin(i, slot = 1) { try { localStorage.setItem(SKIN_KEY(slot), SKINS[i].id); } catch (e) { /* private mode: fine */ } }
+
+/** the chosen character is remembered too (slot 2 = the second local player) */
+const CHAR_KEY = (slot) => (slot === 2 ? 'ruckus_char2' : 'ruckus_char');
+export function savedCharacter(slot = 1) {
+  try { const id = localStorage.getItem(CHAR_KEY(slot)); return CHARACTERS[id] ? id : DEFAULT_CHARACTER; } catch (e) { return DEFAULT_CHARACTER; }
+}
+export function saveCharacter(id, slot = 1) { try { localStorage.setItem(CHAR_KEY(slot), id); } catch (e) { /* private mode: fine */ } }

@@ -1,6 +1,6 @@
 import { FLOOR_H } from '../levels/arena.js';
 import { pixelText } from '../ui/PixelText.js';
-import { savedSkin, SKINS } from '../character/characters.js';
+import { savedSkin, SKINS, savedCharacter, CHARACTERS } from '../character/characters.js';
 import { savedHat } from '../cosmetics/hats.js';
 import { savedItem } from '../items/items.js';
 import { TouchControls } from '../input/TouchControls.js';
@@ -110,13 +110,13 @@ export class OnlineScene extends Phaser.Scene {
     else if (m.t === 'rooms') { this.rooms = m.rooms; if (this.state === 'joining') this.show('joining'); }
     else if (m.t === 'error') { this.stopPoll(); this.show('menu', m.why); }
     else if (m.t === 'guest') { this.show('starting', 'PLAYER JOINED'); this.client.startDirect(true); }
-    else if (m.t === 'joined') { this.stopPoll(); this.show('starting', 'JOINED ' + m.code); this.client.startDirect(false); this.client.send({ k: 'hello', skin: savedSkin(1), hat: this.hatId(), item: this.itemId() }); }
+    else if (m.t === 'joined') { this.stopPoll(); this.show('starting', 'JOINED ' + m.code); this.client.startDirect(false); this.client.send({ k: 'hello', skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }); }
     else if (m.t === 'peer-left') this.show('menu', 'THE OTHER PLAYER LEFT');
     else if (m.t === 'closed') this.show('error', 'CONNECTION LOST');
     else if (m.t === 'msg') {
       const d = m.d;
       if (d.k === 'hello') {                                                       // host: the guest told us their look; pick the map and go
-        const loadout = { p1: { skin: savedSkin(1), hat: this.hatId(), item: this.itemId() }, p2: { skin: d.skin, hat: d.hat, item: d.item ?? null } };
+        const loadout = { p1: { skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }, p2: { skin: d.skin, hat: d.hat, item: d.item ?? null, character: CHARACTERS[d.character] ? d.character : 'stick' } };
         this.client.send({ k: 'start', stage: this.game.settings.stage, loadout });
         this.begin('host', this.game.settings.stage, loadout);
       } else if (d.k === 'start') this.begin('guest', d.stage, d.loadout);
