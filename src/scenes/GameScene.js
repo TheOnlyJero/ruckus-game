@@ -1,63 +1,64 @@
-import { GAME_WIDTH, GAME_HEIGHT, FLOOR_Y, CHARACTER, FALL_LIMIT } from '../config.js';
-import { LEVEL } from '../levels/testLevel.js';
+import { GAME_WIDTH, GAME_HEIGHT, CHARACTER, STOCKS } from '../config.js';
+import { STAGE } from '../levels/arena.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
-const GROUND = 0x5b6b7a, EDGE = 0x3b4753;
-
+/** Smash-style arena: one fixed screen, a floating stage, blast zones all around. */
 export class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   preload() {
-    this.load.image('stick_base', 'assets/ui/stick_base.png');
-    this.load.image('stick_knob', 'assets/ui/stick_knob.png');
-    this.load.spritesheet('btn', 'assets/ui/btn.png', { frameWidth: 33, frameHeight: 33 });
     this.load.image('title', 'assets/ui/title.png');
-    this.load.image('hills_far', 'assets/world/hills_far.png');
-    this.load.image('hills_near', 'assets/world/hills_near.png');
+    this.load.image('bg', 'assets/world/bg_volcano.png');
+    this.load.image('stage_main', 'assets/world/stage_main.png');
+    this.load.image('stage_plat', 'assets/world/stage_plat.png');
   }
 
   create() {
-    // --- parallax hills: fixed to the screen, their texture slides slower than the camera ---
-    this.far = this.add.tileSprite(0, FLOOR_Y, GAME_WIDTH, 110, 'hills_far').setOrigin(0, 1).setScrollFactor(0).setDepth(-20);
-    this.near = this.add.tileSprite(0, FLOOR_Y, GAME_WIDTH, 80, 'hills_near').setOrigin(0, 1).setScrollFactor(0).setDepth(-10);
+    this.add.image(0, 0, 'bg').setOrigin(0, 0).setDepth(-20);
 
-    // dark void under the floor line, so pits read as pits
-    this.add.rectangle(0, FLOOR_Y, GAME_WIDTH, GAME_HEIGHT - FLOOR_Y, 0x232636).setOrigin(0, 0).setScrollFactor(0).setDepth(-5);
-
-    // --- level ---
-    this.physics.world.setBounds(0, 0, LEVEL.width, GAME_HEIGHT);
-    this.physics.world.setBoundsCollision(true, true, true, false); // no floor at the bottom: pits are real
+    // no world walls: the only edges are the blast zones
+    this.physics.world.setBounds(-1000, -1000, 3000, 3000);
+    this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
-    for (const [x, w] of LEVEL.floors) this.addBlock(x, FLOOR_Y, w, GAME_HEIGHT - FLOOR_Y);
-    for (const [x, h, w] of LEVEL.platforms) this.addBlock(x, FLOOR_Y - h, w, 8, true);
 
-    this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 12, 'title').setOrigin(0, 0).setScrollFactor(0);
+    const m = STAGE.main;
+    this.add.image(m.x, m.y, 'stage_main').setOrigin(0, 0).setDepth(-5);
+    this.addSolid(m.x + 3, m.y, m.w - 6, m.solidH, false);
+    for (const p of STAGE.platforms) {
+      this.add.image(p.x, p.y, 'stage_plat').setOrigin(0, 0).setDepth(-5);
+      this.addSolid(p.x, p.y, p.w, 8, true);
+    }
+
+    this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
 
     // --- player ---
-    this.spawn = { x: LEVEL.spawn, y: FLOOR_Y - CHARACTER.feetRow + CHARACTER.frame / 2 - 6 };
-    this.player = new Player(this, this.spawn.x, this.spawn.y);
-    this.safe = { ...this.spawn }; this.safeTimer = 0;
+    this.stocks = STOCKS;
+    const feet = CHARACTER.feetRow - CHARACTER.frame / 2;           // sprite centre -> feet
+    this.standY = STAGE.main.y - feet - 1;
+    this.player = new Player(this, STAGE.spawns[0].x, this.standY);
     this.physics.add.collider(this.player, this.platforms);
+    this.pips = [];
+    this.drawStocks();
 
-    // --- camera: follows with a little look-ahead; sprites are pixel-snapped by roundPixels ---
-    const cam = this.cameras.main;
-    cam.setBounds(0, 0, LEVEL.width, GAME_HEIGHT);
-    cam.startFollow(this.player, true, 0.12, 0.12);
-    this.lookAhead = 0;
-
-    this.touch = new TouchControls(this);
+    this.touch = new TouchControls();      // own layer, own scale (see TouchControls.js)
     this.keyboard = new KeyboardControls(this);
   }
 
-  /** oneWay: solid only from above, so he can jump up through it and land on top */
-  addBlock(x, y, w, h, oneWay = false) {
-    const r = this.add.rectangle(x, y, w, h, GROUND).setOrigin(0, 0);
-    this.add.rectangle(x, y, w, 2, EDGE).setOrigin(0, 0);
+  /** an invisible collision box. oneWay: solid only from above */
+  addSolid(x, y, w, h, oneWay) {
+    const r = this.add.rectangle(x, y, w, h, 0x000000, 0).setOrigin(0, 0);
     this.physics.add.existing(r, true);
     if (oneWay) Object.assign(r.body.checkCollision, { down: false, left: false, right: false });
     this.platforms.add(r);
+  }
+
+  drawStocks() {
+    this.pips.forEach((p) => p.destroy()); this.pips = [];
+    for (let i = 0; i < this.stocks; i++) {
+      this.pips.push(this.add.rectangle(8 + i * 9, 8, 6, 6, 0xf4f6fa).setOrigin(0, 0).setStrokeStyle(1, 0x16171f).setDepth(60));
+    }
   }
 
   update(time, delta) {
@@ -65,23 +66,14 @@ export class GameScene extends Phaser.Scene {
     this.keyboard.update(dt);
     this.player.step([this.touch, this.keyboard], dt);
 
-    // look a little way ahead of where he is facing, eased
-    const want = Math.abs(this.player.body.velocity.x) > 20 ? this.player.facing * 36 : 0;
-    this.lookAhead += (want - this.lookAhead) * (1 - Math.exp(-3 * dt));
-    this.cameras.main.setFollowOffset(-Math.round(this.lookAhead), 0);
+    const B = STAGE.blast, p = this.player;
+    if (p.x < B.left || p.x > B.right || p.y < B.top || p.y > B.bottom) this.knockedOut();
+  }
 
-    // parallax: whole pixels only
-    const sx = this.cameras.main.scrollX;
-    this.far.tilePositionX = Math.floor(sx * 0.25);
-    this.near.tilePositionX = Math.floor(sx * 0.5);
-
-    // remember the last safe spot; respawn if he falls into a pit
-    const b = this.player.body;
-    this.safeTimer -= dt;
-    if (b.blocked.down && this.safeTimer <= 0) { this.safe = { x: this.player.x, y: this.player.y }; this.safeTimer = 0.4; }
-    if (this.player.y > GAME_HEIGHT + FALL_LIMIT) {
-      this.player.setPosition(this.safe.x, this.safe.y - 4);
-      this.player.setVelocity(0, 0);
-    }
+  knockedOut() {
+    this.stocks = this.stocks > 1 ? this.stocks - 1 : STOCKS;      // (back to full for now; real match rules come with combat)
+    this.drawStocks();
+    this.player.setPosition(STAGE.respawn.x, STAGE.respawn.y);
+    this.player.setVelocity(0, 0);
   }
 }

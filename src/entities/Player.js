@@ -20,7 +20,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover });
     this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset((F - PLAYER.bodyW) / 2, CHARACTER.feetRow - PLAYER.bodyH);
     this.body.setGravityY(PLAYER.gravity);
-    this.setCollideWorldBounds(true);
+    this.setCollideWorldBounds(false);   // arena: leaving the blast zone costs a stock
     this.coyote = 0; this.buffered = 0; this.facing = 1; this.prevVy = 0;
   }
 

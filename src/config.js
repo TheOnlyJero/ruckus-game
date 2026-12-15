@@ -4,9 +4,7 @@
 export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 270;
 export const BG_COLOR = '#bcd6e6';
-export const FALL_LIMIT = 90;         // how far below the screen he can fall before respawning
 
-export const FLOOR_Y = 205;            // top of the floor
 
 // The stickman is drawn live from a rig (src/character), so its size is just a number.
 // CHARACTER_SCALE 1 = the full 64px design, 0.7 = about 36 px tall on a 180 px screen.
@@ -37,3 +35,8 @@ export const TOUCH = {
   buttonGrab: 10,       // extra px around the button that still counts as a press
 };
 
+
+// Controls live on their own layer with their own whole-number scale (see input/TouchControls.js)
+// UI_CSS_PX = how big one control art pixel should look on screen, in CSS px. Independent of the world zoom.
+export const UI_CSS_PX = 2.25;
+export const STOCKS = 3;

@@ -1,101 +1,110 @@
-import { GAME_WIDTH, GAME_HEIGHT, TOUCH } from '../config.js';
+import { TOUCH, UI_CSS_PX } from '../config.js';
 
 /**
- * On-screen controls: a floating joystick (left half) and a jump button (right half).
- * Every finger is tracked by its pointer id, so both can be used at the same time.
- * Reads as plain data:  moveX (-1..1), jumpHeld, jumpPressed (true for one frame).
+ * On-screen controls on their OWN layer: a transparent canvas laid over the game.
+ * The game world can zoom however it likes; the controls keep one fixed on-screen size,
+ * drawn at a whole number of device pixels per art pixel so they stay pixel-perfect.
+ *
+ * Floating joystick (left half) + jump button (right half). Every finger is tracked by pointer id,
+ * so both work at the same time. Reads as plain data: moveX (-1..1), jumpHeld, jumpPressed (one frame).
+ * Art-pixel sizes: stick base 49 (centre 24), knob 23 (centre 11), button 33 (centre 16).
  */
-export class TouchControls {
-  constructor(scene) {
-    this.scene = scene;
-    this.moveX = 0;
-    this.jumpHeld = false;
-    this._jumpPressed = false;
-    this.stickId = null;
-    this.buttonId = null;
-    this.origin = { x: 0, y: 0 };
-    this.rest = { x: 8 + TOUCH.stickRadius + 4, y: GAME_HEIGHT - TOUCH.stickRadius - 6 };
-    this.btnPos = { x: GAME_WIDTH - TOUCH.buttonRadius - 10, y: GAME_HEIGHT - TOUCH.buttonRadius - 12 };
-    this.build();
+const load = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = src; });
 
-    const input = scene.input;
-    input.on('pointerdown', this.onDown, this);
-    input.on('pointermove', this.onMove, this);
-    input.on('pointerup', this.onUp, this);
-    input.on('pointerupoutside', this.onUp, this);
-    scene.game.events.on('blur', this.releaseAll, this);
-    input.on('gameout', this.releaseAll, this);
+export class TouchControls {
+  constructor() {
+    this.moveX = 0; this.jumpHeld = false; this._jumpPressed = false;
+    this.stickId = null; this.buttonId = null;
+    this.origin = { x: 0, y: 0 }; this.knobAt = { x: 0, y: 0 };
+    this.ready = false;
+
+    const c = this.canvas = document.createElement('canvas');
+    c.id = 'ui';
+    c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;touch-action:none;image-rendering:pixelated;z-index:10;-webkit-user-select:none;user-select:none';
+    document.body.appendChild(c);
+    this.ctx = c.getContext('2d');
+
+    Promise.all([load('assets/ui/stick_base.png'), load('assets/ui/stick_knob.png'), load('assets/ui/btn.png')]).then(([b, k, bt]) => {
+      this.img = { base: b, knob: k, btn: bt }; this.ready = true; this.layout();
+    });
+
+    c.addEventListener('pointerdown', (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); this.onDown(e); });
+    c.addEventListener('pointermove', (e) => { e.preventDefault(); this.onMove(e); });
+    c.addEventListener('pointerup', (e) => this.onUp(e));
+    c.addEventListener('pointercancel', (e) => this.onUp(e));
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('resize', () => this.layout());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.layout(), 200));
+    window.addEventListener('blur', () => this.releaseAll());
   }
 
-  build() {
-    const d = 1000;
-    // Art has odd sizes, so anchor on the true centre pixel (not a half pixel).
-    this.base = this.scene.add.image(this.rest.x, this.rest.y, 'stick_base').setOrigin(24 / 49, 24 / 49).setDepth(d).setAlpha(0.55).setScrollFactor(0);
-    this.knob = this.scene.add.image(this.rest.x, this.rest.y, 'stick_knob').setOrigin(11 / 23, 11 / 23).setDepth(d + 1).setAlpha(0.75).setScrollFactor(0);
-    this.button = this.scene.add.sprite(this.btnPos.x, this.btnPos.y, 'btn', 0).setOrigin(16 / 33, 16 / 33).setDepth(d).setAlpha(0.8).setScrollFactor(0);
+  /** whole device pixels per control art pixel */
+  layout() {
+    const dpr = window.devicePixelRatio || 1;
+    this.dpr = dpr;
+    this.s = Math.max(2, Math.round(UI_CSS_PX * dpr));           // device px per art px
+    this.W = this.canvas.width = Math.round(window.innerWidth * dpr);
+    this.H = this.canvas.height = Math.round(window.innerHeight * dpr);
+    const s = this.s, m = 6 * s;
+    this.rest = { x: m + (TOUCH.stickRadius + 6) * s, y: this.H - m - TOUCH.stickRadius * s };
+    this.btnPos = { x: this.W - m - (TOUCH.buttonRadius + 6) * s, y: this.H - m - TOUCH.buttonRadius * s - 4 * s };
+    if (this.stickId === null) { this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
+    this.draw();
   }
 
   get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }
 
-  onDown(p) {
-    if (p.x < GAME_WIDTH / 2) {
+  pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
+
+  onDown(e) {
+    const p = this.pt(e), s = this.s;
+    if (p.x < this.W / 2) {
       if (this.stickId !== null) return;
-      this.stickId = p.id;
-      // floating stick: appears where the thumb lands, kept fully on screen
-      const r = TOUCH.stickRadius;
-      this.origin.x = Math.round(Math.min(Math.max(p.x, r + 2), GAME_WIDTH / 2 - r));
-      this.origin.y = Math.round(Math.min(Math.max(p.y, r + 2), GAME_HEIGHT - r - 2));
-      this.base.setPosition(this.origin.x, this.origin.y).setAlpha(0.9);
-      this.knob.setPosition(this.origin.x, this.origin.y).setAlpha(1);
+      this.stickId = e.pointerId;
+      const r = (TOUCH.stickRadius + 2) * s;                     // floating: appears under the thumb, kept on screen
+      this.origin = { x: Math.min(Math.max(p.x, r), this.W / 2 - r), y: Math.min(Math.max(p.y, r), this.H - r) };
       this.updateStick(p);
     } else {
       if (this.buttonId !== null) return;
-      const dx = p.x - this.btnPos.x, dy = p.y - this.btnPos.y;
-      const reach = TOUCH.buttonRadius + TOUCH.buttonGrab;
-      if (dx * dx + dy * dy <= reach * reach) {
-        this.buttonId = p.id;
-        this.jumpHeld = true;
-        this._jumpPressed = true;
-        this.button.setFrame(1).setAlpha(1);
-      }
+      const dx = p.x - this.btnPos.x, dy = p.y - this.btnPos.y, reach = (TOUCH.buttonRadius + TOUCH.buttonGrab) * s;
+      if (dx * dx + dy * dy <= reach * reach) { this.buttonId = e.pointerId; this.jumpHeld = true; this._jumpPressed = true; this.draw(); }
     }
   }
 
-  onMove(p) { if (p.id === this.stickId) this.updateStick(p); }
+  onMove(e) { if (e.pointerId === this.stickId) this.updateStick(this.pt(e)); }
 
   updateStick(p) {
+    const s = this.s, max = TOUCH.stickTravel * s;
     let dx = p.x - this.origin.x, dy = p.y - this.origin.y;
-    const len = Math.hypot(dx, dy), max = TOUCH.stickTravel;
+    const len = Math.hypot(dx, dy);
     if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-    this.knob.setPosition(Math.round(this.origin.x + dx), Math.round(this.origin.y + dy));
+    this.knobAt = { x: this.origin.x + dx, y: this.origin.y + dy };
     const n = dx / max;
     this.moveX = Math.abs(n) < TOUCH.deadzone ? 0 : Math.sign(n) * Math.min(1, (Math.abs(n) - TOUCH.deadzone) / (1 - TOUCH.deadzone) * 1.25);
+    this.draw();
   }
 
-  onUp(p) {
-    if (p.id === this.stickId) {
-      this.stickId = null; this.moveX = 0;
-      this.base.setPosition(this.rest.x, this.rest.y).setAlpha(0.55);
-      this.knob.setPosition(this.rest.x, this.rest.y).setAlpha(0.75);
-    }
-    if (p.id === this.buttonId) {
-      this.buttonId = null; this.jumpHeld = false;
-      this.button.setFrame(0).setAlpha(0.8);
-    }
+  onUp(e) {
+    if (e.pointerId === this.stickId) { this.stickId = null; this.moveX = 0; this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
+    if (e.pointerId === this.buttonId) { this.buttonId = null; this.jumpHeld = false; }
+    this.draw();
   }
 
-  releaseAll() {
-    this.onUp({ id: this.stickId });
-    this.onUp({ id: this.buttonId });
+  releaseAll() { this.onUp({ pointerId: this.stickId }); this.onUp({ pointerId: this.buttonId }); }
+
+  /** draw an art image so its centre pixel (cx, cy) lands on a whole device pixel at (x, y) */
+  put(img, cx, cy, x, y, alpha, sx = 0, sw = img.width) {
+    const s = this.s, c = this.ctx;
+    c.globalAlpha = alpha;
+    c.drawImage(img, sx, 0, sw, img.height, Math.round(x - cx * s), Math.round(y - cy * s), sw * s, img.height * s);
   }
 
-  /** Is this screen point on one of our controls? (used so taps on controls don't do anything else) */
-  destroy() {
-    const input = this.scene.input;
-    input.off('pointerdown', this.onDown, this); input.off('pointermove', this.onMove, this);
-    input.off('pointerup', this.onUp, this); input.off('pointerupoutside', this.onUp, this);
-    input.off('gameout', this.releaseAll, this);
-    this.scene.game.events.off('blur', this.releaseAll, this);
-    this.base.destroy(); this.knob.destroy(); this.button.destroy();
+  draw() {
+    if (!this.ready) return;
+    const c = this.ctx; c.imageSmoothingEnabled = false; c.clearRect(0, 0, this.W, this.H);
+    const on = this.stickId !== null;
+    this.put(this.img.base, 24, 24, this.origin.x, this.origin.y, on ? 0.9 : 0.55);
+    this.put(this.img.knob, 11, 11, this.knobAt.x, this.knobAt.y, on ? 1 : 0.75);
+    this.put(this.img.btn, 16, 16, this.btnPos.x, this.btnPos.y, this.jumpHeld ? 1 : 0.8, this.jumpHeld ? 33 : 0, 33);
   }
 }
