@@ -26,4 +26,4 @@ On GitHub Pages it runs straight from the `main` branch.
 Small steps, always playable, mobile and PC both, no systems before they are needed.
 
 ## Pixel rules
-The game is 320x180 and is scaled only by whole numbers (2x, 3x...), so every pixel is the same size. Never scale sprites by fractions. Place everything on whole pixels.
+The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3x phone that is 1.33 CSS px per game pixel), so every pixel is the same size. Never scale sprites by fractions. Place everything on whole pixels.

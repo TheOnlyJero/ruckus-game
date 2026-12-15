@@ -16,7 +16,7 @@ transition smooth: poses are just numbers, so the game can blend any two of them
    The two looks are blended by how fast he is moving, and the look is kept through the air.
 4. **Landing absorbs.** A crouch fades in on landing, bigger for harder falls, smaller when running.
 5. **Pixel look.** Limbs are drawn at 6x, averaged, and kept when 50% covered. No anti-aliasing, whole pixels only.
-6. **Size is one number:** `CHARACTER.scale` in `src/config.js` (1 = the full 64 px design, 0.7 = current).
+6. **Original pixels, never redrawn smaller.** He is always drawn at the full 64 px design (`CHARACTER.scale = 1`). To make him look smaller, make the game screen bigger (`GAME_WIDTH/HEIGHT` in `src/config.js`) and re-tune speeds with `UNITS`.
 7. **New move = new pose recipe** in `Poses.js` (plain numbers), then blend it in the animator. Check it in the pose lab first.
 
 ## Angles

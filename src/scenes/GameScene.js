@@ -17,13 +17,13 @@ export class GameScene extends Phaser.Scene {
     // Test level: floor + two platforms (flat colour for now, real art later)
     this.platforms = this.physics.add.staticGroup();
     this.addBlock(0, FLOOR_Y, GAME_WIDTH, GAME_HEIGHT - FLOOR_Y, 0x5b6b7a, 0x3b4753);
-    this.addBlock(206, FLOOR_Y - 26, 56, 6, 0x5b6b7a, 0x3b4753);
-    this.addBlock(66, FLOOR_Y - 58, 56, 6, 0x5b6b7a, 0x3b4753);
+    this.addBlock(310, FLOOR_Y - 37, 84, 8, 0x5b6b7a, 0x3b4753);
+    this.addBlock(100, FLOOR_Y - 76, 84, 8, 0x5b6b7a, 0x3b4753);
 
     this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 12, 'title').setOrigin(0, 0);
 
     // spawn a little above the floor and let gravity set him down
-    this.player = new Player(this, GAME_WIDTH / 2, FLOOR_Y - CHARACTER.feetRow + CHARACTER.frame / 2 - 4);
+    this.player = new Player(this, GAME_WIDTH / 2, FLOOR_Y - CHARACTER.feetRow + CHARACTER.frame / 2 - 6);
     this.physics.add.collider(this.player, this.platforms);
 
     this.touch = new TouchControls(this);

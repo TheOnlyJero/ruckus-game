@@ -1,10 +1,12 @@
 import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose, smooth, approach, clamp } from './Poses.js';
 import { solvePose, StickmanRenderer } from './Rig.js';
+import { UNITS } from '../config.js';
 
 const A = {
-  walkMax: 52, runMin: 84,         // px/s: below walkMax pure walk, above runMin pure run, blended between
-  strideWalk: 27, strideRun: 36,   // px travelled per full leg cycle (sets how fast the legs cycle)
-  vyMax: 230,                      // vertical speed that counts as "full" for the air poses
+  walkMax: 52 * UNITS, runMin: 84 * UNITS,         // px/s: below walkMax pure walk, above runMin pure run, blended between
+  strideWalk: 27 * UNITS, strideRun: 36 * UNITS,   // px travelled per full leg cycle (sets how fast the legs cycle)
+  vyMax: 230 * UNITS,                              // vertical speed that counts as "full" for the air poses
+  standing: [4 * UNITS, 16 * UNITS],               // speed range where idle blends into walking
   breathSeconds: 1.5,
 };
 
@@ -29,12 +31,12 @@ export class StickmanAnimator {
     // landing detection: remember how fast we were falling
     if (!onGround) this.vyBefore = vy;
     if (onGround && !this.wasGround) {
-      const hard = clamp(this.vyBefore / 230, 0, 1);
+      const hard = clamp(this.vyBefore / A.vyMax, 0, 1);
       this.crouch = Math.max(this.crouch, hard * (1 - 0.65 * this.airGait));
     }
     this.wasGround = onGround;
 
-    this.moveW = approach(this.moveW, smooth(4, 16, speed), 14, dt);
+    this.moveW = approach(this.moveW, smooth(A.standing[0], A.standing[1], speed), 14, dt);
     this.gait = approach(this.gait, smooth(A.walkMax, A.runMin, speed), 8, dt);
     this.air = approach(this.air, onGround ? 0 : 1, onGround ? 14 : 20, dt);
     if (!onGround) this.airGait = approach(this.airGait, smooth(A.walkMax, A.runMin, speed), 5, dt);
@@ -42,7 +44,7 @@ export class StickmanAnimator {
     this.crouch = approach(this.crouch, 0, 9, dt);
 
     const stride = A.strideWalk + (A.strideRun - A.strideWalk) * this.gait;
-    if (speed > 1) this.phase = (this.phase + (speed / stride) * dt) % 1;
+    if (speed > 1 * UNITS) this.phase = (this.phase + (speed / stride) * dt) % 1;
 
     const breath = 0.5 - 0.5 * Math.cos((this.t / A.breathSeconds) * Math.PI * 2);
     const moving = lerpPose(walkPose(this.phase), runPose(this.phase), this.gait);

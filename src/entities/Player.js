@@ -1,4 +1,4 @@
-import { PLAYER, CHARACTER } from '../config.js';
+import { PLAYER, CHARACTER, UNITS } from '../config.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp } from '../character/Poses.js';
 
@@ -50,7 +50,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setVelocityY(-(PLAYER.jumpSpeed + PLAYER.jumpRunBonus * run));
       this.buffered = 0; this.coyote = 0;
     }
-    if (!held && b.velocity.y < -80) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
+    if (!held && b.velocity.y < -80 * UNITS) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
 
     // --- animation ---
     const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround });

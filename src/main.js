@@ -1,8 +1,13 @@
 import { GAME_WIDTH, GAME_HEIGHT, BG_COLOR } from './config.js';
 import { GameScene } from './scenes/GameScene.js';
 
-// Whole-number zoom only, so pixels never get uneven. The picture is centred with bars around it.
-const bestZoom = () => Math.max(1, Math.floor(Math.min(window.innerWidth / GAME_WIDTH, window.innerHeight / GAME_HEIGHT)));
+// Whole-number zoom in DEVICE pixels, so every game pixel is an exact block of screen pixels.
+// (Phones have 2-3 screen pixels per CSS pixel, so zoom 4 on a 3x phone = 1.33 CSS px per game pixel, still perfectly even.)
+const bestZoom = () => {
+  const dpr = window.devicePixelRatio || 1;
+  const whole = Math.max(1, Math.floor(Math.min((window.innerWidth * dpr) / GAME_WIDTH, (window.innerHeight * dpr) / GAME_HEIGHT) + 1e-6));
+  return whole / dpr;
+};
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

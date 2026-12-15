@@ -1,29 +1,31 @@
 // Game-wide constants. Keep numbers here, not scattered through scenes.
 // One game pixel = one art pixel. The canvas is scaled only by WHOLE numbers (see main.js),
 // so every pixel on screen is exactly the same size.
-export const GAME_WIDTH = 320;
-export const GAME_HEIGHT = 180;
+export const GAME_WIDTH = 480;
+export const GAME_HEIGHT = 270;
 export const BG_COLOR = '#bcd6e6';
 
-export const FLOOR_Y = 130;            // top of the floor
+export const FLOOR_Y = 205;            // top of the floor
 
 // The stickman is drawn live from a rig (src/character), so its size is just a number.
 // CHARACTER_SCALE 1 = the full 64px design, 0.7 = about 36 px tall on a 180 px screen.
-export const CHARACTER = { scale: 0.7, frame: 48, feetRow: 45, thick: 1.15, headMul: 1.1, cover: 0.3 }; // a faithful shrink of the full-size design: cover keeps thin limbs from vanishing, head is drawn as a clean round disc
+export const CHARACTER = { scale: 1, frame: 64, feetRow: 61, thick: 1, headMul: 1, cover: 0.5 }; // the original full-size design, untouched. He looks smaller because the game screen is bigger.
 
+// Movement is tuned in "units": 1 unit = the old 320x180 game. UNITS converts to the current size.
+export const UNITS = 1.43;
 export const PLAYER = {
-  walkSpeed: 48,        // px/s at a gentle stick push
-  runSpeed: 118,        // px/s at full push
-  accel: 560,           // ground acceleration
-  brake: 760,           // ground braking when the stick is let go
-  airAccel: 300,
-  gravity: 640,
-  jumpSpeed: 200,       // standing jump: height = v^2 / (2 * gravity)
-  jumpRunBonus: 85,     // extra jump speed at full run speed
-  jumpCut: 0.5,         // releasing the button early keeps this much upward speed
-  coyote: 0.09,         // seconds you can still jump after leaving a ledge
-  buffer: 0.1,          // seconds a jump press is remembered before landing
-  bodyW: 8, bodyH: 33,  // physics body (feet at the bottom)
+  walkSpeed: 48 * UNITS,        // px/s at a gentle stick push
+  runSpeed: 118 * UNITS,        // px/s at full push
+  accel: 560 * UNITS,           // ground acceleration
+  brake: 760 * UNITS,           // ground braking when the stick is let go
+  airAccel: 300 * UNITS,
+  gravity: 640 * UNITS,
+  jumpSpeed: 200 * UNITS,       // standing jump: height = v^2 / (2 * gravity)
+  jumpRunBonus: 85 * UNITS,     // extra jump speed at full run speed
+  jumpCut: 0.5,                 // releasing the button early keeps this much upward speed
+  coyote: 0.09,                 // seconds you can still jump after leaving a ledge
+  buffer: 0.1,                  // seconds a jump press is remembered before landing
+  bodyW: 10, bodyH: 47,         // physics body (feet at the bottom)
 };
 
 export const TOUCH = {
