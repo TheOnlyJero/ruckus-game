@@ -10,7 +10,7 @@ const fit = () => {
   const dpr = window.devicePixelRatio || 1, p = isPortrait();
   const dw = (p ? window.innerHeight : window.innerWidth) * dpr, dh = (p ? window.innerWidth : window.innerHeight) * dpr;
   const z = Math.max(1, Math.floor(Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT) + 1e-6));
-  return { zoom: z / dpr, w: Math.ceil(dw / z), h: Math.ceil(dh / z) };
+  return { zoom: z / dpr, w: Math.ceil(dw / z / 2) * 2, h: Math.ceil(dh / z / 2) * 2 };
 };
 const f0 = fit();
 
@@ -43,4 +43,4 @@ const goFullscreen = () => {
     .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}))
     .catch(() => {});
 };
-['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, goFullscreen, { once: true, capture: true }));
+['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, goFullscreen, { capture: true }));      // (a touch only counts as a user gesture when the finger lifts)
