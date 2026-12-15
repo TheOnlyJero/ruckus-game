@@ -60,7 +60,7 @@ export class NetSession {
     wrap(scene.match, 'slow', (f, d) => ['slow', f, d]);
     wrap(scene.match, 'koBurst', (x, y) => ['koBurst', x, y]);
     wrap(scene, 'hitStop', (s) => ['hitStop', s]);
-    wrap(scene, 'boom', (x, y, k, sc) => ['boom', x, y, k, sc]);
+    wrap(scene, 'boom', (x, y, k) => ['boom', x, y, k]);
   }
   /** the snapshot: both fighters and the state of the match */
   hostTick(scene) {

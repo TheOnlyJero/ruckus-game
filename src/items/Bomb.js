@@ -6,7 +6,7 @@ import { ITEMS } from './items.js';
  * an opponent comes close). The HOST simulates it (update); the online guest only shows it where the host says (view).
  * What the explosion does is in GameScene.explode. A bomb that goes off on the ground makes the fire pillar, one that goes off in the air makes the round blast.
  */
-export const BOMB_R = 5;             // how big it is for hitting things (px)
+export const BOMB_R = 5;             // how big it is (px): from its centre to the bottom of the sprite, so it rests exactly ON the ground, not in it
 const G = PLAYER.gravity;
 
 /** a scene texture of one held frame of an item (made once). Returns { key, ox, oy }: the key and the origin that puts the sprite's anchor on its position */
@@ -17,7 +17,7 @@ export function itemFrameTexture(scene, item, i) {
     for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const j = (y * v.w + x) * 4; if (v.px[j + 3] < 128) continue; c.fillStyle = `rgb(${v.px[j]},${v.px[j + 1]},${v.px[j + 2]})`; c.fillRect(x, y, 1, 1); }
     tex.refresh();
   }
-  return { key, ox: v.ax / v.w, oy: v.ay / v.h };
+  return { key, ox: Math.round(v.ax) / v.w, oy: Math.round(v.ay) / v.h };      // whole-pixel anchor: placed on whole pixels, the picture is never blurred
 }
 
 export class Bomb {
@@ -33,7 +33,7 @@ export class Bomb {
   look() {
     const f = Math.floor(this.scene.time.now / 90) % this.item.frames.length;
     if (f !== this.frame) { this.frame = f; const t = itemFrameTexture(this.scene, this.item, f); this.sprite.setTexture(t.key).setOrigin(t.ox, t.oy); }
-    this.sprite.setFlipX(this.facing < 0).setPosition(Math.round(this.x), Math.round(this.y));
+    this.sprite.setFlipX(false).setPosition(Math.round(this.x), Math.round(this.y));      // (it is round: no flipping, which would move the fuse to the other side of a whole-pixel anchor)
     this.sprite.setAlpha(this.kind === 'mine' && this.t > 0.5 && Math.floor(this.t * 6) % 2 ? 0.7 : 1);
   }
 
@@ -64,7 +64,8 @@ export class Bomb {
       else if (this.kind === 'mine' && this.t > 0.5 && Math.abs(f.x - this.x) < 22 && this.y > b.top - 10 && this.y < b.bottom + 8) boom = true;
     }
     this.look();
-    if (boom) { this.dead = true; s.explode({ x: this.x, y: this.y, owner: this.owner, kind: this.grounded || this.y + R >= a.gy - 2 ? 'pillar' : 'blast' }); }
+    if (boom) { this.dead = true; if (this.grounded || this.y + R >= a.gy - 2) s.explode({ x: Math.round(this.x), y: a.gy, owner: this.owner, kind: 'pillar' });      // on the ground: the pillar burns up from the floor line itself
+      else s.explode({ x: Math.round(this.x), y: Math.round(this.y), owner: this.owner, kind: 'blast' }); }
   }
 
   /** guest: glide to where the host says it is */

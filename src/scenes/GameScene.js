@@ -249,16 +249,16 @@ export class GameScene extends Phaser.Scene {
     } else {                                                              // blast jump: a small blast at the feet throws him up (and a little sideways)
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -340 * U); f.blastUsed = true;
       this.sfx.play('blastJump', { x: f.x });
-      this.explode({ x: f.x, y: f.body.bottom, owner: f, kind: 'blast', scale: 0.5, dmg: 6, radius: 24 });
+      this.explode({ x: Math.round(f.x), y: Math.round(f.body.bottom), owner: f, kind: 'blastS', dmg: 6, radius: 24 });
     }
   }
   addBomb(o) { const b = new Bomb(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
 
   /** an explosion (host): 'blast' = round, hits everything near it away from the middle; 'pillar' = a column of fire (the bomb went off on the ground) that launches straight up.
    *  The owner is not hurt by it. Everyone hit is handled like a punch: damage, knockback by percent, hit-stop, shake. */
-  explode({ x, y, owner = null, kind = 'blast', scale = 1, dmg = null, radius = null }) {
-    const pillar = kind === 'pillar', R = radius ?? 32, D = dmg ?? (pillar ? 13 : 11);
-    this.boom(x, y, kind, scale);
+  explode({ x, y, owner = null, kind = 'blast', dmg = null, radius = null }) {
+    const pillar = kind === 'pillar', R = radius ?? 32, D = dmg ?? (pillar ? 13 : 11);      // ('blastS' = the small blast of the blast jump)
+    this.boom(x, y, kind);
     let hurt = 0;
     for (const v of this.fighters) {
       if (v === owner || v.dead) continue;
@@ -285,11 +285,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** the look and sound of an explosion only (the guest replays these from host events) */
-  boom(x, y, kind = 'blast', scale = 1) {
-    const e = EXPLOSIONS[kind] || EXPLOSIONS.blast, key = 'boom_' + (EXPLOSIONS[kind] ? kind : 'blast');
-    const s = this.add.sprite(Math.round(x), Math.round(y), key, 0).setOrigin(e.anchor[0] / e.frameW, e.anchor[1] / e.frameH).setScale(scale).setDepth(68);
-    s.play('boom_' + (EXPLOSIONS[kind] ? kind : 'blast')); s.once('animationcomplete', () => s.destroy());
-    this.sfx.play('boom', { x, vol: 0.6 + 0.4 * scale, rate: 1.15 - 0.2 * scale });
+  boom(x, y, kind = 'blast') {
+    const k = EXPLOSIONS[kind] ? kind : 'blast', e = EXPLOSIONS[k], small = k === 'blastS';
+    // whole pixels at the sheet's own size (never scaled). A round blast is kept above the floor line: it is drawn no lower than the ground, so it never burns inside it.
+    let py = Math.round(y); if (k !== 'pillar') py = Math.min(py, this.arena.gy - (e.frameH - e.anchor[1]));
+    const s = this.add.sprite(Math.round(x), py, 'boom_' + k, 0).setOrigin(e.anchor[0] / e.frameW, e.anchor[1] / e.frameH).setDepth(68);
+    s.play('boom_' + k); s.once('animationcomplete', () => s.destroy());
+    this.sfx.play('boom', { x, vol: small ? 0.6 : 1, rate: small ? 1.1 : 0.95 });
   }
 
   /** online guest: show the bombs the host sent: [[id, x, y, mine, facing], ...] */
