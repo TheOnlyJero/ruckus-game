@@ -16,6 +16,8 @@ On GitHub Pages it runs straight from the `main` branch.
 - `src/`: game code (`main.js` setup, `config.js` constants, `scenes/`, `entities/`, `input/`)
 - `src/character/`: the live stickman rig, poses and animator (see `docs/ANIMATION.md`)
 - `tools/pose-lab.html`: preview every pose
+- `src/levels/`: level data (platform lists)
+- `tools/world/make_world.py`: draws the parallax hills
 - `tools/ui/make_ui.py`: draws every control sprite pixel by pixel (edit and rerun)
 - `assets/`: sprites used by the game
 - `vendor/`: Phaser (vendored so the game has no CDN dependency)

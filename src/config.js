@@ -4,6 +4,7 @@
 export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 270;
 export const BG_COLOR = '#bcd6e6';
+export const FALL_LIMIT = 90;         // how far below the screen he can fall before respawning
 
 export const FLOOR_Y = 205;            // top of the floor
 

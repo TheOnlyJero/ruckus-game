@@ -30,9 +30,9 @@ export class TouchControls {
   build() {
     const d = 1000;
     // Art has odd sizes, so anchor on the true centre pixel (not a half pixel).
-    this.base = this.scene.add.image(this.rest.x, this.rest.y, 'stick_base').setOrigin(24 / 49, 24 / 49).setDepth(d).setAlpha(0.55);
-    this.knob = this.scene.add.image(this.rest.x, this.rest.y, 'stick_knob').setOrigin(11 / 23, 11 / 23).setDepth(d + 1).setAlpha(0.75);
-    this.button = this.scene.add.sprite(this.btnPos.x, this.btnPos.y, 'btn', 0).setOrigin(16 / 33, 16 / 33).setDepth(d).setAlpha(0.8);
+    this.base = this.scene.add.image(this.rest.x, this.rest.y, 'stick_base').setOrigin(24 / 49, 24 / 49).setDepth(d).setAlpha(0.55).setScrollFactor(0);
+    this.knob = this.scene.add.image(this.rest.x, this.rest.y, 'stick_knob').setOrigin(11 / 23, 11 / 23).setDepth(d + 1).setAlpha(0.75).setScrollFactor(0);
+    this.button = this.scene.add.sprite(this.btnPos.x, this.btnPos.y, 'btn', 0).setOrigin(16 / 33, 16 / 33).setDepth(d).setAlpha(0.8).setScrollFactor(0);
   }
 
   get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }

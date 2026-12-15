@@ -26,3 +26,8 @@ Near limbs `#0c0c0c`, far limbs `#4e4e4e`. See `CHARACTER_GUIDE.md`.
 
 ## Level and background
 Not locked yet. Current placeholders: sky `#bcd6e6`, ground `#5b6b7a`, edge `#3b4753`.
+
+## Controls vs world size
+The joystick and jump button always keep the same size on the player's screen, no matter how the world is scaled.
+When the world's resolution or zoom changes, the controls must be put on their own layer with their own whole-number zoom
+(they are not scaled with the world). Not needed yet: they currently share the world's pixel grid.
