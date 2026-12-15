@@ -4,15 +4,15 @@ import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
-/** Smash-style arena: one fixed screen, a floating stage, blast zones all around. */
+/** Smash-style arena: one fixed screen, flat jungle ground, blast zones off the edges. */
 export class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   preload() {
     this.load.image('title', 'assets/ui/title.png');
-    this.load.image('bg', 'assets/world/bg_volcano.png');
-    this.load.image('stage_main', 'assets/world/stage_main.png');
-    this.load.image('stage_plat', 'assets/world/stage_plat.png');
+    this.load.image('bg', 'assets/world/bg_jungle.png');
+    this.load.image('arena', 'assets/world/arena_ground.png');
+    this.load.image('ferns', 'assets/world/fg_ferns.png');
   }
 
   create() {
@@ -23,20 +23,17 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
 
-    const m = STAGE.main;
-    this.add.image(m.x, m.y, 'stage_main').setOrigin(0, 0).setDepth(-5);
-    this.addSolid(m.x + 3, m.y, m.w - 6, m.solidH, false);
-    for (const p of STAGE.platforms) {
-      this.add.image(p.x, p.y, 'stage_plat').setOrigin(0, 0).setDepth(-5);
-      this.addSolid(p.x, p.y, p.w, 8, true);
-    }
+    const g = STAGE.ground;
+    this.add.image(STAGE.art.x, STAGE.art.y, 'arena').setOrigin(0, 0).setDepth(-5);
+    this.addSolid(g.x, g.y, g.w, g.h, false);
+    this.add.image(0, STAGE.fgY, 'ferns').setOrigin(0, 0).setDepth(30);     // ferns in front: the arena sits in the ground
 
     this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
 
     // --- player ---
     this.stocks = STOCKS;
     const feet = CHARACTER.feetRow - CHARACTER.frame / 2;           // sprite centre -> feet
-    this.standY = STAGE.main.y - feet - 1;
+    this.standY = STAGE.ground.y - feet - 1;
     this.player = new Player(this, STAGE.spawns[0].x, this.standY);
     this.physics.add.collider(this.player, this.platforms);
     this.pips = [];

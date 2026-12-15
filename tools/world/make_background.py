@@ -1,70 +1,83 @@
-"""Turns the volcano reference photo into the pixel-art stage background, and draws the stage pieces.
+"""Turns the jungle reference photo into the pixel-art stage background, and draws the ground arena.
 Run from the repo root:  python3 tools/world/make_background.py   -> assets/world/
 Edit this script, never the PNGs.
 """
-import os, random
-from PIL import Image
+import os, math, random
+import numpy as np
+from PIL import Image, ImageEnhance, ImageFilter
 HERE = os.path.dirname(__file__)
 OUT = os.path.join(HERE, '..', '..', 'assets', 'world'); os.makedirs(OUT, exist_ok=True)
 W, H = 480, 270
+GROUND_Y = 190                                           # top of the arena floor (see src/levels/arena.js)
+INK = (20, 18, 16)                                       # arena outline colour
 
-# ---- background: reference -> 480x270 -> 32 colours (flat bands, no grain) ----
-ref = Image.open(os.path.join(HERE, 'reference_volcano.jpg')).convert('RGB')
-h = round(ref.height * W / ref.width)                     # scale to the game width
-big = ref.resize((W, h), Image.LANCZOS)
-top = 38                                                  # crop: keeps clouds, peak and jungle
+# ---- background: photo -> 480x270 -> 56 colours, vivid and crisp ----
+ref = Image.open(os.path.join(HERE, 'reference_jungle.jpg')).convert('RGB')
+big = ref.resize((W, round(ref.height * W / ref.width)), Image.LANCZOS)
+top = 90
 big = big.crop((0, top, W, top + H))
-q = big.quantize(32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
-# the lava is tiny and median-cut drops it, so map the orange pixels to their own 4-step ramp
-LAVA = [(150, 40, 20), (205, 70, 28), (240, 110, 40), (255, 170, 80)]
-bp, qp = big.load(), q.load()
-for y in range(H):
-    for x in range(W):
-        r, g, b = bp[x, y]
-        if r > 140 and r - b > 90 and r - g > 45:
-            k = min(3, max(0, int((r + g * 0.5 - 200) / 55)))
-            qp[x, y] = LAVA[k]
-q.save(os.path.join(OUT, 'bg_volcano.png'))
+big = ImageEnhance.Color(big).enhance(1.35)              # the photo is vivid; quantizing mutes it, so push it
+big = ImageEnhance.Contrast(big).enhance(1.12)
+big = big.filter(ImageFilter.UnsharpMask(radius=1.2, percent=140, threshold=2))   # crisp leaf edges
+q = big.quantize(56, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+q.save(os.path.join(OUT, 'bg_jungle.png'))
 
-# ---- stage pieces (palette taken from the background: volcano rock + jungle moss) ----
-ROCK = [(38, 40, 46), (56, 58, 66), (78, 80, 90), (102, 104, 112)]
-MOSS = [(44, 96, 34), (72, 134, 44), (112, 172, 62)]
-rnd = random.Random(7)
+# ---- foreground ferns: the bottom of the background, drawn IN FRONT of the arena so it sits in the ground ----
+FG_TOP = 228
+fg = Image.new('RGBA', (W, H - FG_TOP), (0, 0, 0, 0)); fp, qp = fg.load(), q.load()
+for x in range(W):
+    edge = 6 + 4 * math.sin(x * 0.21) + 3 * math.sin(x * 0.57 + 1.3) + 2 * math.sin(x * 1.3)   # ragged fern tops
+    for y in range(int(edge), H - FG_TOP):
+        fp[x, y] = qp[x, y + FG_TOP] + (255,)
+fg.save(os.path.join(OUT, 'fg_ferns.png'))
 
-def main_stage(w=280, h=56):
+# ---- the arena: a flat ground slab of rock and moss, with an outline ----
+ROCK = [(62, 52, 44), (92, 79, 64), (124, 108, 86), (154, 137, 110)]
+MOSS = [(40, 98, 36), (78, 156, 50), (128, 204, 72)]
+rnd = random.Random(11)
+
+def arena(w=420, h=80):
+    rock = np.zeros((h, w, 3), np.uint8)
+    seeds = np.array([(rnd.uniform(0, w), rnd.uniform(0, h)) for _ in range(120)])
+    cols = [rnd.choice([1, 1, 2, 2, 3]) for _ in seeds]
+    ys, xs = np.mgrid[0:h, 0:w]
+    d = np.sqrt((xs[..., None] - seeds[:, 0]) ** 2 + ((ys[..., None] - seeds[:, 1]) * 1.4) ** 2)
+    order = np.argsort(d, axis=2); d1 = np.take_along_axis(d, order[..., :1], 2)[..., 0]; d2 = np.take_along_axis(d, order[..., 1:2], 2)[..., 0]
+    idx = order[..., 0]
+    for y in range(h):
+        for x in range(w):
+            c = cols[idx[y, x]] - (1 if y > 46 else 0) - (1 if y > 64 else 0)       # darker toward the bottom
+            if d2[y, x] - d1[y, x] < 1.6: c = 0                                      # cracks between stones
+            rock[y, x] = ROCK[max(0, min(3, c))]
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); px = im.load()
     for x in range(w):
-        # underside tapers like a floating island
-        depth = h - int(abs(x - w / 2) / (w / 2) ** 1 * 0.0) - int(((abs(x - w / 2) / (w / 2)) ** 2.2) * 30)
-        for y in range(depth):
-            t = y / h
-            if y < 3: c = MOSS[2] if y == 0 else MOSS[1]
-            elif y < 7: c = MOSS[0]
-            else:
-                bx, by = x // 14, y // 6
-                v = (bx * 37 + by * 71 + (by % 2) * 19) % 9          # brick-like blocks, offset every other row
-                c = ROCK[1 if v < 4 else 2 if v < 7 else 1]
-                if x % 14 == 0 or y % 6 == 0: c = ROCK[0]          # mortar lines
-                elif y % 6 == 1: c = ROCK[3] if v > 5 else c
-                if t > 0.62: c = ROCK[0] if (x + y) % 7 else ROCK[1]
+        # moss cap: ragged lower edge, bright top row
+        cap = 5 + int(2 * math.sin(x * 0.35) + 1.5 * math.sin(x * 0.9 + 2) + (rnd.random() < 0.15))
+        for y in range(h):
+            if y == 0: c = MOSS[2]
+            elif y < 2: c = MOSS[1]
+            elif y < cap: c = MOSS[1] if (x + y) % 6 else MOSS[0]
+            elif y < cap + 1: c = MOSS[0]
+            else: c = tuple(rock[y, x])
             px[x, y] = c + (255,)
-    # cracks
-    for _ in range(14):
-        x, y = rnd.randrange(8, w - 8), rnd.randrange(10, h - 14)
-        for k in range(rnd.randrange(4, 9)):
-            if px[x, y][3]: px[x, y] = ROCK[0] + (255,)
-            x += rnd.choice((-1, 0, 1)); y += 1
-    # moss drips
-    for x in range(0, w, 3):
-        if rnd.random() < 0.5 and px[x, 7][3]: px[x, 7] = MOSS[0] + (255,); px[x, 8] = MOSS[0] + (255,) if rnd.random() < 0.5 else px[x, 8]
-    im.save(os.path.join(OUT, 'stage_main.png'))
+    # chamfer the top corners, round the whole thing a little at the left/right ends
+    for r in range(4):
+        for k in range(4 - r):
+            px[k, r] = (0, 0, 0, 0); px[w - 1 - k, r] = (0, 0, 0, 0)
+    # outline (1px, all around the silhouette; the bottom edge is hidden by the ferns anyway)
+    out = Image.new('RGBA', (w + 2, h + 2), (0, 0, 0, 0)); op = out.load()
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3]: op[x + 1, y + 1] = px[x, y]
+    src = out.copy().load()
+    for y in range(h + 2):
+        for x in range(w + 2):
+            if src[x, y][3] == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w + 2 and 0 <= ny < h + 2 and src[nx, ny][3]: op[x, y] = INK + (255,); break
+    # a darker line under the moss and a lit edge are enough; keep it clean
+    out.save(os.path.join(OUT, 'arena_ground.png'))
 
-def plat(w=72, h=8):
-    im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); px = im.load()
-    for x in range(w):
-        for y in range(h - (2 if x < 2 or x > w - 3 else 0) - (1 if x < 4 or x > w - 5 else 0)):
-            px[x, y] = (MOSS[2] if y == 0 else MOSS[1] if y == 1 else ROCK[1] if y < 6 else ROCK[0]) + (255,)
-    im.save(os.path.join(OUT, 'stage_plat.png'))
-
-main_stage(); plat()
+arena()
 print('world art written to', os.path.abspath(OUT))
