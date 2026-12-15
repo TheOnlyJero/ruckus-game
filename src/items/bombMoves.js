@@ -78,7 +78,7 @@ export const BOMB_MOVES = {
   youp: { name: 'youp', ...BOOM_POSES.up, special: 'yup', spawnAt: BOOM_POSES.up.t[0] + BOOM_POSES.up.t[1] * 0.7 * 0.6, cooldown: 99 },
   yodown: { name: 'yodown', ...BOOM_POSES.down, special: 'ydown', spawnAt: BOOM_POSES.down.t[0] + BOOM_POSES.down.t[1] * 0.7 * 0.6, cooldown: 99 },
   // the water gun: a held stream (cooldown 99 until it stops: WaterStream.end sets the wait), a rocket jump from a blast of water under the feet, a splash around the feet
-  wgspray: { name: 'wgspray', ...WATER_POSES.spray, special: 'wspray', spawnAt: WATER_POSES.spray.t[0] + 0.02, cooldown: 99 },
+  wgspray: { name: 'wgspray', ...WATER_POSES.spray, special: 'wspray', spawnAt: WATER_POSES.spray.t[0] + 0.02, cooldown: 99, keepHeld: true },
   wgboost: { name: 'wgboost', ...BOMB_POSES.blast, special: 'wboost', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.5 },
   wgsplash: { name: 'wgsplash', ...BOMB_POSES.drop, special: 'wsplash', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 4.5 },
   bombdrop: { name: 'bombdrop', ...BOMB_POSES.drop, special: 'drop', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.0 },

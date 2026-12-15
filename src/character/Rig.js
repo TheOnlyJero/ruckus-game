@@ -80,7 +80,17 @@ export class StickmanRenderer {
    */
   stampItem(J) {
     const K = this.K, sc = this.S * this.headMul, it = this.item;
-    if (this.itemHeld) { const hd = this.map(J.arms[0].hand); stampItem(this.out, it, hd[0] / K + it.hold[0] * sc, hd[1] / K + it.hold[1] * sc, sc, this.itemFrame); return; }
+    if (this.itemHeld) {
+      const hd = this.map(J.arms[0].hand); stampItem(this.out, it, hd[0] / K + it.hold[0] * sc, hd[1] / K + it.hold[1] * sc, sc, this.itemFrame);
+      if (it.grip) {                                                  // a gripped item (the gun): his hand is drawn again on top, closed round the handle
+        const F = this.out.width, o = this.out.data, c = this.colors.near, R = it.grip * sc, hx = hd[0] / K, hy = hd[1] / K;
+        for (let y = Math.max(0, Math.floor(hy - R)); y < Math.min(F, Math.ceil(hy + R)); y++) for (let x = Math.max(0, Math.floor(hx - R)); x < Math.min(F, Math.ceil(hx + R)); x++) {
+          if (!this.nearMask[y * F + x] || Math.hypot(x + 0.5 - hx, y + 0.5 - hy) > R) continue;
+          const i = (y * F + x) * 4; o[i] = c[0]; o[i + 1] = c[1]; o[i + 2] = c[2]; o[i + 3] = 255;
+        }
+      }
+      return;
+    }
     let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;      // along the torso, hip -> shoulder
     const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = ((this.shape && this.shape.back) || DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
     const b = this.map([J.hip[0] + ux * up - nx * out, J.hip[1] + uy * up - ny * out]);
@@ -133,11 +143,13 @@ export class StickmanRenderer {
     const h = this.map(J.head), hc = this.cxHead; hc.beginPath(); hc.arc(h[0], h[1], D.headR * this.headMul * this.S * K, 0, Math.PI * 2); hc.fill();
 
     const far = this.cxFar.getImageData(0, 0, F * K, F * K).data, near = this.cxNear.getImageData(0, 0, F * K, F * K).data, hd = this.cxHead.getImageData(0, 0, F * K, F * K).data;
+    const nm = this.nearMask || (this.nearMask = new Uint8Array(F * F)); nm.fill(0);
     const o = this.out.data, W = F * K, need = K * K * 255 * this.cover, needHead = K * K * 255 * 0.5;
     for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
       let sf = 0, sn = 0, sh = 0;
       for (let j = 0; j < K; j++) { let i = ((y * K + j) * W + x * K) * 4 + 3; for (let m = 0; m < K; m++, i += 4) { sf += far[i]; sn += near[i]; sh += hd[i]; } }
       const p = (y * F + x) * 4;
+      if (sn >= need) nm[y * F + x] = 1;
       if (sn >= need || sh >= needHead) { o[p] = this.colors.near[0]; o[p + 1] = this.colors.near[1]; o[p + 2] = this.colors.near[2]; o[p + 3] = 255; }
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;

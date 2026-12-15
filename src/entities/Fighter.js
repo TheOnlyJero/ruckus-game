@@ -100,7 +100,14 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     } else {
       // --- horizontal: eased toward the target speed, never snapped ---
       const busy = this.move && onGround ? 0.3 : this.guarding && onGround ? COMBAT.guardMove : 1;
-      const target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed;
+      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed;
+      this.carryT = Math.max(0, (this.carryT || 0) - dt);
+      if (this.carryT > 0 && Math.sign(moveX) === Math.sign(this.carryV) && Math.abs(moveX) > 0.05) target = Math.sign(moveX) * Math.max(Math.abs(target), Math.abs(this.carryV));      // the speed of the turn is kept for a moment, not eased back down to a walk
+      this.runT = Math.max(0, (this.runT || 0) - dt);
+      if (onGround && Math.abs(b.velocity.x) > PLAYER.walkSpeed * 1.25 && Math.sign(b.velocity.x) !== Math.sign(moveX || 0) * -1) { this.runV = b.velocity.x; this.runT = 0.18; }      // (remembers the last run speed for a moment)
+      if (onGround && !this.move && !this.guarding && this.runT > 0 && Math.abs(moveX) > 0.2 && Math.sign(moveX) === -Math.sign(this.runV)) {      // a sharp turn at a run keeps the speed: no stop, no crawl back up
+        this.setVelocityX(-this.runV * 0.9); this.carryV = -this.runV * 0.9; this.carryT = 0.35; this.runT = 0; this.runV = 0; this.scene.spark(Math.round(this.x), Math.round(this.body.bottom - 1), [[214, 196, 164], [255, 255, 255]], 4);
+      }
       const braking = Math.abs(target) < Math.abs(b.velocity.x) || Math.sign(target) !== Math.sign(b.velocity.x);
       const rate = onGround ? (braking ? PLAYER.brake : PLAYER.accel) : PLAYER.airAccel;
       this.setVelocityX(b.velocity.x + clamp(target - b.velocity.x, -rate * dt, rate * dt));
@@ -136,7 +143,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   }
   /** what the item looks like right now: on his back when it is ready, in his hand from the start of the move until it is thrown or placed, gone while it grows back */
   itemLook() {
-    const r = this.animator.renderer, m = this.move, held = !!(m && m.special && this.moveAt < m.spawnAt);
+    const r = this.animator.renderer, m = this.move, held = !!(m && m.special && (this.moveAt < m.spawnAt || m.keepHeld));
     r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.itemFrame = Math.floor(this.scene.time.now / 90) % 4;
   }
 

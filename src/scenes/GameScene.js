@@ -438,7 +438,7 @@ export class GameScene extends Phaser.Scene {
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
       if (!b) { b = mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
-      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3;
+      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3; if (mine === 5) b.aux = aux;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });
   }

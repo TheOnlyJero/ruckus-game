@@ -10,7 +10,7 @@ import { spinTexture } from './Molotov.js';
  *   'down'  : WALK THE DOG. Rolls along the floor in front of his feet for a moment: a short ground hazard.
  * The HOST simulates it (hits, timing); the online guest only draws it where the host says (and the string to its owner, see `oi`).
  */
-export const YO_R = 6, REACH = 104, OUT_SPEED = 360, SLEEP = 1.1, CATCH = 12, ARC_R = 34, ARC_TIME = 0.55, GRIND_TIME = 1.3, GRIND_SPEED = 62;
+export const YO_R = 6, REACH = 104, STRING = 118, GRAV = 520, SLEEP_GRAV = 150, OUT_SPEED = 430, SLEEP = 1.1, CATCH = 12, ARC_R = 34, ARC_TIME = 0.55, GRIND_TIME = 1.3, GRIND_SPEED = 62;
 const STEPS = 16;
 const MODES = ['throw', 'up', 'down'];
 
@@ -27,16 +27,35 @@ export class YoYo {
   who() { return this.owner || this.scene.fighters[this.oi] || null; }
   hand(o) { return [o.x + this.facing * 5, (o.puppet ? o.y - 18 : o.body.top) + 22]; }
   look() {
-    const step = Math.floor(this.t * 30) % STEPS, o = this.who();
+    const step = Math.floor(this.t * (this.phase === 1 ? 44 : 30)) % STEPS, o = this.who();
     this.sprite.setTexture(spinTexture(this.scene, this.item, 0, step, this.facing)).setPosition(Math.round(this.x), Math.round(this.y));
     const g = this.string; g.clear();
-    if (o && !o.dead) { const [hx, hy] = this.hand(o); g.lineStyle(1, 0x2b2b3a, 1).lineBetween(Math.round(hx), Math.round(hy), Math.round(this.x), Math.round(this.y)); }
+    if (o && !o.dead) {
+      const [hx, hy] = this.hand(o), d = Math.hypot(this.x - hx, this.y - hy), slack = Math.max(0, 1 - d / STRING), sag = this.mode === 'throw' && this.phase !== 2 ? slack * STRING * 0.45 : 0;
+      let px = hx, py = hy;                                                              // a curve: the string hangs in a slack arc and pulls straight when it is tight
+      for (let i = 1; i <= 14; i++) {
+        const u = i / 14, x = hx + (this.x - hx) * u, y = hy + (this.y - hy) * u + Math.sin(u * Math.PI) * sag;
+        g.lineStyle(1, 0x3a3347, 1).lineBetween(Math.round(px), Math.round(py) + 1, Math.round(x), Math.round(y) + 1);
+        g.lineStyle(1, 0xf4ecd8, 1).lineBetween(Math.round(px), Math.round(py), Math.round(x), Math.round(y));
+        px = x; py = y;
+      }
+      g.fillStyle(0xf4ecd8, 1).fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 3);      // the loop round his finger
+    }
   }
   /** back to the hand: ready again soon */
   end(caught) {
     this.dead = true;
     const o = this.owner; if (o && o.tether === this) o.tether = null;
     if (o && !o.dead) { o.specialCd = caught ? 1.0 : 1.6; if (caught) this.scene.sfx.play('catch', { x: o.x, rate: 1.3 }); }
+  }
+  /** move by its own speed, kept inside the length of the string (a taut string takes the outward speed away: it swings round), and bounce a little on the floor */
+  integrate(dt, hx, hy) {
+    const a = this.scene.arena;
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    const dx = this.x - hx, dy = this.y - hy, d = Math.hypot(dx, dy);
+    if (d > STRING) { const nx = dx / d, ny = dy / d, out = this.vx * nx + this.vy * ny; this.x = hx + nx * STRING; this.y = hy + ny * STRING; if (out > 0) { this.vx -= nx * out; this.vy -= ny * out; } }
+    if (this.y > a.gy - YO_R) { this.y = a.gy - YO_R; if (this.vy > 0) this.vy = -this.vy * 0.35; this.vx *= 0.9; }
+    if (this.x < YO_R || this.x > a.w - YO_R) { this.x = Math.max(YO_R, Math.min(a.w - YO_R, this.x)); this.vx = -this.vx * 0.3; }
   }
   /** special pressed again while it sleeps: pull it back now */
   recall() { if (this.mode === 'throw' && this.phase === 1) { this.phase = 2; this.pt = 0; this.hits = {}; this.scene.sfx.play('whoosh', { x: this.x, rate: 1.4 }); } }
@@ -54,17 +73,18 @@ export class YoYo {
     this.t += dt; this.pt += dt;
     const [hx, hy] = this.hand(o);
     if (this.mode === 'throw') {
-      if (this.phase === 0) {                                                            // out: straight along the throw
-        const stop = Math.min(REACH, a.w - 8 - o.x), reach = this.facing > 0 ? stop : Math.min(REACH, o.x - 8);
-        this.x += this.facing * OUT_SPEED * dt; this.y += (hy - this.y) * Math.min(1, dt * 4);
-        if (Math.abs(this.x - o.x) >= reach || this.pt > 0.6) { this.phase = 1; this.pt = 0; }
+      if (this.vx === undefined) { this.vx = this.facing * OUT_SPEED + o.body.velocity.x * 0.3; this.vy = -60; }
+      if (this.phase === 0) {                                                            // out: flung along the throw, only a little gravity, the string stops it
+        this.vy += GRAV * 0.35 * dt; this.integrate(dt, hx, hy);
+        if (Math.hypot(this.x - hx, this.y - hy) >= STRING - 2 || this.pt > 0.55) { this.phase = 1; this.pt = 0; this.vx *= 0.25; this.vy *= 0.25; }
         this.strike(0.12, { dmg: 2, angle: 0.5, mul: 0.35, small: true });
-      } else if (this.phase === 1) {                                                     // asleep: spinning in place, tiny hits that keep them in the string's reach
+      } else if (this.phase === 1) {                                                     // asleep: spins on the end of its string, sinking slowly and bouncing on the floor
+        this.vy += SLEEP_GRAV * dt; this.vx *= Math.pow(0.12, dt); this.integrate(dt, hx, hy);
         this.strike(0.2, { dmg: 2, angle: 0.4, mul: 0.3, small: true });
-        if (this.pt >= SLEEP || Math.hypot(this.x - hx, this.y - hy) > REACH + 70) { this.phase = 2; this.pt = 0; this.hits = {}; }
-      } else {                                                                           // snapback: faster and faster, one hard hit on the way
-        const d = Math.hypot(hx - this.x, hy - this.y) || 1, sp = Math.min(560, 200 + 900 * this.pt);
-        this.x += (hx - this.x) / d * sp * dt; this.y += (hy - this.y) / d * sp * dt;
+        if (this.pt >= SLEEP || Math.hypot(this.x - hx, this.y - hy) > STRING + 40) { this.phase = 2; this.pt = 0; this.hits = {}; }
+      } else {                                                                           // snapback: pulled straight home, faster and faster, one hard hit on the way
+        const d = Math.hypot(hx - this.x, hy - this.y) || 1, sp = Math.min(600, 220 + 1000 * this.pt);
+        this.vx = (hx - this.x) / d * sp; this.vy = (hy - this.y) / d * sp; this.x += this.vx * dt; this.y += this.vy * dt;
         this.strike(0.5, { dmg: 6, angle: 0.55, mul: 0.8 });
         if (d < CATCH || this.pt > 1.4) { this.end(true); return; }
       }
@@ -80,7 +100,6 @@ export class YoYo {
       this.strike(0.25, { dmg: 3, angle: 0.55, mul: 0.5, small: true });
       if (this.pt >= GRIND_TIME) { this.end(true); return; }
     }
-    if (this.mode === 'throw') this.y = Math.min(this.y, a.gy - YO_R);
     this.look();
   }
   view(dt) {
