@@ -13,7 +13,7 @@ const load = (src) => new Promise((res) => { const i = new Image(); i.onload = (
 
 export class TouchControls {
   constructor() {
-    this.moveX = 0; this.jumpHeld = false; this._jumpPressed = false; this._hitPressed = false; this.guardHeld = false;
+    this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this._jumpPressed = false; this._hitPressed = false; this.guardHeld = false;
     this.stickId = null; this.buttonId = null; this.hitId = null; this.guardId = null;
     this.origin = { x: 0, y: 0 }; this.knobAt = { x: 0, y: 0 };
     this.ready = false;
@@ -57,6 +57,7 @@ export class TouchControls {
   }
 
   get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }
+  get hitHeld() { return this.hitId !== null; }
   get hitPressed() { const v = this._hitPressed; this._hitPressed = false; return v; }
 
   pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
@@ -90,13 +91,14 @@ export class TouchControls {
     const len = Math.hypot(dx, dy);
     if (len > max) { dx = dx / len * max; dy = dy / len * max; }
     this.knobAt = { x: this.origin.x + dx, y: this.origin.y + dy };
-    const n = dx / max;
+    const n = dx / max, ny = dy / max;
+    this.moveY = Math.abs(ny) < 0.5 ? 0 : Math.sign(ny);       // stick up / down aims the attacks (up kick, sweep, dive kick)
     this.moveX = Math.abs(n) < TOUCH.deadzone ? 0 : Math.sign(n) * Math.min(1, (Math.abs(n) - TOUCH.deadzone) / (1 - TOUCH.deadzone) * 1.25);
     this.draw();
   }
 
   onUp(e) {
-    if (e.pointerId === this.stickId) { this.stickId = null; this.moveX = 0; this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
+    if (e.pointerId === this.stickId) { this.stickId = null; this.moveX = 0; this.moveY = 0; this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
     if (e.pointerId === this.buttonId) { this.buttonId = null; this.jumpHeld = false; }
     if (e.pointerId === this.hitId) this.hitId = null;
     if (e.pointerId === this.guardId) { this.guardId = null; this.guardHeld = false; }

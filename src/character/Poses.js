@@ -94,3 +94,30 @@ export const ATTACK_POSES = {
   uppercut: { wind: pose({ lean: 0.05, headLean: 0, leg: [[0.7, 1.5], [-0.4, 1.2]], arm: [[0.2, 0.5], [1.0, 1.9]] }),
               hit:  pose({ lean: 0.1, headLean: 0.05, dx: 1.5, lift: 1, leg: [[0.5, 0.7], [-0.3, 0.2]], arm: [[2.0, 0.3], [1.0, 1.9]] }) },
 };
+
+// --- kicks (a kick uses the near leg, the far leg is the planted one; angles from straight down, + = forward) ---
+const G0 = [1.25, 1.6], G1 = [1.0, 1.9];       // the two guard arms
+Object.assign(ATTACK_POSES, {
+  front:     { wind: pose({ lean: -0.05, dx: -0.3, leg: [[1.45, 1.9], [-0.2, 0.15]], arm: [G0, G1] }),                                       // knee up, then the foot snaps straight out
+               hit:  pose({ lean: -0.22, headLean: -0.05, dx: -0.8, leg: [[1.5, 0.05], [-0.1, 0.08]], arm: [[0.9, 1.2], [-0.7, 0.8]] }) },
+  roundhouse:{ wind: pose({ lean: -0.12, dx: -0.4, leg: [[1.3, 2.0], [-0.15, 0.1]], arm: [G0, G1] }),                                         // high leg, body leans back
+               hit:  pose({ lean: -0.5, headLean: -0.2, dx: -1.2, leg: [[2.15, 0.1], [-0.08, 0.05]], arm: [[-1.1, 0.6], [1.3, 1.2]] }) },
+  upkick:    { wind: pose({ lean: 0.05, leg: [[0.9, 1.7], [-0.15, 0.1]], arm: [G0, G1] }),                                                    // stick up: the leg goes almost straight up
+               hit:  pose({ lean: -0.5, headLean: -0.25, dx: -1.5, lift: 0.5, leg: [[2.85, 0.05], [-0.05, 0]], arm: [[-1.0, 0.5], [1.5, 1.0]] }) },
+  sweep:     { wind: pose({ lean: 0.35, headLean: 0.1, leg: [[0.9, 1.8], [-0.3, 1.6]], arm: [[0.7, 0.4], [0.3, 0.5]] }),                      // stick down: drop low, the near leg sweeps along the floor
+               hit:  pose({ lean: 0.45, headLean: 0.1, dx: 1, leg: [[1.5, 0.05], [0.35, 2.0]], arm: [[0.5, 0.2], [-0.4, 0.3]] }) },
+  airkick:   { wind: pose({ lean: 0, leg: [[1.0, 1.9], [0.6, 1.7]], arm: [G0, G1] }),                                                         // in the air: legs tuck, then one shoots forward
+               hit:  pose({ lean: -0.25, dx: -0.5, leg: [[1.4, 0.05], [0.7, 1.9]], arm: [[-1.2, 0.6], [1.3, 1.2]] }) },
+  dive:      { wind: pose({ lean: 0.1, leg: [[1.0, 1.9], [0.6, 1.7]], arm: [[2.5, 0.3], [2.2, 0.3]] }),                                       // in the air + stick down: both feet drive down and forward
+               hit:  pose({ lean: 0.55, headLean: 0.2, dx: 1, leg: [[0.6, 0], [0.35, 0.2]], arm: [[2.8, 0.2], [2.4, 0.3]] }) },
+});
+
+// --- hit reactions, one per kind of hit ---
+export const HURT_POSES = {
+  back:  HURT,                                                                                                                                  // straight punches: snapped back, arms up
+  up:    pose({ lean: -0.55, headLean: -0.3, lift: 2, leg: [[0.9, 0.9], [0.4, 0.6]], arm: [[2.6, 0.3], [2.3, 0.4]] }),                          // launched upward: arched, legs trailing
+  swept: pose({ lean: -0.9, headLean: -0.4, lift: 2, leg: [[1.2, 0.3], [0.9, 0.2]], arm: [[2.4, 0.3], [2.0, 0.5]] }),                          // feet taken out: tipped over backwards
+  down:  pose({ lean: 0.55, headLean: 0.35, leg: [[-0.4, 0.8], [-0.7, 0.6]], arm: [[1.9, 2.0], [1.6, 2.2]] }),                                  // stomped: hunched, covering the head
+  fold:  pose({ lean: 0.5, headLean: 0.3, leg: [[0.3, 0.9], [-0.3, 0.6]], arm: [[0.9, 1.9], [0.6, 1.9]] }),                                    // gut kick: doubled over
+  snap:  pose({ lean: -0.4, headLean: -0.55, leg: [[0.2, 0.5], [-0.5, 0.4]], arm: [[2.0, 0.8], [1.6, 0.9]] }),                                  // head kick / hook: head snapped around
+};

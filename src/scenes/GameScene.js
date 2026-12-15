@@ -1,4 +1,4 @@
-import { CHARACTER, STOCKS } from '../config.js';
+import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
 import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
@@ -141,14 +141,15 @@ export class GameScene extends Phaser.Scene {
     const b = d.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
     const m = p.move, dir = p.facing, mul = p.combo.damageMul;
-    const res = d.receive({ id: p.moveId, dmg: m.dmg * mul, dir, knock: m.knock });
+    const res = d.receive({ id: p.moveId, dmg: m.dmg * mul, dir, knock: m.knock, reaction: m.reaction });
     const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round((hb.y + hb.h / 2));
     if (res === 'hit') {
       p.combo.landed();
-      const big = m.name === 'uppercut' || p.combo.count >= 4;
-      this.fx(big ? 'big' : m.name === 'jab' ? 'small' : 'slash', px, py, dir);
+      const big = m.fx === 'big' || p.combo.count >= 4;
+      this.fx(big ? 'big' : m.fx, px, py, dir);
+      if (m.dive) { p.setVelocityY(-230 * UNITS); p.endActive(); }        // the dive kick bounces you back up off the hit
       this.spark(px, py, [[255, 226, 96], [255, 150, 50]], 3 + Math.min(4, p.combo.count));
-      if (m.name === 'uppercut' || p.combo.count >= 4) this.cameras.main.shake(90, 0.003 + 0.0006 * Math.min(6, p.combo.count));
+      if (m.fx === 'big' || p.combo.count >= 4) this.cameras.main.shake(90, 0.003 + 0.0006 * Math.min(6, p.combo.count));
     } else {
       p.combo.blocked();
       this.fx('block', px, py, dir);

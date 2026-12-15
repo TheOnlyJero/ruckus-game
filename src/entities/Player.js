@@ -1,5 +1,6 @@
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
+import { MOVES } from '../combat/moves.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp } from '../character/Poses.js';
 
@@ -28,9 +29,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   step(inputs, dt) {
-    let moveX = 0, held = false, pressed = false, hitP = false, guardH = false;
+    let moveX = 0, moveY = 0, held = false, pressed = false, hitP = false, hitH = false, guardH = false;
     for (const c of inputs) {
-      hitP = c.hitPressed || hitP; guardH = c.guardHeld || guardH;
+      hitP = c.hitPressed || hitP; hitH = c.hitHeld || hitH; guardH = c.guardHeld || guardH;
+      if (Math.abs(c.moveY || 0) > Math.abs(moveY)) moveY = c.moveY;
       if (Math.abs(c.moveX) > Math.abs(moveX)) moveX = c.moveX;
       held = held || c.jumpHeld;
       pressed = c.jumpPressed || pressed;
@@ -39,15 +41,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- punch / guard ---
     this.combo.update(dt);
-    this.hitBuf = hitP ? 0.12 : this.hitBuf - dt;
+    this.hitBuf = hitP || hitH ? 0.12 : this.hitBuf - dt;      // holding the button keeps hitting
     if (this.move) {
       this.moveT += dt;
       const [w, a, r] = this.move.t, T = (w + a + r) * this.moveSpeed;
       if (this.moveT >= T) this.move = null;
+      else if (this.move.dive && onGround && this.moveAt > this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) this.endActive();      // the dive kick stops when you land
     }
     this.guarding = guardH && !this.move;
     if (!this.move && !this.guarding && this.hitBuf > 0) {            // start a punch: random, but the chain decides what it can be
-      this.move = this.combo.next(); this.moveT = 0; this.moveSpeed = this.combo.speed; this.moveId++; this.hitBuf = 0; this.lunged = false;
+      const down = moveY > 0.5, up = moveY < -0.5;
+      this.move = !onGround ? (down ? MOVES.dive : MOVES.airkick) : down ? MOVES.sweep : up ? MOVES.upkick : this.combo.next();     // stick direction picks the kick, otherwise random
+      if (this.move.dive) this.setVelocity(this.facing * 70 * UNITS, 260 * UNITS);
+      this.moveT = 0; this.moveSpeed = this.combo.speed; this.moveId++; this.hitBuf = 0; this.lunged = false;
     }
     this.moveAt = this.move ? this.moveT / this.moveSpeed : 0;         // time in the move at normal speed (what the pose uses)
 
@@ -86,4 +92,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!this.lunged) { this.lunged = true; this.setVelocityX(this.body.velocity.x + f * m.lunge); }
     return { x: Math.min(x0, x1), y: feet + hb.y0, w: Math.abs(x1 - x0), h: hb.y1 - hb.y0 };
   }
+
+  /** skip to the recovery of the current move (the strike is over: landed on the ground, or bounced off a hit) */
+  endActive() { if (this.move) this.moveT = Math.max(this.moveT, (this.move.t[0] + this.move.t[1]) * this.moveSpeed); }
 }

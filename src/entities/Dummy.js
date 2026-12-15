@@ -1,6 +1,7 @@
 import { PLAYER, CHARACTER, COMBAT, UNITS } from '../config.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { pixelText } from '../ui/PixelText.js';
+import { HURT_POSES } from '../character/Poses.js';
 
 const COLORS = { near: [30, 120, 128], far: [96, 178, 182] };       // teal, so it never gets lost against black fighters
 const pctColor = (p) => (p < 30 ? [244, 246, 250] : p < 60 ? [255, 226, 96] : p < 100 ? [255, 150, 50] : [255, 70, 52]);
@@ -21,7 +22,7 @@ export class Dummy extends Phaser.Physics.Arcade.Sprite {
     this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset((F - PLAYER.bodyW) / 2, CHARACTER.feetRow - PLAYER.bodyH);
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);
-    this.percent = 0; this.stun = 0; this.guard = false; this.guardTimer = 1.5; this.facing = -1; this.lastHit = -1; this.flash = 0; this.shown = '';
+    this.percent = 0; this.stun = 0; this.guard = false; this.guardTimer = 1.5; this.facing = -1; this.lastHit = -1; this.flash = 0; this.shown = ''; this.hurtPose = HURT_POSES.back;
     this.label = scene.add.image(x, y, pixelText(scene, '0%', pctColor(0))).setOrigin(0.5, 1).setDepth(55);
     this.comboLabel = scene.add.image(x, y, pixelText(scene, '2xHITS', [255, 226, 96])).setOrigin(0.5, 1).setDepth(55).setVisible(false);
   }
@@ -36,7 +37,7 @@ export class Dummy extends Phaser.Physics.Arcade.Sprite {
       this.setVelocityX(hit.dir * 70 * UNITS); this.guardShake = 0.1;
       return 'blocked';
     }
-    this.percent += hit.dmg;
+    this.percent += hit.dmg; this.hurtPose = HURT_POSES[hit.reaction] || HURT_POSES.back;      // a different reaction for each kind of hit
     const speed = (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul;
     const vy = -Math.sin(hit.knock.angle) * speed;
     this.setVelocity(hit.dir * Math.cos(hit.knock.angle) * speed, this.body.blocked.down ? Math.min(vy, -70 * UNITS) : vy);
@@ -55,7 +56,7 @@ export class Dummy extends Phaser.Physics.Arcade.Sprite {
     }
     if (onGround) { const k = Math.min(Math.abs(b.velocity.x), PLAYER.brake * (this.stun > 0 ? 0.5 : 1) * dt); this.setVelocityX(b.velocity.x - Math.sign(b.velocity.x) * k); }
     this.setFlipX(this.facing < 0);
-    this.tex.context.putImageData(this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, guard: this.guard && this.stun <= 0, hurt: this.stun > 0 }), 0, 0);
+    this.tex.context.putImageData(this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, guard: this.guard && this.stun <= 0, hurt: this.stun > 0 ? this.hurtPose : false }), 0, 0);
     this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     // damage number floats above the head

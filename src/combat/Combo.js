@@ -3,7 +3,7 @@ import { MOVES } from './moves.js';
 
 /**
  * The punch chain of one fighter. Which punch comes out is random, but what it can be depends on how many hits in a row
- * have landed (without being blocked): early on jabs and crosses, then hooks, then uppercuts. The more hits, the faster and
+ * have landed (without being blocked): early on jabs, crosses and front kicks, then hooks and roundhouses, then uppercuts. The more hits, the faster and
  * stronger the next punch. Every 5th hit is an uppercut finisher. A block or a long pause resets the chain.
  */
 export class Combo {
@@ -15,7 +15,7 @@ export class Combo {
     let key;
     if (c > 0 && (c + 1) % COMBAT.finisherEvery === 0) key = 'uppercut';
     else {
-      const pool = c < 2 ? ['jab', 'cross'] : c < 4 ? ['jab', 'cross', 'hook'] : ['cross', 'hook', 'uppercut'];
+      const pool = c < 2 ? ['jab', 'cross', 'front'] : c < 4 ? ['jab', 'cross', 'front', 'hook', 'roundhouse'] : ['cross', 'hook', 'roundhouse', 'uppercut'];
       const opts = pool.filter((k) => k !== this.last);
       key = opts[Math.floor(Math.random() * opts.length)];
     }

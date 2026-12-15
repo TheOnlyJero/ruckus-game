@@ -24,10 +24,10 @@ export class StickmanAnimator {
     this.airGait = 0;    // which jump look: 0 = simple, 1 = running leap
     this.crouch = 0;     // landing squash, fades out
     this.vyBefore = 0; this.wasGround = true;
-    this.guardW = 0; this.hurtW = 0;   // 0..1: how far the guard / hurt look is blended in
+    this.guardW = 0; this.hurtW = 0; this.hurtPose = HURT;   // 0..1: how far the guard / hurt look is blended in
   }
 
-  /** move = { wind, hit, t:[windup, strike, recover] } with `at` seconds into it, or null. guard / hurt = true while that state is on. */
+  /** move = { wind, hit, t:[windup, strike, recover] } with `at` seconds into it, or null. guard = true while the guard is up. hurt = a pose from HURT_POSES while in hit-stun (or false). */
   update(dt, { speed, vy, onGround, move = null, at = 0, guard = false, hurt = false }) {
     this.t += dt;
     // landing detection: remember how fast we were falling
@@ -56,15 +56,20 @@ export class StickmanAnimator {
     const airP = lerpPose(simpleAir(s), runAir(s), this.airGait);
     let final = lerpPose(ground, airP, this.air);
     this.guardW = approach(this.guardW, guard ? 1 : 0, 18, dt);
+    if (hurt) this.hurtPose = hurt === true ? HURT : hurt;
     this.hurtW = approach(this.hurtW, hurt ? 1 : 0, 22, dt);
-    if (this.guardW > 0.01) final = lerpPose(final, GUARD, this.guardW);
+    if (this.guardW > 0.01) {                                      // guard: arms, lean and head always in the boxing stance; the legs keep walking / jumping
+      const legsFollow = Math.max(this.moveW, this.air);          // standing = guard stance legs, moving or airborne = the normal legs (a bit shorter steps)
+      const g = lerpPose(GUARD, { ...GUARD, leg: final.leg.map((l, i) => [GUARD.leg[i][0] + (l[0] * 0.75 - GUARD.leg[i][0]) * 1, GUARD.leg[i][1] + (l[1] - GUARD.leg[i][1]) * 1]), lift: final.lift * 0.5 }, legsFollow);
+      final = lerpPose(final, g, this.guardW);
+    }
     if (move) {                                                   // current pose -> windup -> strike -> back to the current pose
       const [w, a, r] = move.t;
       if (at < w) final = lerpPose(final, move.wind, smooth(0, w, at));
       else if (at < w + a) final = lerpPose(move.wind, move.hit, smooth(0, a * 0.7, at - w));
       else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
     }
-    if (this.hurtW > 0.01) final = lerpPose(final, HURT, this.hurtW);
+    if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
     return this.renderer.render(solvePose(final));
   }
 }
