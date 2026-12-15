@@ -96,7 +96,7 @@ export class Victory {
     const mk = (b, fill, edge, label) => {
       add(scene.add.rectangle(b.x, b.y + 2, b.w, b.h, edge).setOrigin(0, 0).setDepth(D + 20));
       const r = add(scene.add.rectangle(b.x, b.y, b.w, b.h, fill).setOrigin(0, 0).setDepth(D + 21));
-      add(scene.add.image(b.x + b.w / 2, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0.5, 0.5).setDepth(D + 22));
+      const lb = add(scene.add.image(b.x + b.w / 2, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0.5, 0.5).setDepth(D + 22)); r.lbl = lb;
       return r;
     };
     this.rBtn = mk(this.btn.rematch, 0xffec28, 0xa88a00, 'REMATCH');
@@ -137,6 +137,9 @@ export class Victory {
     this.acc += rdt;
     if (this.acc >= 1 / 30) { this.acc = 0; this.drawActor(this.t); }
   }
+
+  /** the REMATCH button's words: REMATCH, WAITING..., OPPONENT READY */
+  setRematchText(t) { this.rBtn.lbl.setTexture(pixelText(this.s, t, DARK, t.length > 9 ? 1 : 2, 0)); }
 
   /** a tap at (fx, fy) = fractions of the screen */
   tap(fx, fy) {

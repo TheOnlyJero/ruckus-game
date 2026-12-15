@@ -32,9 +32,10 @@ export class NetSession {
     const d = m.d;
     if (this.host) {
       if (d.k === 'in') this.pad.apply(d);
-      else if (d.k === 'rematch' && this.scene && this.scene.match) this.scene.match.rematch();
+      else if (d.k === 'rematch' && this.scene && this.scene.match) this.scene.match.guestReady();
     } else if (d.k === 's') { if (!this.latest || d.n > this.latest.n) this.latest = d; if (d.e && this.scene) d.e.forEach((e) => this.scene.netEvent(e)); }
     else if (d.k === 'ev') { if (this.scene) this.scene.netEvent(d.e); }
+    else if (d.k === 'rm') { if (this.scene && this.scene.match) this.scene.match.setReady(d.h, d.g); }
     else if (d.k === 'restart') { if (this.scene) this.scene.netRestart(); }
     else if (d.k === 'lobby') { if (this.scene) this.scene.netToLobby(); }
   }

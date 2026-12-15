@@ -143,9 +143,26 @@ export class Match {
     }
   }
 
+  /** online: a rematch needs BOTH players to press it. Each side shows who is ready on the button. */
   rematch() {
     const n = this.s.netSession;
-    if (n && !n.host) { if (!this.asked) { this.asked = true; n.client.send({ k: 'rematch' }); this.s.sfx.play('select'); } return; }      // the guest asks, the host decides
+    if (n && !n.host) { if (!this.asked) { this.asked = true; n.client.send({ k: 'rematch' }); this.s.sfx.play('select'); this.paintReady(); } return; }      // the guest says it is ready, the host decides
+    if (n) { if (!this.hostReady) { this.hostReady = true; this.s.sfx.play('select'); this.tellReady(); } this.checkBoth(); return; }
+    this.go();
+  }
+  guestReady() { this.guestIsReady = true; this.tellReady(); this.checkBoth(); }
+  /** host: both ready? then start */
+  checkBoth() { if (this.hostReady && this.guestIsReady) this.go(); }
+  tellReady() { const n = this.s.netSession; if (n && n.host) n.client.send({ k: 'rm', h: !!this.hostReady, g: !!this.guestIsReady }); this.paintReady(); }
+  /** guest: the host says whether it is ready */
+  setReady(h) { this.hostIsReady = !!h; this.paintReady(); }
+  paintReady() {
+    const n = this.s.netSession; if (!n || !this.vic || !this.vic.setRematchText) return;
+    const mine = n.host ? this.hostReady : this.asked, theirs = n.host ? this.guestIsReady : this.hostIsReady;
+    this.vic.setRematchText(mine && !theirs ? 'WAITING...' : !mine && theirs ? 'OPPONENT READY' : 'REMATCH');
+  }
+  go() {
+    const n = this.s.netSession;
     if (n && !this.restarting) n.client.send({ k: 'restart' });
     if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
   toLobby() {
