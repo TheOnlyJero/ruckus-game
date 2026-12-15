@@ -18,7 +18,7 @@ export const PLAYER = {
 
 export const TOUCH = {
   stickRadius: 24,      // base art is 49x49 (centre pixel 24)
-  stickTravel: 13,      // how far the knob can move from the centre
+  stickTravel: 20,      // knob travel from the centre; the ring edge is at 24 and the knob is 11 wide, so it pokes out of the ring
   deadzone: 0.25,       // fraction of travel that is ignored
   buttonRadius: 16,     // jump button art is 33x33 (centre pixel 16)
   buttonGrab: 10,       // extra px around the button that still counts as a press
