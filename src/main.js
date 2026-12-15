@@ -21,9 +21,13 @@ const fit = () => {
   return { zoom: z / dpr, w: Math.ceil(dw / z / 2) * 2, h: Math.ceil(dh / z / 2) * 2 };
 };
 const f0 = fit();
+// Samsung Internet (a Galaxy S25 Ultra went black on the first tap with the graphics card renderer) draws with the plain 2D canvas renderer instead. ?canvas / ?webgl in the address force one or the other.
+// (The 2D renderer cannot flash a fighter white when hit; everything else is the same.)
+const q = new URLSearchParams(location.search), useCanvas = q.has('canvas') || (!q.has('webgl') && /SamsungBrowser/i.test(navigator.userAgent));
+
 
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: useCanvas ? Phaser.CANVAS : Phaser.AUTO,
   parent: 'game',
   width: f0.w,
   height: f0.h,
