@@ -118,7 +118,11 @@ export class Match {
       for (const f of this.f) {
         if (f.dead) continue;
         const { x, y } = f;
-        if (x < -BLAST || x > this.W + BLAST || y < -BLAST - 50 || y > this.H + BLAST) { this.knockOut(f); break; }
+        // out of the arena = out. Three ways to be out: past the blast zone, a broken position (NaN / infinity, which no comparison catches), or stuck off the screen for a while
+        // (knocked hard enough to be hidden past the edge, but not yet past the blast zone, and never getting back)
+        const off = x < -10 || x > this.W + 10 || y < -40 || y > this.H + 10;
+        f.offT = off ? (f.offT || 0) + rdt : 0;
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < -BLAST || x > this.W + BLAST || y < -BLAST - 50 || y > this.H + BLAST || f.offT > 1.5) { f.offT = 0; this.knockOut(f); break; }
       }
     } else if (this.state === 'ko') {
       this.koT += rdt;

@@ -144,7 +144,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     }
     this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg;
     this.hurtKey = HURT_POSES[hit.reaction] ? hit.reaction : 'back'; this.hurtPose = HURT_POSES[this.hurtKey];
-    const speed = (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul / this.stat.weight;
+    const speed = Math.min(COMBAT.knockBase * 16, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
     const vy = -Math.sin(hit.knock.angle) * speed;
     this.setVelocity(hit.dir * Math.cos(hit.knock.angle) * speed, (this.body.blocked.down || this.body.touching.down) ? Math.min(vy, -70 * UNITS) : vy);
     this.stun = COMBAT.stunBase + speed * COMBAT.stunPerSpeed; this.flash = 0.09;
@@ -206,7 +206,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
-    this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
+    this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
   destroy(fromScene) { if (this.comboLabel) this.comboLabel.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

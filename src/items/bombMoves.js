@@ -31,7 +31,27 @@ export const BOMB_POSES = {
 };
 
 /** which move an item does for each stick direction (Fighter.startSpecial) */
-export const ITEM_MOVES = { bomb: { throw: 'bombthrow', up: 'bombblast', down: 'bombdrop' }, molotov: { throw: 'molothrow', up: 'molojump', down: 'molosmash' } };
+export const ITEM_MOVES = { bomb: { throw: 'bombthrow', up: 'bombblast', down: 'bombdrop' }, molotov: { throw: 'molothrow', up: 'molojump', down: 'molosmash' }, boomerang: { throw: 'boomthrow', up: 'boomup', down: 'boomdown' } };
+// The boomerang is a plain straight throw (no baseball pitch): the arm goes back, then sweeps through straight and flat; no big leg lift. Up: the arm sweeps up overhead with a small hop.
+// Down: a low sidearm throw from a crouch, along the floor.
+export const BOOM_POSES = {
+  throw: {
+    wind: pose({ ...S, lean: -0.12, headLean: -0.04, dx: -0.4, leg: [[0.55, 0.35], [-0.45, 0.25]], arm: [[-1.25, 0.35], [0.55, 0.3]] }),            // the throwing arm back and a little bent, the other forward for balance
+    hit: pose({ ...S, lean: 0.22, headLean: 0.08, dx: 1.6, leg: [[0.6, 0.3], [-0.5, 0.3]], arm: [[1.58, 0.04], [-0.7, 0.3]] }),                        // the arm straight out, level with the shoulder
+    t: [0.12, 0.2, 0.2],
+  },
+  up: {
+    wind: pose({ ...S, lean: 0.1, headLean: 0.05, leg: [[0.5, 0.6], [0.25, 0.55]], arm: [[-0.5, 0.35], [0.4, 0.3]] }),
+    hit: pose({ ...S, lean: -0.08, headLean: -0.12, headPitch: -0.2, lift: 3, leg: [[0.6, 0.85], [0.15, 0.75]], arm: [[2.95, 0.04], [0.5, 0.35]] }),   // the arm straight up overhead, a small hop
+    t: [0.1, 0.22, 0.2],
+  },
+  down: {
+    wind: pose({ ...S, lean: 0.4, headLean: 0.12, leg: [[0.8, 1.55], [0.5, 1.35]], arm: [[-1.0, 0.25], [0.4, 0.3]] }),
+    hit: pose({ ...S, lean: 0.55, headLean: 0.2, leg: [[0.9, 1.7], [0.55, 1.5]], arm: [[1.25, 0.04], [-0.4, 0.3]] }),                                 // low and level: a sidearm throw along the floor
+    t: [0.08, 0.14, 0.16],
+  },
+};
+
 export const BOMB_MOVES = {
   bombthrow: { name: 'bombthrow', ...BOMB_POSES.throw, special: 'throw', spawnAt: BOMB_POSES.throw.t[0] + BOMB_POSES.throw.t[1] * 0.7 * 0.75, cooldown: 2.4 },     // (the release is the 4th of 5 poses of the strike, which runs for 70% of the strike time)
   bombblast: { name: 'bombblast', ...BOMB_POSES.blast, special: 'blast', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.0 },
@@ -39,5 +59,9 @@ export const BOMB_MOVES = {
   molothrow: { name: 'molothrow', ...BOMB_POSES.throw, special: 'mthrow', spawnAt: BOMB_POSES.throw.t[0] + BOMB_POSES.throw.t[1] * 0.7 * 0.75, cooldown: 3.0 },
   molojump: { name: 'molojump', ...BOMB_POSES.blast, special: 'mjump', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.5 },
   molosmash: { name: 'molosmash', ...BOMB_POSES.drop, special: 'msmash', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.5 },
+  // the boomerang: thrown straight, thrown up (and a small hop with it), or skimmed along the floor
+  boomthrow: { name: 'boomthrow', ...BOOM_POSES.throw, special: 'bthrow', spawnAt: BOOM_POSES.throw.t[0] + BOOM_POSES.throw.t[1] * 0.7 * 0.6, cooldown: 99 },
+  boomup: { name: 'boomup', ...BOOM_POSES.up, special: 'bup', spawnAt: BOOM_POSES.up.t[0] + BOOM_POSES.up.t[1] * 0.7 * 0.6, cooldown: 99 },
+  boomdown: { name: 'boomdown', ...BOOM_POSES.down, special: 'bdown', spawnAt: BOOM_POSES.down.t[0] + BOOM_POSES.down.t[1] * 0.7 * 0.6, cooldown: 99 },      // (cooldown 99 = until it is caught: Boomerang.end sets the real wait)
   bombdrop: { name: 'bombdrop', ...BOMB_POSES.drop, special: 'drop', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.0 },
 };

@@ -121,6 +121,10 @@ export const SOUNDS = {
     tone({ shape: 4, f: 1400, at: 0.06, rel: 0.012, filter: -2500, vol: 0.6 }),
     tone({ shape: 4, f: 2200, at: 0.11, rel: 0.012, filter: -2500, vol: 0.5 }),
   ] },
+  catch: { gain: 0.6, gap: 0.1, layers: [
+    tone({ f: 260, to: 150, att: 0.002, rel: 0.06, vol: 1 }),
+    tone({ shape: 4, f: 1500, rel: 0.02, filter: -1800, vol: 0.5 }),
+  ] },
   blastJump: { gain: 0.8, gap: 0.1, layers: [
     tone({ f: 70, to: 220, att: 0.004, sus: 0.05, rel: 0.25, vol: 1 }),
     tone({ shape: 4, f: 600, att: 0.01, sus: 0.05, rel: 0.25, filter: 1500, noise: 0.2, vol: 0.8 }),

@@ -2,7 +2,7 @@ import { ITEM_DATA } from './itemData.js';
 
 /**
  * Items: the secondary attack a fighter carries (like a special move). Data is in itemData.js (made by tools/items/make_items.js).
- * An item has an `icon` (the picture on the lobby tile), `frames` (what the stickman holds; more than one = it flickers) and `hold` (where the sprite, when held,
+ * An item has `frames` (what the stickman holds; more than one = it flickers) and `hold` (where the sprite, when held,
  * sits relative to the hand). For now items only show in the lobby: the special button and the moves come later.
  * Pixel size: 1 sprite pixel = 1 game pixel at the in-match size; the big lobby / win-screen renders scale it with the character.
  */
@@ -14,7 +14,7 @@ const compileView = (d) => {
   }));
   return { ...d, px };
 };
-export const ITEMS = ITEM_DATA.map((d) => ({ id: d.id, name: d.name, kind: d.kind, backFlip: !!d.backFlip, back: d.back || null, icon: compileView(d.icon), frames: d.hand.map(compileView), hold: d.hold }));
+export const ITEMS = ITEM_DATA.map((d) => ({ id: d.id, name: d.name, kind: d.kind, backFlip: !!d.backFlip, back: d.back || null, frames: d.hand.map(compileView), hold: d.hold }));
 export const itemById = (id) => ITEMS.find((i) => i.id === id) || null;
 
 const ITEM_KEY = (slot) => (slot === 2 ? 'ruckus_item2' : 'ruckus_item');      // slot 2 = the second player in local 2-player
@@ -36,7 +36,7 @@ export function stampItem(img, item, cx, cy, scale, frame = 0, behind = false, f
     const iy = Math.floor((y + 0.5 - cy) / scale + v.ay);
     if (iy < 0 || iy >= v.h) continue;
     for (let x = Math.max(0, Math.floor(cx - (flip ? v.w - v.ax : v.ax) * scale)); x < Math.min(W, Math.ceil(cx + (flip ? v.ax : v.w - v.ax) * scale)); x++) {
-      const ix = flip ? Math.floor(v.w - v.ax - (x + 0.5 - cx) / scale) : Math.floor((x + 0.5 - cx) / scale + v.ax);
+      const ix = flip ? Math.floor(v.ax - (x + 0.5 - cx) / scale) : Math.floor((x + 0.5 - cx) / scale + v.ax);
       if (ix < 0 || ix >= v.w) continue;
       const i = (iy * v.w + ix) * 4;
       if (v.px[i + 3] < 128) continue;

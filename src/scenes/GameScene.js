@@ -16,6 +16,7 @@ import { ITEMS, savedItem, itemById } from '../items/items.js';
 import { EXPLOSIONS } from '../items/explosions.js';
 import { Bomb } from '../items/Bomb.js';
 import { Bottle, FirePatch } from '../items/Molotov.js';
+import { Boomerang } from '../items/Boomerang.js';
 import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 
@@ -262,6 +263,13 @@ export class GameScene extends Phaser.Scene {
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
       this.sfx.play('blastJump', { x: f.x });
       this.explode({ x: Math.round(f.x), y: Math.round(f.body.bottom), owner: f, kind: 'blastS', dmg: 6, radius: 24 });
+    } else if (kind === 'bthrow' || kind === 'bup' || kind === 'bdown') {
+      const up = kind === 'bup' || aim < 0, down = kind === 'bdown';
+      if (kind === 'bup') { f.setVelocityY(-330 * U); f.blastUsed = true; }               // thrown up: it also lifts the thrower a little
+      const [vx, vy] = up ? [dir * 150, -520] : down ? [dir * 560, 0] : [dir * 560, -40];
+      this.addBoomerang({ owner: f, x: f.x + dir * 12, y: down ? f.body.bottom - 7 : top + (kind === 'bup' ? 6 : 20), vx, vy, lift: up ? 60 : 130, skim: down, facing: dir });
+      f.specialCd = 99;                                                                   // not ready again until it is caught (Boomerang.end)
+      this.sfx.play('whoosh', { x: f.x, rate: 0.7 });
     } else if (kind === 'mthrow') {
       const [vx, vy] = aim < 0 ? [110, -330] : aim > 0 ? [170, -40] : [240, -170];
       this.addBottle({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, facing: dir });
@@ -273,6 +281,14 @@ export class GameScene extends Phaser.Scene {
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
       this.shatter({ x: Math.round(f.x), y: Math.round(f.body.bottom - 4), owner: f, target: null, patch: grounded });
     }
+  }
+  addBoomerang(o) { const b = new Boomerang(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  /** the boomerang touches a fighter (once on the way out, once on the way back) */
+  boomHit(b, f, pass) {
+    const o = b.owner, dir = Math.sign(b.vx) || Math.sign(f.x - b.x) || (o ? o.facing : 1), dmg = pass === 0 ? 7 : 5;
+    const res = f.receive({ id: ++this.bombId + 4000, dmg, dir, knock: { angle: pass === 0 ? 0.6 : 0.9, mul: 0.8 }, reaction: 'snap' });
+    if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(b.x), Math.round(b.y), [[255, 226, 96], [226, 166, 96]], 5); this.fx('small', Math.round(b.x), Math.round(b.y), dir); this.hitStop(0.04); this.sfx.play('hitSmall', { x: b.x }); }
+    else if (res === 'blocked') { this.fx('block', Math.round(b.x), Math.round(b.y), dir); this.sfx.play('block', { x: b.x }); }
   }
   addBottle(o) { const b = new Bottle(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
 
@@ -364,7 +380,7 @@ export class GameScene extends Phaser.Scene {
     for (const [id, x, y, mine, facing] of list) {
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing }); this.bombs.push(b); }
+      if (!b) { b = mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing }); this.bombs.push(b); }
       b.tx = x; b.ty = y; b.facing = facing;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });

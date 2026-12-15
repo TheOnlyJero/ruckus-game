@@ -127,11 +127,11 @@ export class LobbyScene extends Phaser.Scene {
     this.itemName = this.label(x + w / 2, ty + TILE + 9, 'NONE', WHITE, 2, 0, 0.5, 0.5);
     this.itemKind = this.label(x + w / 2, ty + TILE + 21, '', GREY, 1, 0, 0.5, 0.5);
   }
-  /** the picture on an item's tile: its icon sprite at 2x, made once */
+  /** the picture on an item's tile: the item itself, as it is in the game (its first held frame) at 2x, made once */
   itemIconFor(item) {
     const key = `lobby_item_${item.id}`;
     if (this.textures.exists(key)) return key;
-    const v = item.icon, Z = 2, tex = this.textures.createCanvas(key, v.w * Z, v.h * Z), c = tex.getContext();
+    const v = item.frames[0], Z = 2, tex = this.textures.createCanvas(key, v.w * Z, v.h * Z), c = tex.getContext();
     for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const i = (y * v.w + x) * 4; if (v.px[i + 3] < 128) continue; c.fillStyle = `rgb(${v.px[i]},${v.px[i + 1]},${v.px[i + 2]})`; c.fillRect(x * Z, y * Z, Z, Z); }
     tex.refresh(); return key;
   }
