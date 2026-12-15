@@ -7,3 +7,9 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 #rotate .phone { width: 64px; height: 108px; border: 6px solid #f4f6fa; border-radius: 10px; animation: turn 2.4s ease-in-out infinite; }
 @keyframes turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { #rotate { display: flex; } #game, canvas#ui { visibility: hidden; } }
+
+/* sound on / off (src/audio/Sfx.js): small, low-key, bottom centre, above the touch controls */
+#mute { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); width: 34px; height: 34px; padding: 6px; box-sizing: border-box; z-index: 20; cursor: pointer; background: rgba(20, 18, 26, 0.55); border: 2px solid rgba(244, 246, 250, 0.5); border-radius: 8px; opacity: 0.55; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#mute:active { opacity: 1; }
+#mute svg { width: 100%; height: 100%; display: block; }
+@media (orientation: portrait) { #mute { display: none; } }

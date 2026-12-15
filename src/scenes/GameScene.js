@@ -9,6 +9,7 @@ import { BotBrain, DummyBrain } from '../ai/Brain.js';
 import { SKINS, savedSkin, saveSkin } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
+import { Sfx } from '../audio/Sfx.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
@@ -31,6 +32,7 @@ export class GameScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
+    this.sfx = this.game.sfx || (this.game.sfx = new Sfx()); this.sfx.width = W;      // sound, made once and kept across rebuilds (like the touch controls)
     this.clouds = null; this.fire = null;
     this.cameras.main.setScroll(0, 0);
 
@@ -144,7 +146,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** slow motion for the whole game (1 = normal) */
-  setSlow(f) { this.slow = f; this.physics.world.timeScale = 1 / f; this.tweens.timeScale = f; this.time.timeScale = f; }
+  setSlow(f) { this.slow = f; this.sfx.slow = f; this.physics.world.timeScale = 1 / f; this.tweens.timeScale = f; this.time.timeScale = f; }
 
   /** att's strike against vic */
   resolve(att, vic) {
@@ -168,12 +170,14 @@ export class GameScene extends Phaser.Scene {
       this.hitStop(0.035 + 0.075 * heavy);
       vic.flash = Math.max(vic.flash, 0.05 + 0.07 * heavy);
       this.cameras.main.shake(80 + 90 * heavy, 0.0018 + 0.0065 * heavy);
+      this.sfx.hit(m, { x: px, heavy, combo: att.combo.count });
       if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {
       att.combo.blocked();
       this.hitStop(0.03);
       this.cameras.main.shake(60, 0.0018);
       this.fx('block', px, py, dir);
+      this.sfx.play('block', { x: px });
     }
   }
 

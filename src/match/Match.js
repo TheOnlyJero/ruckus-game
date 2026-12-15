@@ -89,15 +89,16 @@ export class Match {
       s.tweens.add({ targets: r, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: 380 + Math.random() * 200, onComplete: () => r.destroy() });
     }
     s.cameras.main.shake(220, 0.008); this.flash(0.35, 0.12);
+    s.sfx.play('ko', { x });
   }
 
   // ---------------------------------------------------------------- flow
   update(rdt) {
     this.t += rdt; this.tickFx(rdt); this.updateHud(rdt);
     if (this.state === 'intro') {
-      if (!this.sawReady && this.t > 0.5) { this.sawReady = true; this.banner('READY?', WHITE, 5, 0.7); }
+      if (!this.sawReady && this.t > 0.5) { this.sawReady = true; this.banner('READY?', WHITE, 5, 0.7); this.s.sfx.play('ready'); }
       if (this.t > 1.5) {
-        this.banner('FIGHT!', GOLD, 7, 0.45); this.flash(0.8, 0.2); this.s.cameras.main.shake(180, 0.006);
+        this.banner('FIGHT!', GOLD, 7, 0.45); this.s.sfx.play('fight'); this.flash(0.8, 0.2); this.s.cameras.main.shake(180, 0.006);
         this.f.forEach((f) => { f.locked = false; }); this.state = 'fight';
       }
     } else if (this.state === 'fight') {
@@ -111,7 +112,7 @@ export class Match {
       if (this.koT > 1.1) {
         const f = this.koFighter, i = this.f.indexOf(f);
         f.respawn(Math.round(this.W / 2 + (i === 0 ? -60 : 60)), 10); f.facing = i === 0 ? 1 : -1; f.setFlipX(f.facing < 0);
-        this.state = 'fight';
+        this.state = 'fight'; this.s.sfx.play('respawn', { x: f.x });
       }
     } else if (this.state === 'finish') {
       this.koT += rdt;
@@ -125,7 +126,7 @@ export class Match {
     }
   }
 
-  rematch() { if (this.restarting) return; this.restarting = true; this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
+  rematch() { if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
   leave() { const t = this.s.touch; t.onTap = null; t.show(true); }
 
   knockOut(f) {
@@ -136,7 +137,7 @@ export class Match {
       this.state = 'finish'; this.loser = f; this.winner = this.f.find((o) => o !== f);
       this.f.forEach((o) => { o.locked = true; });
       this.slow(0.16, 1.9); this.s.hitStop(0.2);
-      this.banner('K.O.!', RED, 10, 1.3, 0.34); this.flash(0.9, 0.3);
+      this.banner('K.O.!', RED, 10, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal');
     } else {
       this.state = 'ko'; this.slow(0.35, 0.55); this.s.hitStop(0.12);
     }

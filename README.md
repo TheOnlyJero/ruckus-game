@@ -23,6 +23,7 @@ On GitHub Pages it runs straight from the `main` branch.
 - `src/`: game code (`main.js` setup, `config.js` constants, `scenes/`, `entities/`, `input/`)
 - `src/character/`: the live stickman rig, poses and animator (see `docs/ANIMATION.md`)
 - `tools/pose-lab.html`: preview every pose
+- `src/audio/`: sound (see Audio below). `tools/sound-lab.html` plays every sound; `node tools/audio/check_sounds.mjs` checks them and writes WAVs
 - `src/levels/arena.js`: the stage (platforms, blast zones, spawns)
 - `src/levels/desert.js`: draws the desert stage at runtime, sized to the screen (uses `vendor/pixel.js`). `node tools/world/preview_desert.mjs` renders previews to /tmp. Play it with `?stage=desert` (open stage: walk off a side and you lose a stock).
 - `src/levels/scorched.js`: the scorched plaza (pillars, lava, animated fire), drawn at runtime like the desert. Play it with `?stage=scorched`. The fire is redrawn ~12x a second onto its own layer.
@@ -54,3 +55,11 @@ The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3
 - Characters are data on one shared skeleton (`src/character/characters.js`): skins, stats (speed, jump, weight, power) and a victory dance. A new character is a new entry, not new animation files.
 - Your colour is remembered. Change it on the win screen with the COLOR button (tap, or K / C on PC).
 - Win screen (`src/match/Victory.js`): neon speed lines, a "1 CHAMPION" banner, the winner drops in and does their victory dance, stats, REMATCH (tap, or J / X / Space).
+
+## Audio
+
+- No sound files: every sound is a few layers of ZzFX synth tones (`vendor/zzfx.js`, MIT, trimmed to the sample generator) described as data in `src/audio/sounds.js`, rendered once when the game starts. `src/audio/Sfx.js` is the player: one audio context, one master volume, a voice limit, left/right placement and pitch drop in slow motion.
+- Browsers keep audio silent until the first tap or key; that first one unlocks it. The speaker button (bottom centre) or the M key mutes, and the choice is remembered (`localStorage`, key `ruckus.audio`).
+- Where sounds are triggered: hits and blocks in `GameScene.resolve` (the hit sound grows heavier with combo and damage), swings, jumps and landings in `Fighter.step`, READY / FIGHT / KO / respawn in `Match`, the win-screen sting and the buttons in `Victory`.
+- Tune a sound: edit its layers in `sounds.js`, listen in `tools/sound-lab.html`. A new sound is a new entry in `SOUNDS` plus one `sfx.play('name')` call where it happens.
+- Not done yet: music, and a volume slider (the volume is stored but only the mute is on screen).

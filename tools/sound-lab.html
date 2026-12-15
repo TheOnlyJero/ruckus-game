@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RUCKUS sound lab</title>
+  <style>
+    body { margin: 0; padding: 16px; background: #14141c; color: #f4f6fa; font: 14px monospace; }
+    h1 { font-size: 16px; letter-spacing: 2px; } p { color: #aab; max-width: 640px; }
+    .row { display: flex; gap: 16px; align-items: center; margin: 10px 0 18px; flex-wrap: wrap; }
+    button { font: 700 15px monospace; padding: 14px 18px; margin: 4px; background: #ffec28; color: #181034; border: 0; border-radius: 6px; cursor: pointer; }
+    button:active { background: #fff; } small { color: #889; }
+  </style>
+</head>
+<body>
+  <h1>RUCKUS SOUND LAB</h1>
+  <p>Tap a sound to hear it. Same synth and same data as the game (<code>src/audio/sounds.js</code>). Open it through a local server (<code>python3 -m http.server</code>, then <code>/tools/sound-lab.html</code>), because it imports the game's modules.</p>
+  <div class="row">
+    <label>volume <input id="vol" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+    <label>pitch <input id="rate" type="range" min="0.5" max="1.6" step="0.05" value="1"></label>
+    <span id="msg"></span>
+  </div>
+  <div id="list"></div>
+  <script type="module">
+    import { SOUNDS, renderSound, SAMPLE_RATE } from '../src/audio/sounds.js';
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), $ = (id) => document.getElementById(id);
+    const list = $('list');
+    for (const [name, def] of Object.entries(SOUNDS)) {
+      const b = document.createElement('button'); b.textContent = name; list.appendChild(b);
+      b.onclick = () => {
+        ctx.resume();
+        const data = renderSound(def), buf = ctx.createBuffer(1, data.length, SAMPLE_RATE), src = ctx.createBufferSource(), g = ctx.createGain();
+        buf.getChannelData(0).set(data); src.buffer = buf; src.playbackRate.value = +$('rate').value; g.gain.value = def.gain * +$('vol').value;
+        src.connect(g); g.connect(ctx.destination); src.start();
+        $('msg').textContent = `${name}: ${(data.length / SAMPLE_RATE * 1000).toFixed(0)} ms, gain ${def.gain}`;
+      };
+    }
+  </script>
+</body>
+</html>

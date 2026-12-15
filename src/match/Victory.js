@@ -121,7 +121,7 @@ export class Victory {
     this.tex.context.putImageData(this.rend.render(solvePose(p)), 0, 0); this.tex.refresh();
     this.actor.y = Math.round(this.feetY - (this.FEET - this.F / 2) - v.rise * this.S);
     if (!this.landed && v.rise === 0 && t > 0.3) {              // touchdown: flash, shake, a ring of sparks
-      this.landed = true; this.m.flash(0.5, 0.2); this.s.cameras.main.shake(180, 0.008);
+      this.landed = true; this.s.sfx.play('victory'); this.m.flash(0.5, 0.2); this.s.cameras.main.shake(180, 0.008);
       this.conf.forEach((q) => q.r.setVisible(true));
       for (let i = 0; i < 18; i++) {
         const a = Math.PI + (i / 17) * Math.PI, d = 30 + Math.random() * 40, r = this.s.add.rectangle(this.cx, this.feetY, 3, 3, i % 2 ? 0xffffff : 0xff8cdc).setDepth(110);
@@ -149,7 +149,7 @@ export class Victory {
   }
 
   recolor() {
-    this.s.recolor(); this.rend.colors = this.w.colors; this.paintSwatch();
+    this.s.recolor(); this.s.sfx.play('color'); this.rend.colors = this.w.colors; this.paintSwatch();
     this.s.tweens.add({ targets: this.cBtn, scaleY: { from: 0.8, to: 1 }, duration: 120 });
   }
 }

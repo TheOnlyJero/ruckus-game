@@ -1,0 +1,113 @@
+import { ZZFX } from '../../vendor/zzfx.js';
+
+/**
+ * Every sound of the game is DATA: a few layers of ZzFX synth tones that are mixed into one buffer when the game starts.
+ * No audio files. This file has no browser code in it (no AudioContext), so `node tools/audio/check_sounds.mjs` can render it,
+ * and `tools/sound-lab.html` lets you listen to every sound and tune it.
+ *
+ * A layer is `tone({...})`:
+ *   at    seconds after the start of the sound
+ *   f, to pitch in Hz at the start and at the end of the layer (a straight glide)
+ *   att, sus, rel   envelope in seconds (the layer lasts att + sus + rel)
+ *   shape 0 sine, 1 triangle, 2 saw, 3 tan, 4 noise, 5 square (curve = pulse width)
+ *   filter  +Hz = low-pass (cut highs), -Hz = high-pass (cut lows)
+ *   noise   0..1, wobble that roughens the tone      vol  loudness of this layer inside the mix
+ * A sound is { gain, gap, layers }: gain = final loudness (the mix is first scaled to peak 1), gap = seconds before it can play again.
+ */
+export const SAMPLE_RATE = ZZFX.sampleRate;
+export const note = (semi) => 440 * 2 ** (semi / 12);           // semitones above A4
+
+const tone = ({ at = 0, vol = 1, shape = 0, f = 220, to = f, att = 0.002, sus = 0, rel = 0.1, curve = 1, noise = 0, filter = 0, crush = 0 }) =>
+  ({ at, vol, shape, f, to, att, sus, rel, curve, noise, filter, crush });
+
+export const SOUNDS = {
+  // ---- hits: a low thump for the body, a crack on top for the snap. Heavier hits are longer and lower.
+  hitSmall: { gain: 0.9, gap: 0.04, layers: [
+    tone({ f: 170, to: 70, att: 0.001, sus: 0.01, rel: 0.07 }),
+    tone({ shape: 4, f: 1200, rel: 0.035, filter: -1500, vol: 0.55 }),
+  ] },
+  hitMed: { gain: 1, gap: 0.04, layers: [
+    tone({ f: 130, to: 50, att: 0.001, sus: 0.02, rel: 0.12, vol: 1.1 }),
+    tone({ shape: 4, f: 900, rel: 0.07, filter: -1200, vol: 0.7 }),
+    tone({ shape: 2, f: 300, to: 120, rel: 0.05, filter: 2500, vol: 0.35 }),
+  ] },
+  hitBig: { gain: 1, gap: 0.05, layers: [
+    tone({ f: 100, to: 38, att: 0.001, sus: 0.04, rel: 0.28, vol: 1.3 }),
+    tone({ shape: 4, f: 700, sus: 0.01, rel: 0.14, filter: -900, vol: 0.9 }),
+    tone({ shape: 2, f: 420, to: 90, rel: 0.12, filter: 3000, vol: 0.5 }),
+  ] },
+  block: { gain: 0.85, gap: 0.04, layers: [
+    tone({ shape: 5, curve: 0.35, f: 620, to: 420, rel: 0.05, vol: 0.5 }),
+    tone({ shape: 4, f: 2200, rel: 0.02, filter: -3000, vol: 0.4 }),
+    tone({ f: 200, to: 120, rel: 0.05, vol: 0.5 }),
+  ] },
+
+  // ---- moves
+  whoosh: { gain: 0.45, gap: 0.05, layers: [tone({ shape: 4, f: 260, att: 0.025, sus: 0.01, rel: 0.09, noise: 0.2, filter: -1800 })] },
+  whooshLow: { gain: 0.55, gap: 0.05, layers: [tone({ shape: 4, f: 180, att: 0.035, sus: 0.01, rel: 0.12, noise: 0.2, filter: -900 })] },
+  dive: { gain: 0.4, gap: 0.2, layers: [
+    tone({ shape: 1, f: 1100, to: 300, att: 0.01, sus: 0.3, rel: 0.12, vol: 0.5 }),
+    tone({ shape: 4, f: 260, att: 0.03, sus: 0.25, rel: 0.15, filter: -1500, vol: 0.4 }),
+  ] },
+  jump: { gain: 0.5, gap: 0.08, layers: [tone({ shape: 1, f: 240, to: 520, att: 0.005, sus: 0.04, rel: 0.07 })] },
+  land: { gain: 0.6, gap: 0.08, layers: [
+    tone({ f: 110, to: 55, rel: 0.07 }),
+    tone({ shape: 4, f: 500, rel: 0.04, filter: 700, vol: 0.5 }),
+  ] },
+
+  // ---- match
+  ready: { gain: 0.5, gap: 0.2, layers: [
+    tone({ shape: 5, curve: 0.5, f: note(-5), sus: 0.06, rel: 0.08, vol: 0.8 }),
+    tone({ at: 0.13, shape: 5, curve: 0.5, f: note(0), sus: 0.1, rel: 0.12, vol: 0.8 }),
+  ] },
+  fight: { gain: 1, gap: 0.3, layers: [
+    tone({ shape: 2, f: 220, to: 440, att: 0.005, sus: 0.1, rel: 0.25, filter: 1500, vol: 0.5 }),
+    tone({ shape: 4, f: 600, sus: 0.03, rel: 0.35, filter: -800, vol: 0.6 }),
+    tone({ f: 90, to: 45, rel: 0.3, vol: 1 }),
+  ] },
+  ko: { gain: 1, gap: 0.2, layers: [
+    tone({ f: 80, to: 30, att: 0.002, sus: 0.08, rel: 0.55, vol: 1.4 }),
+    tone({ shape: 4, f: 300, sus: 0.05, rel: 0.5, filter: 2500, vol: 0.9 }),
+    tone({ shape: 4, f: 900, rel: 0.08, filter: -1000, vol: 0.8 }),
+    tone({ shape: 2, f: 1400, to: 200, rel: 0.35, vol: 0.3 }),
+  ] },
+  koFinal: { gain: 1, gap: 0.5, layers: [
+    tone({ f: 60, to: 25, att: 0.002, sus: 0.15, rel: 1.0, vol: 1.5 }),
+    tone({ shape: 4, f: 260, sus: 0.1, rel: 1.0, filter: 2000, vol: 0.9 }),
+    tone({ at: 0.25, f: 90, to: 35, rel: 0.6, vol: 0.8 }),
+    tone({ shape: 4, f: 900, rel: 0.1, filter: -1000, vol: 0.7 }),
+  ] },
+  respawn: { gain: 0.5, gap: 0.3, layers: [
+    tone({ shape: 1, f: 300, to: 900, att: 0.01, sus: 0.12, rel: 0.15, vol: 0.8 }),
+    tone({ at: 0.1, f: 1200, to: 1800, rel: 0.2, vol: 0.3 }),
+  ] },
+
+  // ---- win screen and menu
+  victory: { gain: 1, gap: 0.5, layers: [
+    tone({ f: 100, to: 40, att: 0.001, sus: 0.03, rel: 0.3, vol: 1.2 }),
+    tone({ shape: 4, f: 700, rel: 0.12, filter: -900, vol: 0.7 }),
+    ...[3, 7, 10].map((s, i) => tone({ at: 0.14 + i * 0.09, shape: 5, curve: 0.5, f: note(s), sus: 0.04, rel: 0.08, vol: 0.55 })),
+    tone({ at: 0.41, shape: 5, curve: 0.5, f: note(15), sus: 0.2, rel: 0.35, vol: 0.6 }),
+    tone({ at: 0.41, shape: 2, f: note(3), sus: 0.2, rel: 0.35, filter: 2500, vol: 0.4 }),
+  ] },
+  select: { gain: 0.6, gap: 0.1, layers: [
+    tone({ shape: 5, curve: 0.5, f: 520, sus: 0.03, rel: 0.05, vol: 0.8 }),
+    tone({ at: 0.05, shape: 5, curve: 0.5, f: 780, sus: 0.04, rel: 0.09, vol: 0.8 }),
+  ] },
+  color: { gain: 0.55, gap: 0.08, layers: [tone({ shape: 1, f: 400, to: 800, att: 0.003, sus: 0.03, rel: 0.06 })] },
+};
+
+/** one rendering of a sound (a Float32Array at SAMPLE_RATE). Every call is slightly different (the pitch of each layer varies a little). */
+export function renderSound(def, variation = 0.06) {
+  const end = Math.max(...def.layers.map((l) => l.at + l.att + l.sus + l.rel));
+  const out = new Float32Array(Math.ceil(end * SAMPLE_RATE) + 64);
+  for (const l of def.layers) {
+    const total = l.att + l.sus + l.rel, slide = (l.to - l.f) / total / 500;     // buildSamples measures slide in units of 500 Hz per second
+    const s = ZZFX.buildSamples(l.vol, variation, l.f, l.att, l.sus, l.rel, l.shape, l.curve, slide, 0, 0, 0, 0, l.noise, 0, l.crush, 0, 1, 0, 0, l.filter);
+    const o = Math.round(l.at * SAMPLE_RATE);
+    for (let i = 0; i < s.length && o + i < out.length; i++) out[o + i] += s[i];
+  }
+  let peak = 0; for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+  if (peak > 0) for (let i = 0; i < out.length; i++) out[i] = (out[i] / peak) * 0.98;          // every sound peaks the same; `gain` sets how loud it is in the game
+  return out;
+}

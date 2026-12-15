@@ -53,6 +53,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; }
     if (hurt) { this.move = null; this.moveAt = 0; this.hitBuf = 0; this.buffered = 0; }
     const b = this.body, onGround = b.blocked.down || b.touching.down;
+    // landing thud: the fall speed is remembered while in the air (the physics has already stopped the body when this runs)
+    if (!onGround) this.fallV = Math.max(this.fallV || 0, b.velocity.y);
+    else { if (this.fallV > 230 * UNITS) this.scene.sfx.play('land', { x: this.x, vol: clamp(this.fallV / (420 * UNITS), 0.4, 1.2) }); this.fallV = 0; }
 
     // --- you hit where you look: the stick can turn you again while a hit is still winding up, and before the next one starts (also while the button is held) ---
     if (Math.abs(moveX) > 0.05 && (!this.move || this.moveAt < this.move.t[0])) this.facing = Math.sign(moveX);
@@ -71,6 +74,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       const down = moveY > 0.5, up = moveY < -0.5;
       this.move = !onGround ? (down ? MOVES.dive : MOVES.airkick) : down ? MOVES.sweep : up ? MOVES.upkick : this.combo.next();     // stick direction picks the kick, otherwise random
       if (this.move.dive) this.setVelocity(this.facing * 70 * UNITS, 260 * UNITS);
+      this.scene.sfx.swing(this.move, this.x);
       this.moveT = 0; this.moveSpeed = this.combo.speed; this.moveId++; this.hitBuf = 0; this.lunged = false;
     }
     this.moveAt = this.move ? this.moveT / this.moveSpeed : 0;         // time in the move at normal speed (what the pose uses)
@@ -92,6 +96,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
         const run = clamp(Math.abs(b.velocity.x) / PLAYER.runSpeed, 0, 1);
         this.setVelocityY(-(PLAYER.jumpSpeed + PLAYER.jumpRunBonus * run) * this.stat.jump);
         this.buffered = 0; this.coyote = 0;
+        this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
       }
       if (!held && b.velocity.y < -80 * UNITS) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
     }
