@@ -55,7 +55,8 @@ export class TouchControls {
   layout() {
     const dpr = window.devicePixelRatio || 1;
     this.dpr = dpr;
-    this.s = Math.max(2, Math.round(UI_CSS_PX * dpr * (this.two ? 0.62 : 1)));           // device px per art px (about 40% smaller in 2-player: there are two sets on the screen)
+    const base = Math.max(2, Math.round(UI_CSS_PX * dpr));
+    this.s = this.two ? Math.max(2, base * 0.7) : base;           // device px per art px (30% smaller in 2-player: there are two sets on the screen; a fraction is fine, the art is drawn without smoothing)
     // CSS size = the real visible window (100vh is taller than the window on phones with a browser bar, which stretched the controls)
     this.canvas.style.width = window.innerWidth + 'px'; this.canvas.style.height = window.innerHeight + 'px';
     this.W = this.canvas.width = Math.round(window.innerWidth * dpr);
@@ -119,7 +120,7 @@ export class TouchControls {
       this.updateStick(pad, p);
     };
     const pressNearest = () => {                           // the nearest free button under the finger
-      const reach = (TOUCH.buttonRadius + TOUCH.buttonGrab) * s, d2 = (b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2, list = [];
+      const reach = (TOUCH.buttonRadius + (this.two ? TOUCH.buttonGrab + 8 : TOUCH.buttonGrab)) * s, d2 = (b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2, list = [];
       for (const pad of this.pads) for (const [k, pos, id] of [['jump', pad.btnPos, pad.buttonId], ['hit', pad.hitPos, pad.hitId], ['guard', pad.guardPos, pad.guardId]]) if (id === null && d2(pos) <= reach * reach) list.push([k, pos, pad]);
       list.sort((a, b) => d2(a[1]) - d2(b[1]));
       if (!list.length) return false;

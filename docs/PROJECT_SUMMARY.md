@@ -1,0 +1,46 @@
+# RUCKUS: project summary
+
+*Written 15 Dec 2026. Live game: https://theonlyjero.github.io/ruckus-game/ · Repo: https://github.com/TheOnlyJero/ruckus-game*
+
+## What it is
+A 2D pixel-art stickman party fighter for phone and PC. Smash-style rules: damage % raises knockback, three stocks, knock your opponent off the screen. Phaser 3, plain JavaScript modules, no build step; GitHub Pages serves it straight from `main`.
+
+## What works today
+- **Fighting:** random jab / cross / kick / hook / roundhouse / uppercut chain with a growing combo, up / down / air / dive kicks, guard, hit-stop, screen shake and manga-style hit bursts. Hold jump to keep jumping.
+- **Characters:** a bone-rigged stickman with hand-built poses (walk, run, jump, hit reactions, guard, victory). 12 hat cosmetics, each with five views (front, side, back, two 3/4) that follow the head and pose.
+- **Maps:** Chamber, Desert, Scorched (drawn in code).
+- **Menus:** a Fortnite-style lobby (map, colour, hat, opponent, big READY), match intro / KO / results with a win screen and Rematch / Back to Lobby.
+- **Opponents:** easy / normal / hard bots, a punching bag, a second human on the same screen, or an online friend.
+- **Audio:** ZzFX-synthesised sound effects, mute button.
+- **Controls:** touch (floating stick, jump / hit / guard) and keyboard; 2-player on one screen has two keyboard schemes (WASD+F/G/R and arrows+K/L/O) and a split-screen touch layout.
+- **Online (new):** host or join a game from the lobby. Everyone sees every open game, with ones on your Wi-Fi marked NEAR.
+
+## How online works
+- The **host** runs the whole fight and is P1. The **guest** sends its controls and draws what the host sends (snapshots of both fighters plus one-off events like sounds and hit sparks). Both use a fixed 480x270 arena.
+- A free **Cloudflare Worker relay** (`relay/`, address in `src/net/config.js`) lists the open games and introduces the two phones.
+- After the introduction the phones try a **direct WebRTC link**. On the same Wi-Fi that uses no relay messages. If it can't open, the match runs through the relay with reduced traffic (30 snapshots per second, nothing while idle). A tag at the bottom left shows DIRECT or RELAY.
+- `server/lan.js` is a no-account alternative: `node server/lan.js` serves the game and relays from one computer.
+- Free plan limit: 100,000 relay requests a day (20 WebSocket messages = 1 request). Going over never charges; the relay pauses until midnight UTC.
+
+## Where things are
+| Folder | What |
+|---|---|
+| `src/entities`, `src/combat` | the fighter, moves, combo |
+| `src/character`, `src/cosmetics` | rig, poses, animator, skins, hats |
+| `src/scenes`, `src/match` | Lobby, Game, Online scenes; match rules; win screen |
+| `src/input`, `src/ai` | touch, keyboard, bots |
+| `src/net`, `relay`, `server` | online: client, session / snapshots, Cloudflare relay, LAN server |
+| `src/levels` | maps and clouds |
+| `tools`, `docs` | asset generators, guides |
+
+## Known limits
+- Online is tested with two headless browsers only; real phone-to-phone play (DIRECT on Wi-Fi, RELAY across networks) still needs confirming on devices. Some Wi-Fi networks block devices from seeing each other and will use RELAY.
+- Different-network direct links rely on public STUN servers and may fall back to the relay.
+- The guest feels one network round trip of delay on its own controls.
+- Sounds are untested by ear; hat in-between views are blended approximations.
+- Anyone who knows the relay address could flood it. It only pauses the free allowance, but a per-connection rate limit could be added.
+
+## Roadmap
+- Fight music, more characters and stages, gamepad support.
+- Join by room code for friends on different networks (typing a code on a phone is clumsy).
+- Rate limit and room cap on the relay; better lag handling for the guest.
