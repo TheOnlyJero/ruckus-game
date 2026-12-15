@@ -5,15 +5,25 @@ export const GAME_WIDTH = 320;
 export const GAME_HEIGHT = 180;
 export const BG_COLOR = '#bcd6e6';
 
-export const CHARACTER_FRAME = 64;     // stickman frames are 64x64
 export const FLOOR_Y = 130;            // top of the floor
 
+// The stickman is drawn live from a rig (src/character), so its size is just a number.
+// CHARACTER_SCALE 1 = the full 64px design, 0.7 = about 36 px tall on a 180 px screen.
+export const CHARACTER = { scale: 0.7, frame: 48, feetRow: 45 };
+
 export const PLAYER = {
-  speed: 80,            // px/s
-  jumpSpeed: 250,       // px/s, jump height = jumpSpeed^2 / (2 * gravity)
-  gravity: 600,
-  bodyW: 14, bodyH: 48, // physics body inside the 64x64 frame
-  offsetX: 25, offsetY: 13,
+  walkSpeed: 48,        // px/s at a gentle stick push
+  runSpeed: 118,        // px/s at full push
+  accel: 560,           // ground acceleration
+  brake: 760,           // ground braking when the stick is let go
+  airAccel: 300,
+  gravity: 640,
+  jumpSpeed: 200,       // standing jump: height = v^2 / (2 * gravity)
+  jumpRunBonus: 85,     // extra jump speed at full run speed
+  jumpCut: 0.5,         // releasing the button early keeps this much upward speed
+  coyote: 0.09,         // seconds you can still jump after leaving a ledge
+  buffer: 0.1,          // seconds a jump press is remembered before landing
+  bodyW: 8, bodyH: 33,  // physics body (feet at the bottom)
 };
 
 export const TOUCH = {

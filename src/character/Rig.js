@@ -1,0 +1,94 @@
+// RUCKUS stickman rig. Everything is measured in DESIGN UNITS (the 64x64 design from character.py)
+// and drawn at a smaller pixel scale. Angles are measured from "straight down"; + = toward the way he faces.
+export const DESIGN = {
+  thigh: 10, shin: 10, upperArm: 7.3, foreArm: 7.3, torso: 15, headUp: 7, headR: 5,
+  torsoW: 5.4, neckW: 3.2, legW: [4.0, 3.6], armW: [3.4, 3.0],   // [near, far]
+  hipSpread: [-1.4, 1.2], shoulderSpread: [-2.4, 2.4],           // side-view offsets of the near/far limb roots
+  footCentreY: 58,                                               // a foot's centre rests here (its round tip ends at 60)
+  centreX: 32,
+};
+export const COLORS = { near: [12, 12, 12], far: [78, 78, 78] };
+
+const sin = Math.sin, cos = Math.cos;
+
+/** Pose -> joint positions. The lowest foot is locked to the ground line, so feet never float or sink. */
+export function solvePose(p) {
+  const D = DESIGN;
+  const legs = [0, 1].map((i) => {
+    const th = p.leg[i][0], k = p.leg[i][1];
+    return { th, k, dy: D.thigh * cos(th) + D.shin * cos(th - k) };
+  });
+  const hipY = D.footCentreY - Math.max(legs[0].dy, legs[1].dy) - p.lift;
+  const hip = [D.centreX + p.dx, hipY];
+  const u = [sin(p.lean), -cos(p.lean)];          // along the torso, hip -> shoulder
+  const n = [cos(p.lean), sin(p.lean)];           // across the torso (toward the front)
+  const sh = [hip[0] + D.torso * u[0], hip[1] + D.torso * u[1] - p.rise];
+  const head = [sh[0] + D.headUp * sin(p.headLean), sh[1] - D.headUp * cos(p.headLean) - p.rise * 0.2];
+  const J = { hip, shoulder: sh, head, legs: [], arms: [] };
+  for (let i = 0; i < 2; i++) {
+    const root = [hip[0] + n[0] * D.hipSpread[i], hip[1] + n[1] * D.hipSpread[i]];
+    const th = p.leg[i][0], k = p.leg[i][1];
+    const knee = [root[0] + D.thigh * sin(th), root[1] + D.thigh * cos(th)];
+    const foot = [knee[0] + D.shin * sin(th - k), knee[1] + D.shin * cos(th - k)];
+    J.legs.push({ root, knee, foot });
+    const a = p.arm[i][0], e = p.arm[i][1];
+    const ar = [sh[0] + n[0] * D.shoulderSpread[i], sh[1] + n[1] * D.shoulderSpread[i]];
+    const el = [ar[0] + D.upperArm * sin(a), ar[1] + D.upperArm * cos(a)];
+    const hand = [el[0] + D.foreArm * sin(a + e), el[1] + D.foreArm * cos(a + e)];
+    J.arms.push({ root: ar, elbow: el, hand });
+  }
+  return J;
+}
+
+/**
+ * Draws joints as round-capped limbs at K x supersampling, then averages each KxK block and keeps the pixel
+ * if at least half of it is covered. That is the same method that made the approved sprites, so it looks the same:
+ * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
+ */
+export class StickmanRenderer {
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6 } = {}) {
+    this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
+    const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
+    this.cvFar = mk(); this.cvNear = mk();
+    this.cxFar = this.cvFar.getContext('2d', { willReadFrequently: true });
+    this.cxNear = this.cvNear.getContext('2d', { willReadFrequently: true });
+    this.out = new ImageData(size, size);
+  }
+
+  map(pt) { // design units -> supersampled pixels
+    const { F, S, Fy, K } = this;
+    return [(F / 2 + (pt[0] - DESIGN.centreX) * S) * K, (Fy + (pt[1] - 60) * S) * K];
+  }
+
+  stroke(ctx, pts, w) {
+    ctx.lineWidth = w * this.S * this.K; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pts.forEach((q, i) => { const m = this.map(q); i ? ctx.lineTo(m[0], m[1]) : ctx.moveTo(m[0], m[1]); }); ctx.stroke();
+  }
+
+  render(J) {
+    const D = DESIGN, { F, K } = this;
+    for (const cx of [this.cxFar, this.cxNear]) { cx.clearRect(0, 0, F * K, F * K); cx.strokeStyle = cx.fillStyle = '#fff'; }
+    // far layer (grey): far leg, far arm
+    this.stroke(this.cxFar, [J.legs[1].root, J.legs[1].knee, J.legs[1].foot], D.legW[1]);
+    this.stroke(this.cxFar, [J.arms[1].root, J.arms[1].elbow, J.arms[1].hand], D.armW[1]);
+    // near layer (black): near leg, torso, near arm, neck, head
+    const n = this.cxNear;
+    this.stroke(n, [J.legs[0].root, J.legs[0].knee, J.legs[0].foot], D.legW[0]);
+    this.stroke(n, [J.hip, J.shoulder], D.torsoW);
+    this.stroke(n, [J.arms[0].root, J.arms[0].elbow, J.arms[0].hand], D.armW[0]);
+    this.stroke(n, [J.head, J.shoulder], D.neckW);
+    const h = this.map(J.head); n.beginPath(); n.arc(h[0], h[1], D.headR * this.S * K, 0, Math.PI * 2); n.fill();
+
+    const far = this.cxFar.getImageData(0, 0, F * K, F * K).data, near = this.cxNear.getImageData(0, 0, F * K, F * K).data;
+    const o = this.out.data, W = F * K, need = (K * K * 255) / 2;
+    for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
+      let sf = 0, sn = 0;
+      for (let j = 0; j < K; j++) { let i = ((y * K + j) * W + x * K) * 4 + 3; for (let m = 0; m < K; m++, i += 4) { sf += far[i]; sn += near[i]; } }
+      const p = (y * F + x) * 4;
+      if (sn >= need) { o[p] = COLORS.near[0]; o[p + 1] = COLORS.near[1]; o[p + 2] = COLORS.near[2]; o[p + 3] = 255; }
+      else if (sf >= need) { o[p] = COLORS.far[0]; o[p + 1] = COLORS.far[1]; o[p + 2] = COLORS.far[2]; o[p + 3] = 255; }
+      else o[p + 3] = 0;
+    }
+    return this.out;
+  }
+}

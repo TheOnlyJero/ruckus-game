@@ -1,30 +1,60 @@
-import { PLAYER } from '../config.js';
+import { PLAYER, CHARACTER } from '../config.js';
+import { StickmanAnimator } from '../character/StickmanAnimator.js';
+import { clamp } from '../character/Poses.js';
 
-/** The stickman. Knows nothing about touch or keyboard: it only reads {moveX, jumpHeld, jumpPressed}. */
+// stick push (0..1) -> target speed: first half of the stick walks, the rest ramps up to a run
+const speedFor = (n) => {
+  const w = 0.55;
+  return n <= w ? (n / w) * PLAYER.walkSpeed : PLAYER.walkSpeed + ((n - w) / (1 - w)) * (PLAYER.runSpeed - PLAYER.walkSpeed);
+};
+
+/** The stickman. Reads only {moveX, jumpHeld, jumpPressed}; knows nothing about touch or keyboard. */
 export class Player extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, x, y) {
-    super(scene, x, y, 'stickman_idle', 0);
+    const F = CHARACTER.frame;
+    const tex = scene.textures.createCanvas('stickman_live', F, F);
+    super(scene, x, y, 'stickman_live');
     scene.add.existing(this);
     scene.physics.add.existing(this);
-    this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset(PLAYER.offsetX, PLAYER.offsetY);
+    this.tex = tex;
+    this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale, feetRow: CHARACTER.feetRow });
+    this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset((F - PLAYER.bodyW) / 2, CHARACTER.feetRow - PLAYER.bodyH);
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(true);
-    this.play('stickman_idle');
+    this.coyote = 0; this.buffered = 0; this.facing = 1; this.prevVy = 0;
   }
 
-  /** inputs: array of control objects; their values are combined so touch and keyboard both work */
-  step(inputs) {
+  step(inputs, dt) {
     let moveX = 0, held = false, pressed = false;
     for (const c of inputs) {
       if (Math.abs(c.moveX) > Math.abs(moveX)) moveX = c.moveX;
       held = held || c.jumpHeld;
       pressed = c.jumpPressed || pressed;
     }
-    this.setVelocityX(Math.round(moveX * PLAYER.speed));
-    if (moveX !== 0) this.setFlipX(moveX < 0);
+    const b = this.body, onGround = b.blocked.down || b.touching.down;
 
-    const onGround = this.body.blocked.down || this.body.touching.down;
-    if (pressed && onGround) this.setVelocityY(-PLAYER.jumpSpeed);
-    if (!held && this.body.velocity.y < -80) this.setVelocityY(this.body.velocity.y * 0.5); // short hop on early release
+    // --- horizontal: eased toward the target speed, never snapped ---
+    const target = Math.sign(moveX) * speedFor(Math.abs(moveX));
+    const braking = Math.abs(target) < Math.abs(b.velocity.x) || Math.sign(target) !== Math.sign(b.velocity.x);
+    const rate = onGround ? (braking ? PLAYER.brake : PLAYER.accel) : PLAYER.airAccel;
+    const diff = target - b.velocity.x;
+    this.setVelocityX(b.velocity.x + clamp(diff, -rate * dt, rate * dt));
+    if (Math.abs(moveX) > 0.05) this.facing = Math.sign(moveX);
+    this.setFlipX(this.facing < 0);
+
+    // --- jump: coyote time + buffer, and a faster run = a higher jump ---
+    this.coyote = onGround ? PLAYER.coyote : this.coyote - dt;
+    this.buffered = pressed ? PLAYER.buffer : this.buffered - dt;
+    if (this.buffered > 0 && this.coyote > 0) {
+      const run = clamp(Math.abs(b.velocity.x) / PLAYER.runSpeed, 0, 1);
+      this.setVelocityY(-(PLAYER.jumpSpeed + PLAYER.jumpRunBonus * run));
+      this.buffered = 0; this.coyote = 0;
+    }
+    if (!held && b.velocity.y < -80) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
+
+    // --- animation ---
+    const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround });
+    this.tex.context.putImageData(img, 0, 0);
+    this.tex.refresh();
   }
 }

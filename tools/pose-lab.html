@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>RUCKUS pose lab</title>
+<style>body{font:12px monospace;background:#bcd6e6;margin:8px}h3{margin:10px 0 4px}.row{display:flex;gap:2px;flex-wrap:wrap}
+canvas{image-rendering:pixelated;background:#cfe3ef;border-bottom:2px solid #3b4753}</style></head>
+<body><div id="out"></div>
+<script type="module">
+import { StickmanRenderer, solvePose } from '../src/character/Rig.js';
+import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose } from '../src/character/Poses.js';
+const R = new StickmanRenderer(), Z = 3, out = document.getElementById('out');
+function row(title, poses) {
+  const h = document.createElement('h3'); h.textContent = title; out.appendChild(h);
+  const d = document.createElement('div'); d.className = 'row'; out.appendChild(d);
+  for (const p of poses) {
+    const c = document.createElement('canvas'); c.width = c.height = R.F; c.style.width = c.style.height = R.F * Z + 'px';
+    c.getContext('2d').putImageData(R.render(solvePose(p)), 0, 0); d.appendChild(c);
+  }
+}
+const N = 8, ph = (i) => i / N;
+row('idle: breathed out / in', [idlePose(0), idlePose(0.5), idlePose(1)]);
+row('walk (8 phases)', Array.from({ length: N }, (_, i) => walkPose(ph(i))));
+row('run (8 phases)', Array.from({ length: N }, (_, i) => runPose(ph(i))));
+row('walk -> run blend at the same phase (0, .25, .5, .75, 1)', [0, .25, .5, .75, 1].map((g) => lerpPose(walkPose(0.2), runPose(0.2), g)));
+row('simple jump: crouch, rising, rising slow, top, falling slow, falling fast', [crouchPose, simpleAir(-1), simpleAir(-0.4), simpleAir(0), simpleAir(0.5), simpleAir(1)]);
+row('running jump: rising, rising slow, top, falling slow, falling fast', [runAir(-1), runAir(-0.4), runAir(0), runAir(0.5), runAir(1)]);
+row('jump look blend simple -> run (rising)', [0, .25, .5, .75, 1].map((g) => lerpPose(simpleAir(-0.7), runAir(-0.7), g)));
+</script></body></html>
