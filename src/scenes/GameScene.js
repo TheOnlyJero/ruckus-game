@@ -13,7 +13,7 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     this.load.image('title', 'assets/ui/title.png');
-    for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
+    for (const k of ['wall_tile', 'ground_tile', 'bg_desert']) this.load.image(k, `assets/world/${k}.png`);
   }
 
   create() {
@@ -28,14 +28,25 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
 
-    // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
-    const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);
-    back.tilePositionY = ((-gy % T) + T) % T;
+    if (st.look === 'image') {
+      // a painted stage, 480x270, bottom-aligned so its y=190 lines up with the floor. Wider screens: mirrored copies at the sides.
+      // The ground is part of the picture (no ground line), the floor itself is just an invisible solid.
+      if (H > 270) this.add.rectangle(0, 0, W, H - 270, st.sky).setOrigin(0, 0).setDepth(-21);
+      const x0 = Math.floor((W - 480) / 2);
+      for (let k = -Math.ceil(x0 / 480); k <= Math.ceil(x0 / 480); k++) {
+        this.add.image(x0 + k * 480, H, st.bg).setOrigin(0, 1).setDepth(-20).setFlipX(Math.abs(k) % 2 === 1);
+      }
+      this.addSolid(-300, gy, W + 600, FLOOR_H + 40);       // runs past the edges so you walk off the side (and lose a stock) instead of dropping
+    } else {
+      // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
+      const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);
+      back.tilePositionY = ((-gy % T) + T) % T;
 
-    // floor: same tiles, shaded, with an outline where it meets the room
-    this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
-    this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
-    this.addSolid(0, gy, W, FLOOR_H + 40);
+      // floor: same tiles, shaded, with an outline where it meets the room
+      this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
+      this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
+      this.addSolid(0, gy, W, FLOOR_H + 40);
+    }
 
     if (st.walls) {                         // closed room: solid walls and ceiling right at the edges of the screen
       this.addSolid(-40, -40, 40, H + 80);                // left

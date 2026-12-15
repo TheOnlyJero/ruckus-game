@@ -5,6 +5,7 @@ export const BLAST = 60;            // how far past the edges of an open stage y
 
 // Stage looks. `walls`: closed room (solid walls + ceiling) instead of open edges.
 export const STAGES = {
-  chamber: { walls: true },
+  chamber: { walls: true, look: 'tiles' },                 // white tile room, closed
+  desert: { walls: false, look: 'image', bg: 'bg_desert', sky: 0x246cb8 },   // open stage: walk off a side and you lose a stock
 };
 export const DEFAULT_STAGE = 'chamber';
