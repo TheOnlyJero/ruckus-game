@@ -3,9 +3,10 @@ import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
 import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
-import { Player } from '../entities/Player.js';
-import { Dummy } from '../entities/Dummy.js';
-import { pixelText } from '../ui/PixelText.js';
+import { Fighter } from '../entities/Fighter.js';
+import { Match } from '../match/Match.js';
+import { BotBrain, DummyBrain } from '../ai/Brain.js';
+import { SKINS, savedSkin, saveSkin } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
@@ -84,16 +85,18 @@ export class GameScene extends Phaser.Scene {
 
     this.add.image(Math.floor((W - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
 
-    // --- player ---
-    this.stocks = STOCKS;
+    // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
-    this.player = new Player(this, Math.floor(W / 2) - 80, this.standY);
-    this.physics.add.collider(this.player, this.platforms);
-    this.dummy = new Dummy(this, Math.floor(W / 2) + 90, this.standY);
-    this.physics.add.collider(this.dummy, this.platforms);
-    this.lastCombo = 0;
-    this.pips = [];
-    this.drawStocks();
+    const which = new URLSearchParams(location.search).get('bot') || 'normal';
+    this.brain = which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    this.skinIx = savedSkin();                                         // your colour (remembered); the opponent gets another one
+    this.botSkinIx = [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
+    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1 });
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1 });
+    this.player = p1; this.bot = p2; this.fighters = [p1, p2];
+    for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
+    this.slow = 1; this.freezeT = 0;
+    this.match = new Match(this, this.fighters);
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
     this.keyboard = new KeyboardControls(this);
@@ -109,49 +112,67 @@ export class GameScene extends Phaser.Scene {
     this.platforms.add(r);
   }
 
-  drawStocks() {
-    this.pips.forEach((p) => p.destroy()); this.pips = [];
-    for (let i = 0; i < this.stocks; i++) {
-      this.pips.push(this.add.rectangle(8 + i * 9, 8, 6, 6, 0xf4f6fa).setOrigin(0, 0).setStrokeStyle(1, 0x16171f).setDepth(60));
-    }
-  }
-
   update(time, delta) {
-    const dt = Math.min(delta / 1000, 0.05);
+    const rdt = delta / 1000;
+    const frozen = this.freezeT > 0; this.freezeT = Math.max(0, this.freezeT - rdt);       // hit-stop: the whole fight freezes for a blink when a hit lands
+    if (frozen !== this.physics.world.isPaused) frozen ? this.physics.world.pause() : this.physics.world.resume();
+    const dt = frozen ? 0 : Math.min(rdt, 0.05) * this.slow;      // rdt = real time, dt = game time (slowed during slow motion)
     this.keyboard.update(dt);
     if (this.clouds) this.clouds.update(dt);
     if (this.fire) {
       const f = this.fire; f.t += dt * 5.5; f.acc += dt;
       if (f.acc >= 1 / 12) { f.acc = 0; f.buf.px.fill(0); f.maker.draw(f.buf, f.t); P.blit(f.buf, f.tex.getContext(), 0, 0); f.tex.refresh(); }
     }
-    this.player.step([this.touch, this.keyboard], dt);
-
-    const { w, h } = this.arena, p = this.player, d = this.dummy;
-    this.fight(p, d);
-    d.update(dt, p.x);
-    if (p.combo.count !== this.lastCombo) { this.lastCombo = p.combo.count; d.showCombo(p.combo.count); }
-    if (p.x < -BLAST || p.x > w + BLAST || p.y < -BLAST - 50 || p.y > h + BLAST) this.knockedOut();
-    if (d.x < -BLAST || d.x > w + BLAST || d.y < -BLAST - 50 || d.y > h + BLAST) { d.reset(Math.floor(w / 2) + 90, 20); this.cameras.main.shake(120, 0.004); }
+    const [p1, p2] = this.fighters;
+    this.match.pressed = this.touch.hitPressed || this.touch.jumpPressed || this.keyboard.hitPressed || this.keyboard.jumpPressed;
+    this.match.recolorKey = this.keyboard.guardPressed;      // read before the fighters use up the one-shot presses
+    this.brain.think(p2, p1, dt, this.arena);
+    p1.step([this.touch, this.keyboard], dt);
+    p2.step([this.brain], dt);
+    if (this.match.fighting && !frozen) { this.resolve(p1, p2); this.resolve(p2, p1); }
+    p1.showCombo(p2.combo.count); p2.showCombo(p1.combo.count);
+    this.match.update(rdt);
   }
 
-  /** player's punch vs the dummy */
-  fight(p, d) {
-    const hb = p.hitbox();
-    if (!hb || d.lastHit === p.moveId) return;
-    const b = d.body;
+  /** freeze the fight for `sec` real seconds (a hit's weight) */
+  hitStop(sec) { this.freezeT = Math.max(this.freezeT, sec); }
+
+  /** next colour for you (skips the opponent's) */
+  recolor() {
+    do { this.skinIx = (this.skinIx + 1) % SKINS.length; } while (this.skinIx === this.botSkinIx);
+    saveSkin(this.skinIx); this.player.setColors(SKINS[this.skinIx]);
+  }
+
+  /** slow motion for the whole game (1 = normal) */
+  setSlow(f) { this.slow = f; this.physics.world.timeScale = 1 / f; this.tweens.timeScale = f; this.time.timeScale = f; }
+
+  /** att's strike against vic */
+  resolve(att, vic) {
+    const hb = att.hitbox();
+    if (!hb || vic.dead || vic.lastHitBy[att.uid] === att.moveId) return;
+    const b = vic.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
-    const m = p.move, dir = p.facing, mul = p.combo.damageMul;
-    const res = d.receive({ id: p.moveId, dmg: m.dmg * mul, dir, knock: m.knock, reaction: m.reaction });
-    const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round((hb.y + hb.h / 2));
+    const m = att.move, dir = att.facing, mul = att.combo.damageMul, dmg = m.dmg * mul;
+    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction });
+    if (res === 'none') return;
+    vic.lastHitBy[att.uid] = att.moveId;
+    const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round(hb.y + hb.h / 2);
     if (res === 'hit') {
-      p.combo.landed();
-      const big = m.fx === 'big' || p.combo.count >= 4;
+      att.combo.landed(); att.stats.hits++; att.stats.dealt += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, att.combo.count);
+      const big = m.fx === 'big' || att.combo.count >= 4;
       this.fx(big ? 'big' : m.fx, px, py, dir);
-      if (m.dive) { p.setVelocityY(-230 * UNITS); p.endActive(); }        // the dive kick bounces you back up off the hit
-      this.spark(px, py, [[255, 226, 96], [255, 150, 50]], 3 + Math.min(4, p.combo.count));
-      if (m.fx === 'big' || p.combo.count >= 4) this.cameras.main.shake(90, 0.003 + 0.0006 * Math.min(6, p.combo.count));
+      if (m.dive) { att.setVelocityY(-230 * UNITS); att.endActive(); }        // the dive kick bounces you back up off the hit
+      this.spark(px, py, [[255, 226, 96], [255, 150, 50]], 3 + Math.min(4, att.combo.count));
+      // game feel: the harder the hit (finisher, long combo, a damaged victim) the longer the freeze and the bigger the shake
+      const heavy = Math.min(1, att.combo.count / 6 + vic.percent / 220 + (m.fx === 'big' ? 0.35 : 0));
+      this.hitStop(0.035 + 0.075 * heavy);
+      vic.flash = Math.max(vic.flash, 0.05 + 0.07 * heavy);
+      this.cameras.main.shake(80 + 90 * heavy, 0.0018 + 0.0065 * heavy);
+      if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {
-      p.combo.blocked();
+      att.combo.blocked();
+      this.hitStop(0.03);
+      this.cameras.main.shake(60, 0.0018);
       this.fx('block', px, py, dir);
     }
   }
@@ -172,12 +193,5 @@ export class GameScene extends Phaser.Scene {
       const r = this.add.rectangle(x, y, 2, 2, (c[0] << 16) | (c[1] << 8) | c[2]).setDepth(70);
       this.tweens.add({ targets: r, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: 170, onComplete: () => r.destroy() });
     }
-  }
-
-  knockedOut() {
-    this.stocks = this.stocks > 1 ? this.stocks - 1 : STOCKS;      // (back to full for now; real match rules come with combat)
-    this.drawStocks();
-    this.player.setPosition(Math.floor(this.arena.w / 2), 10);
-    this.player.setVelocity(0, 0);
   }
 }

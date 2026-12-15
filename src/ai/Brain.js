@@ -1,0 +1,71 @@
+// Brains: they fill in the same pad a human has (moveX, moveY, jump, hit, guard), so a bot uses exactly the same moves as a player.
+class Pad {
+  constructor() { this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this.hitHeld = false; this.guardHeld = false; this._jump = false; this._hit = false; }
+  get jumpPressed() { const v = this._jump; this._jump = false; return v; }
+  get hitPressed() { const v = this._hit; this._hit = false; return v; }
+}
+
+/** Standing target: raises its guard now and then (random), does nothing else. */
+export class DummyBrain extends Pad {
+  constructor() { super(); this.t = 1.5; this.guard = false; }
+  think(me, foe, dt) {
+    this.t -= dt; this.moveX = 0.07 * (foe.x >= me.x ? 1 : -1);          // just turns to face you
+    if (this.t <= 0) { this.guard = !this.guard; this.t = this.guard ? 0.9 + Math.random() * 1.2 : 1.2 + Math.random() * 2; }
+    this.guardHeld = this.guard && me.stun <= 0;
+  }
+}
+
+/**
+ * A fighting bot. level 0..1 (easy..hard): how fast it reacts to your attacks, how often it guards them, how aggressive it is.
+ * It walks up, picks a mode every so often (attack / guard / back off), aims up kicks at you in the air and dives at you from above.
+ */
+export class BotBrain extends Pad {
+  constructor(level = 0.5) {
+    super();
+    this.level = level; this.t = 0; this.mode = 'approach'; this.modeUntil = 0; this.nextHit = 0; this.guardUntil = 0;
+    this.seenAtk = false; this.reactAt = 0; this.jumpUntil = 0;
+  }
+  think(me, foe, dt, arena) {
+    const L = this.level, REACH = 32;
+    this.t += dt;
+    this.moveX = 0; this.moveY = 0; this.guardHeld = false; this.hitHeld = false; this.jumpHeld = this.t < this.jumpUntil;
+    if (me.stun > 0 || me.locked || foe.dead) { this.mode = 'approach'; this.modeUntil = 0; return; }
+    const dx = foe.x - me.x, adx = Math.abs(dx), dir = dx >= 0 ? 1 : -1;
+    const grounded = me.body.blocked.down || me.body.touching.down;
+    const foeGrounded = foe.body.blocked.down || foe.body.touching.down;
+    const foeAtk = !!foe.move && foe.moveAt < foe.move.t[0] + foe.move.t[1];
+
+    // reacting to your attacks: it notices them after a short delay (shorter on hard) and may put its guard up
+    if (foeAtk && !this.seenAtk) { this.seenAtk = true; this.reactAt = this.t + (0.38 - 0.28 * L) * (0.6 + Math.random() * 0.8); this.willGuard = Math.random() < 0.2 + 0.65 * L; }
+    if (!foeAtk) this.seenAtk = false;
+    if (this.seenAtk && this.willGuard && this.t >= this.reactAt && adx < REACH + 26) { this.guardUntil = this.t + 0.4; this.willGuard = false; }
+
+    // pick what to do next
+    if (this.t >= this.modeUntil) {
+      const r = Math.random(), aggr = 0.55 + 0.35 * L;
+      if (adx > REACH + 14) this.mode = 'approach';
+      else this.mode = r < aggr ? 'attack' : r < aggr + 0.18 ? 'guard' : 'retreat';
+      this.modeUntil = this.t + (this.mode === 'attack' ? 0.7 + Math.random() * 0.8 : 0.3 + Math.random() * 0.4);
+    }
+
+    this.moveX = 0.07 * dir;                                                  // always face you
+    if (this.t < this.guardUntil) { this.guardHeld = true; return; }
+    if (this.mode === 'approach') this.moveX = dir * (adx > 150 ? 1 : 0.65);
+    else if (this.mode === 'retreat') this.moveX = -dir * 0.75;
+    else if (this.mode === 'guard') this.guardHeld = true;
+    else if (this.mode === 'attack') {
+      if (adx > REACH) this.moveX = dir * 0.5;
+      if (this.t >= this.nextHit && (adx <= REACH + 6 || !grounded)) {
+        this.nextHit = this.t + (0.2 + Math.random() * 0.25) / (0.7 + 0.6 * L);
+        const above = foe.y < me.y - 30, r = Math.random();
+        this.moveY = !grounded ? (foe.y > me.y + 10 && r < 0.6 ? 1 : 0) : above ? -1 : (r < 0.14 ? 1 : 0);      // up kick at you in the air, dive from above, sometimes a sweep
+        this._hit = true;
+      }
+    }
+    // jumping: after you when you are in the air, or a random hop
+    if (grounded && ((!foeGrounded && adx < 70 && Math.random() < 0.02) || Math.random() < 0.002)) { this._jump = true; this.jumpUntil = this.t + 0.22; }
+    // do not walk off the stage on its own
+    if (me.x < 40 && this.moveX < 0) this.moveX = 0.3;
+    if (me.x > arena.w - 40 && this.moveX > 0) this.moveX = -0.3;
+  }
+}

@@ -25,5 +25,6 @@ export class KeyboardControls {
   get moveY() { const k = this.keys; return ((k.down.isDown || k.s.isDown) ? 1 : 0) - (k.upAtk.isDown ? 1 : 0); }
   get hitHeld() { const k = this.keys; return k.hit.isDown || k.hit2.isDown; }
   get hitPressed() { const k = this.keys; return Phaser.Input.Keyboard.JustDown(k.hit) || Phaser.Input.Keyboard.JustDown(k.hit2); }
+  get guardPressed() { const k = this.keys; return Phaser.Input.Keyboard.JustDown(k.guard) || Phaser.Input.Keyboard.JustDown(k.guard2); }
   get guardHeld() { const k = this.keys; return k.guard.isDown || k.guard2.isDown; }
 }

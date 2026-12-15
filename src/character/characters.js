@@ -1,0 +1,67 @@
+import { pose, lerpPose, smooth, crouchPose } from './Poses.js';
+
+/**
+ * Characters are DATA on the one shared skeleton: a skin (colours), stats (multipliers on the shared movement / combat numbers)
+ * and a victory dance (a pose recipe over time). Nothing here needs new art: a new character is a new entry, not new animation files.
+ * Later: `moves` (a moveset that picks from, or adds to, src/combat/moves.js), `proportions` (limb lengths) and a signature move.
+ */
+// the far (back) limbs are the same colour a bit darker, so they sit closer to the body: 40% of the way from the light tint to the main colour
+const deepen = (sk) => ({ ...sk, far: sk.far.map((v, i) => Math.round(v + (sk.near[i] - v) * 0.4)) });
+export const SKINS = [
+  { id: 'shadow', name: 'SHADOW', near: [12, 12, 12], far: [78, 78, 78] },
+  { id: 'teal', name: 'TEAL', near: [30, 120, 128], far: [96, 178, 182] },
+  { id: 'red', name: 'RED', near: [190, 36, 44], far: [232, 110, 112] },
+  { id: 'gold', name: 'GOLD', near: [214, 160, 20], far: [240, 206, 96] },
+  { id: 'violet', name: 'VIOLET', near: [112, 60, 190], far: [170, 136, 226] },
+  { id: 'lime', name: 'LIME', near: [70, 160, 40], far: [140, 206, 100] },
+  { id: 'pink', name: 'PINK', near: [226, 70, 150], far: [244, 150, 196] },
+  { id: 'orange', name: 'ORANGE', near: [226, 110, 30], far: [246, 170, 100] },
+].map(deepen);
+
+// --- victory dance of the stickman: a looping cycle of key poses, eased from one to the next ---
+const K = (o) => pose(o);
+const WIDE = [[0.62, 0.12], [-0.62, 0.12]];       // wide, planted stance
+const DANCE = [
+  { t: 0.00, p: K({ lean: 0.32, headLean: 0.1, leg: [[1.0, 1.8], [0.55, 1.6]], arm: [[-0.7, 0.3], [-0.4, 0.3]] }) },                                 // load up
+  { t: 0.24, p: K({ lean: -0.12, headLean: -0.2, lift: 18, leg: [[0.55, 0.6], [-0.55, 0.7]], arm: [[2.6, 0.0], [-2.6, 0.0]] }) },                // jump, arms up in a V
+  { t: 0.52, p: K({ lean: 0.24, headLean: 0.1, leg: [[0.95, 1.7], [-0.15, 1.5]], arm: [[0.4, 2.6], [-0.2, 2.5]] }) },                             // land, fists pulled in: YES
+  { t: 0.90, p: K({ lean: -0.1, headLean: -0.1, lift: 5, leg: WIDE, arm: [[3.1, 0.0], [-0.9, -1.8]] }) },                                                  // near fist to the sky, other hand on the hip
+  { t: 1.40, p: K({ lean: -0.1, headLean: -0.1, lift: 5, leg: WIDE, arm: [[0.9, 1.8], [-3.1, 0.0]] }) },                                        // other fist
+  { t: 1.85, p: K({ lean: -0.16, headLean: -0.16, lift: 3, leg: WIDE, arm: [[1.57, 1.57], [-1.57, -1.57]] }) },                                            // both arms flexed
+];
+const CYCLE = 2.2;
+
+function danceAt(t) {
+  const ph = ((t % CYCLE) + CYCLE) % CYCLE;
+  let i = DANCE.length - 1;
+  for (let k = 0; k < DANCE.length; k++) if (ph >= DANCE[k].t) i = k;
+  const a = DANCE[i], b = DANCE[(i + 1) % DANCE.length], end = i + 1 < DANCE.length ? b.t : CYCLE;
+  return lerpPose(a.p, b.p, smooth(0, 1, (ph - a.t) / (end - a.t)));
+}
+
+/** pose at `t` seconds after the winner appears: drops in, lands, then dances. Also gives the height above the ground (px at design scale). */
+function stickVictory(t) {
+  const DROP = 0.5;
+  if (t < DROP) {
+    const fall = smooth(0, 1, t / DROP);
+    return { pose: K({ lean: 0.1, leg: [[0.3, 0.6], [-0.3, 0.9]], arm: [[2.2, 0.2], [2.0, 0.3]] }), rise: (1 - fall * fall) * 120 };
+  }
+  if (t < DROP + 0.25) return { pose: lerpPose(crouchPose, DANCE[0].p, smooth(0, 1, (t - DROP) / 0.25)), rise: 0 };
+  return { pose: danceAt(t - DROP - 0.25), rise: 0 };
+}
+
+export const CHARACTERS = {
+  stick: {
+    id: 'stick', name: 'STICK',
+    skins: SKINS,
+    stats: { speed: 1, jump: 1, weight: 1, power: 1 },     // weight: higher = flies less far. power: multiplies damage dealt.
+    victory: stickVictory,
+  },
+};
+export const DEFAULT_CHARACTER = 'stick';
+
+/** your colour is remembered between visits */
+export function savedSkin() {
+  try { const i = SKINS.findIndex((s) => s.id === localStorage.getItem('ruckus_skin')); return i >= 0 ? i : 0; } catch (e) { return 0; }
+}
+export function saveSkin(i) { try { localStorage.setItem('ruckus_skin', SKINS[i].id); } catch (e) { /* private mode: fine */ } }

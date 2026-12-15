@@ -40,3 +40,17 @@ Small steps, always playable, mobile and PC both, no systems before they are nee
 
 ## Pixel rules
 The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3x phone that is 1.33 CSS px per game pixel), so every pixel is the same size. Never scale sprites by fractions. Place everything on whole pixels.
+
+## Match and bot
+
+- You (P1, black) fight a bot (teal). Both can be hurt: every hit adds damage %, and the higher the %, the farther you fly. Leave the screen and you lose a stock (3 stocks each).
+- Flow: READY? / FIGHT! intro, slow-motion KO with a burst at the edge, respawn with a short blink, final K.O. and a results screen (hits, best combo, damage). Press hit (or J / X / Space) to rematch.
+- The bot uses the same moves as you. Difficulty: `?bot=easy`, `?bot=normal` (default), `?bot=hard`, or `?bot=dummy` for a punching bag. Example: `?stage=desert&bot=hard`.
+- Code: `src/entities/Fighter.js` (one class for both fighters), `src/ai/Brain.js`, `src/match/Match.js`.
+
+## Game feel, characters and the win screen
+
+- Every hit freezes the fight for a blink (hit-stop). Finishers, long combos and damaged victims freeze longer and shake the screen more.
+- Characters are data on one shared skeleton (`src/character/characters.js`): skins, stats (speed, jump, weight, power) and a victory dance. A new character is a new entry, not new animation files.
+- Your colour is remembered. Change it on the win screen with the COLOR button (tap, or K / C on PC).
+- Win screen (`src/match/Victory.js`): neon speed lines, a "1 CHAMPION" banner, the winner drops in and does their victory dance, stats, REMATCH (tap, or J / X / Space).

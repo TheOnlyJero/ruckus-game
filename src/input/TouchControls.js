@@ -16,7 +16,7 @@ export class TouchControls {
     this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this._jumpPressed = false; this._hitPressed = false; this.guardHeld = false;
     this.stickId = null; this.buttonId = null; this.hitId = null; this.guardId = null;
     this.origin = { x: 0, y: 0 }; this.knobAt = { x: 0, y: 0 };
-    this.ready = false;
+    this.ready = false; this.onTap = null; this.shown = true;     // onTap(fx, fy): while set, a touch is just a tap on the screen (menus), fractions of the screen
 
     const c = this.canvas = document.createElement('canvas');
     c.id = 'ui';
@@ -62,7 +62,11 @@ export class TouchControls {
 
   pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
 
+  /** hide / show the on-screen controls (they stay able to catch taps) */
+  show(v) { this.shown = v; this.draw(); }
+
   onDown(e) {
+    if (this.onTap) { this.onTap(e.clientX / window.innerWidth, e.clientY / window.innerHeight); return; }
     const p = this.pt(e), s = this.s;
     if (p.x < this.W / 2) {
       if (this.stickId !== null) return;
@@ -117,6 +121,7 @@ export class TouchControls {
   draw() {
     if (!this.ready) return;
     const c = this.ctx; c.imageSmoothingEnabled = false; c.clearRect(0, 0, this.W, this.H);
+    if (!this.shown) return;
     const on = this.stickId !== null;
     this.put(this.img.base, 24, 24, this.origin.x, this.origin.y, on ? 0.9 : 0.55);
     this.put(this.img.knob, 11, 11, this.knobAt.x, this.knobAt.y, on ? 1 : 0.75);
