@@ -215,6 +215,14 @@ export class GameScene extends Phaser.Scene {
   /** slow motion for the whole game (1 = normal) */
   setSlow(f) { this.slow = f; this.sfx.slow = f; this.physics.world.timeScale = 1 / f; this.tweens.timeScale = f; this.time.timeScale = f; }
 
+  /** the brute's ground smash (or his body slam landing): dust along the floor on both sides and a shake. Made of the calls that are already sent to the online guest */
+  slamFx(f) {
+    const x = Math.round(f.x), y = Math.round(f.body.bottom);
+    this.cameras.main.shake(210, 0.009);
+    for (const s of [-1, 1]) this.spark(x + s * 22, y - 2, [[214, 196, 164], [160, 140, 112], [255, 255, 255]], 6);
+    this.sfx.play('land', { x, vol: 1.4 });
+  }
+
   /** att's strike against vic */
   resolve(att, vic) {
     const hb = att.hitbox();
@@ -233,7 +241,7 @@ export class GameScene extends Phaser.Scene {
       if (m.dive) { att.setVelocityY(-230 * UNITS); att.endActive(); }        // the dive kick bounces you back up off the hit
       this.spark(px, py, [[255, 226, 96], [255, 150, 50]], 3 + Math.min(4, att.combo.count));
       // game feel: the harder the hit (finisher, long combo, a damaged victim) the longer the freeze and the bigger the shake
-      const heavy = Math.min(1, att.combo.count / 6 + vic.percent / 220 + (m.fx === 'big' ? 0.35 : 0));
+      const heavy = Math.min(1, att.combo.count / 6 + vic.percent / 220 + (m.fx === 'big' ? 0.35 : 0) + (m.shake ? 0.3 : 0));
       this.hitStop(0.035 + 0.075 * heavy);
       vic.flash = Math.max(vic.flash, 0.05 + 0.07 * heavy);
       this.cameras.main.shake(80 + 90 * heavy, 0.0018 + 0.0065 * heavy);

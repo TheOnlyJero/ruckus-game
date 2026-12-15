@@ -7,15 +7,16 @@ import { MOVES } from './moves.js';
  * stronger the next punch. Every 5th hit is an uppercut finisher. A block or a long pause resets the chain.
  */
 export class Combo {
-  constructor() { this.count = 0; this.timer = 0; this.last = null; }
+  constructor(character = 'stick') { this.character = character; this.count = 0; this.timer = 0; this.last = null; }
   update(dt) { if (this.count > 0) { this.timer -= dt; if (this.timer <= 0) this.count = 0; } }
   /** pick the next punch */
   next() {
     const c = this.count;
     let key;
-    if (c > 0 && (c + 1) % COMBAT.finisherEvery === 0) key = 'uppercut';
+    const brute = this.character === 'brute';
+    if (c > 0 && (c + 1) % COMBAT.finisherEvery === 0) key = brute ? 'haymaker' : 'uppercut';      // (the brute's finisher: the giant punch)
     else {
-      const pool = c < 2 ? ['jab', 'cross', 'front'] : c < 4 ? ['jab', 'cross', 'front', 'hook', 'roundhouse'] : ['cross', 'hook', 'roundhouse', 'uppercut'];
+      const pool = brute ? (c < 2 ? ['bpunch', 'overhead'] : ['bpunch', 'overhead', 'haymaker']) : c < 2 ? ['jab', 'cross', 'front'] : c < 4 ? ['jab', 'cross', 'front', 'hook', 'roundhouse'] : ['cross', 'hook', 'roundhouse', 'uppercut'];
       const opts = pool.filter((k) => k !== this.last);
       key = opts[Math.floor(Math.random() * opts.length)];
     }

@@ -118,6 +118,26 @@ Object.assign(ATTACK_POSES, {
                hit:  pose({ lean: 0.55, headLean: 0.2, dx: 1, leg: [[0.6, 0], [0.35, 0.2]], arm: [[2.8, 0.2], [2.4, 0.3]] }) },
 });
 
+// --- the BRUTE's moves (characters.js 'brute'): big, slow, heavy. Both fists up, a huge arm swing, a crouch and a rising fist ---
+const UP2 = [[3.0, 0.1], [3.0, 0.1]];
+Object.assign(ATTACK_POSES, {
+  bpunch:   { wind: pose({ lean: -0.18, headLean: -0.05, dx: -1.5, leg: [[0.6, 0.9], [-0.6, 0.5]], arm: [[-0.5, 2.0], [1.2, 1.8]] }),                      // a normal punch, but the whole body winds up behind it
+              hit:  pose({ lean: 0.5, headLean: 0.12, dx: 4, leg: [[1.0, 1.2], [-0.9, 0.1]], arm: [[1.52, 0.0], [1.2, 1.6]] }) },
+  overhead: { wind: pose({ lean: -0.3, headLean: -0.1, lift: 2, leg: [[0.4, 0.5], [-0.4, 0.5]], arm: UP2 }),                                               // both fists up, then chopped down on the head
+              hit:  pose({ lean: 0.65, headLean: 0.25, dx: 2.5, leg: [[0.9, 1.3], [-0.5, 1.0]], arm: [[1.1, 0.1], [1.0, 0.2]] }) },
+  haymaker: { wind: pose({ lean: -0.05, headLean: 0, dx: -1, leg: [[0.7, 1.0], [-0.7, 0.8]], arm: [[-2.4, 0.3], [0.9, 1.8]] }),                             // the giant punch: the arm goes back and up, swings down behind him and comes round
+              keys: [pose({ lean: 0.25, headLean: 0.1, dx: -1.5, leg: [[0.8, 1.3], [-0.7, 1.0]], arm: [[-0.5, 0.1], [0.9, 1.8]] })],
+              hit:  pose({ lean: 0.6, headLean: 0.15, dx: 5, leg: [[1.1, 1.3], [-1.0, 0.1]], arm: [[1.55, 0.0], [1.0, 1.9]] }) },
+  tiger:    { wind: pose({ lean: 0.3, headLean: 0.1, leg: [[0.9, 1.6], [-0.5, 1.3]], arm: [[-0.5, 0.3], [0.8, 1.9]] }),                                    // the tiger uppercut: a crouch, then a fist straight up and the whole body goes with it
+              hit:  pose({ lean: -0.12, headLean: -0.1, lift: 9, dx: 1.5, leg: [[1.0, 1.7], [-0.2, 0.3]], arm: [[3.0, 0.1], [0.9, 1.9]] }) },
+  slam:     { wind: pose({ lean: -0.32, headLean: -0.1, lift: 3, leg: [[0.3, 0.2], [-0.3, 0.2]], arm: UP2 }),                                              // the ground smash: both fists up, then into the floor
+              hit:  pose({ lean: 0.75, headLean: 0.3, dx: 2, leg: [[0.95, 1.6], [-0.75, 1.5]], arm: [[0.45, 0.1], [0.35, 0.1]] }) },
+  charge:   { wind: pose({ lean: 0.4, headLean: 0.1, dx: -1, leg: [[0.9, 1.3], [-0.8, 1.0]], arm: [[0.8, 1.8], [0.6, 1.9]] }),                              // the shoulder charge: low and forward
+              hit:  pose({ lean: 0.85, headLean: 0.2, dx: 5, leg: [[1.15, 0.8], [-0.7, 0.6]], arm: [[-0.9, 0.5], [-0.6, 0.6]] }) },
+  bodyslam: { wind: pose({ lean: 0.05, leg: [[1.0, 1.9], [0.6, 1.7]], arm: UP2 }),                                                                         // in the air + stick down: arms up, then he drops like a boulder
+              hit:  pose({ lean: 0.4, headLean: 0.2, leg: [[0.5, 0.2], [0.3, 0.2]], arm: [[2.3, 0.4], [2.1, 0.4]] }) },
+});
+
 // --- hit reactions, one per kind of hit ---
 export const HURT_POSES = {
   back:  HURT,                                                                                                                                  // straight punches: snapped back, arms up
@@ -134,3 +154,5 @@ for (const [name, m] of Object.entries(ATTACK_POSES)) {
   m.wind.headYaw = spin ? YAW.qf : YAW.side; m.hit.headYaw = spin ? YAW.qb : YAW.side;
 }
 for (const p of Object.values(HURT_POSES)) p.headYaw = YAW.side;
+for (const n of ['overhead', 'slam', 'bodyslam']) { ATTACK_POSES[n].wind.headYaw = YAW.front; ATTACK_POSES[n].hit.headYaw = YAW.front; }      // the two-fisted ones face us: the V shows
+ATTACK_POSES.tiger.wind.headYaw = YAW.qf; ATTACK_POSES.haymaker.wind.headYaw = YAW.qf;

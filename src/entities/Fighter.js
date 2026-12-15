@@ -1,6 +1,6 @@
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
-import { MOVES, moveByName } from '../combat/moves.js';
+import { MOVES, MOVESETS, moveByName } from '../combat/moves.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
@@ -33,7 +33,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);                 // leaving the blast zone costs a stock (the match decides)
     this.coyote = 0; this.buffered = 0; this.facing = facing; this.setFlipX(facing < 0);
-    this.combo = new Combo(); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
+    this.combo = new Combo(this.character.id); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
     this.percent = 0; this.stun = 0; this.invuln = 0; this.flash = 0; this.hurtPose = HURT_POSES.back; this.lastHitBy = {};
     this.locked = false; this.dead = false; this.stocks = 3;
     this.specialCd = 0; this.specialBuf = 0; this.blastUsed = false; this.spawned = true; this.itemReady = true;      // the item (a special move with a cooldown): itemReady = the bomb is on his back
@@ -71,7 +71,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.moveT += dt;
       const [w, a, r] = this.move.t, T = (w + a + r) * this.moveSpeed;
       if (this.moveT >= T) this.move = null;
-      else if (this.move.dive && onGround && this.moveAt > this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) this.endActive();      // the dive kick stops when you land
+      else if (this.move.dive && onGround && this.moveAt > this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) { if (this.move.landSlam) this.scene.slamFx(this); this.endActive(); }      // the dive kick stops when you land
     }
     // --- the special (the item): a button press is remembered a moment, then it starts as soon as nothing else is going on and the item is ready ---
     this.specialCd = Math.max(0, this.specialCd - dt); this.specialBuf = specialP ? 0.15 : this.specialBuf - dt;
@@ -82,7 +82,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.guarding = guardH && !this.move && !hurt;
     if (!this.move && !this.guarding && this.hitBuf > 0) {            // start a hit: random, but the chain decides what it can be
       const down = moveY > 0.5, up = moveY < -0.5;
-      this.move = !onGround ? (down ? MOVES.dive : MOVES.airkick) : down ? MOVES.sweep : up ? MOVES.upkick : this.combo.next();     // stick direction picks the kick, otherwise random
+      const set = MOVESETS[this.character.id] || MOVESETS.stick, running = onGround && set.dash && Math.abs(b.velocity.x) > 88 * UNITS && Math.sign(b.velocity.x) === this.facing;
+      this.move = !onGround ? (down ? set.dive : set.airkick) : down ? set.sweep : up ? set.upkick : running ? set.dash : this.combo.next();     // stick direction picks the kick (the brute: smash, tiger uppercut), running + hit = the brute's charge, otherwise random
       if (this.move.dive) this.setVelocity(this.facing * 70 * UNITS, 260 * UNITS);
       this.scene.sfx.swing(this.move, this.x);
       this.moveT = 0; this.moveSpeed = this.combo.speed * (this.character.attack || 1); this.moveId++; this.hitBuf = 0; this.lunged = false;
@@ -143,6 +144,10 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.setVelocityX(hit.dir * 70 * UNITS);
       return 'blocked';
     }
+    if (this.move && this.move.armor && this.moveAt >= this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) {      // the charge: he keeps going. He takes the damage, a small shove, but no flinch
+      this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg; this.flash = 0.09; this.setVelocityX(this.body.velocity.x + hit.dir * 25 * UNITS);
+      return 'hit';
+    }
     this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg;
     this.hurtKey = HURT_POSES[hit.reaction] ? hit.reaction : 'back'; this.hurtPose = HURT_POSES[this.hurtKey];
     const speed = Math.min(COMBAT.knockBase * 16, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
@@ -187,7 +192,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const [w, a] = m.t;
     if (this.moveAt < w || this.moveAt >= w + a) return null;
     const hb = m.hitbox, z = this.size, feet = this.body.bottom, f = this.facing, x0 = this.x + f * hb.x0 * z, x1 = this.x + f * hb.x1 * z;
-    if (!this.lunged) { this.lunged = true; this.setVelocityX(this.body.velocity.x + f * m.lunge); }
+    if (!this.lunged) {
+      this.lunged = true; this.setVelocityX(this.body.velocity.x + f * m.lunge);
+      if (m.hop) this.setVelocityY(-m.hop);                              // the tiger uppercut takes him off the ground
+      if (m.slam) this.scene.slamFx(this);                               // the ground smash: dust and shake the moment the fists land
+    }
     return { x: Math.min(x0, x1), y: feet + hb.y0 * z, w: Math.abs(x1 - x0), h: (hb.y1 - hb.y0) * z };
   }
 
