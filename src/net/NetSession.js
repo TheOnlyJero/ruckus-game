@@ -10,7 +10,7 @@ const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100
  * banners, shakes) as they happen. The GUEST runs no fight at all: it sends its stick and buttons, and shows what it receives.
  *
  * Messages (the `d` of NetClient.send):
- *   guest -> host   { k: 'in', x, y, j, h, g, jp, hp }  (the pad)    { k: 'rematch' }
+ *   guest -> host   { k: 'in', x, y, j, h, g, sh (special held), jp, hp, sp }  (the pad)    { k: 'rematch' }
  *   host -> guest   { k: 's', ... }  snapshot   { k: 'ev', e: [...] }  an event to replay   { k: 'restart' }   { k: 'lobby' }
  * Lives on game.net so it survives the scene restarting between rematches.
  */
@@ -72,7 +72,7 @@ export class NetSession {
       f.move ? f.move.name : 0, r2(f.moveAt), f.guarding ? 1 : 0, f.stun > 0 ? f.hurtKey || 'back' : 0, r1(f.percent), f.stocks, f.dead ? 1 : 0,
       f.flash > 0 ? 1 : 0, r2(f.invuln), f.combo.count, f.locked ? 1 : 0, [f.stats.hits, Math.round(f.stats.dealt), f.stats.maxCombo], f.itemReady ? 1 : 0,
     ]);
-    const bs = scene.bombs.map((b) => [b.id, r1(b.x), r1(b.y), b.kind === 'mine' ? 1 : b.kind === 'bottle' ? 2 : b.kind === 'boomerang' ? 3 : 0, b.facing, Math.max(0, ITEMS.indexOf(b.item))]), ps = scene.patches.map((p) => [p.id, p.x]);
+    const bs = scene.bombs.map((b) => [b.id, r1(b.x), r1(b.y), b.kind === 'mine' ? 1 : b.kind === 'bottle' ? 2 : b.kind === 'boomerang' ? 3 : b.kind === 'yoyo' ? 4 : b.kind === 'stream' ? 5 : 0, b.facing, Math.max(0, ITEMS.indexOf(b.item)), b.owner ? scene.fighters.indexOf(b.owner) : -1, b.aux || 0]), ps = scene.patches.map((p) => [p.id, p.x]);
     const m = scene.match, win = m.winner ? scene.fighters.indexOf(m.winner) : -1;
     if (m.state === 'over') this.record = false;           // the win screen runs by itself on each side
     // Messages cost: on the hosted relay snapshots go out at 30 per second (the guest smooths between them), and none at all

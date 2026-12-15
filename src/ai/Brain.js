@@ -1,6 +1,7 @@
 // Brains: they fill in the same pad a human has (moveX, moveY, jump, hit, guard), so a bot uses exactly the same moves as a player.
 class Pad {
-  constructor() { this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this.hitHeld = false; this.guardHeld = false; this._jump = false; this._hit = false; this._special = false; }
+  constructor() { this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this.hitHeld = false; this.guardHeld = false; this._jump = false; this._hit = false; this._special = false; this._specialHold = 0; }
+  get specialHeld() { return this._specialHold > 0; }
   get jumpPressed() { const v = this._jump; this._jump = false; return v; }
   get hitPressed() { const v = this._hit; this._hit = false; return v; }
   get specialPressed() { const v = this._special; this._special = false; return v; }
@@ -28,7 +29,7 @@ export class BotBrain extends Pad {
   }
   think(me, foe, dt, arena) {
     const L = this.level, REACH = 32;
-    this.t += dt;
+    this.t += dt; this._specialHold = Math.max(0, this._specialHold - dt);
     this.moveX = 0; this.moveY = 0; this.guardHeld = false; this.hitHeld = false; this.jumpHeld = this.t < this.jumpUntil;
     if (me.stun > 0 || me.locked || foe.dead) { this.mode = 'approach'; this.modeUntil = 0; return; }
     const dx = foe.x - me.x, adx = Math.abs(dx), dir = dx >= 0 ? 1 : -1;
@@ -52,7 +53,8 @@ export class BotBrain extends Pad {
     // the item: lob the bomb from a distance now and then; when it has been blown off the side, a blast jump to get back
     if (me.itemReady && me.item && !me.move) {
       if (!grounded && me.y > arena.gy - 10 && (me.x < 20 || me.x > arena.w - 20) && !me.blastUsed) { this.moveY = -1; this.moveX = me.x < 20 ? 0.6 : -0.6; this._special = true; return; }
-      if (adx > 70 && adx < 210 && Math.abs(foe.y - me.y) < 60 && Math.random() < 0.004 + 0.01 * L) this._special = true;
+      const how = me.item.behave, [near, far] = how === 'yoyo' ? [30, 105] : how === 'watergun' ? [25, 125] : [70, 210];      // each item has its own good distance
+      if (adx > near && adx < far && Math.abs(foe.y - me.y) < 60 && Math.random() < 0.004 + 0.01 * L) { this._special = true; if (how === 'watergun') this._specialHold = 0.5 + Math.random() * 1.4; }      // (the stream runs while the bot "holds" the button)
     }
     this.moveX = 0.07 * dir;                                                  // always face you
     if (this.t < this.guardUntil) { this.guardHeld = true; return; }

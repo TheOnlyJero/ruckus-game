@@ -23,6 +23,7 @@ class Pad {
   get hitHeld() { return this.hitId !== null; }
   get hitPressed() { const v = this._hitPressed; this._hitPressed = false; return v; }
   get specialPressed() { const v = this._specialPressed; this._specialPressed = false; return v; }
+  get specialHeld() { return this.specialId !== null; }
   get ids() { return [this.stickId, this.buttonId, this.hitId, this.guardId, this.specialId]; }
 }
 
@@ -103,6 +104,7 @@ export class TouchControls {
   get hitHeld() { return this.pads[0].hitHeld; }
   get hitPressed() { return this.pads[0].hitPressed; }
   get specialPressed() { return this.pads[0].specialPressed; }
+  get specialHeld() { return this.pads[0].specialHeld; }
 
   pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
 

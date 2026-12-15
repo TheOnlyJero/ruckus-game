@@ -17,6 +17,8 @@ import { EXPLOSIONS } from '../items/explosions.js';
 import { Bomb } from '../items/Bomb.js';
 import { Bottle, FirePatch } from '../items/Molotov.js';
 import { Boomerang } from '../items/Boomerang.js';
+import { YoYo } from '../items/YoYo.js';
+import { WaterStream } from '../items/WaterStream.js';
 import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 
@@ -184,7 +186,7 @@ export class GameScene extends Phaser.Scene {
     for (const c of pads) { jp = c.jumpPressed || jp; hp = c.hitPressed || hp; gp = c.guardPressed || gp; sp = c.specialPressed || sp; }      // (every pad is read: reading uses a press up)
     if (jp) this.jpN++; if (hp) this.hpN++; if (sp) this.spN++;
     this.match.pressed = over && (hp || jp); this.match.lobbyKey = over && gp;
-    n.sendInput(rdt, { x: Math.round(x * 100) / 100, y, j, h, g, jp: this.jpN, hp: this.hpN, sp: this.spN });
+    n.sendInput(rdt, { x: Math.round(x * 100) / 100, y, j, h, g, jp: this.jpN, hp: this.hpN, sp: this.spN, sh: pads.some((c) => c.specialHeld) });
     for (const b of this.bombs) b.view(dt);
     for (const p of this.patches) p.update(dt);
     this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
@@ -288,7 +290,53 @@ export class GameScene extends Phaser.Scene {
       const grounded = f.body.blocked.down || f.body.touching.down;
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
       this.shatter({ x: Math.round(f.x), y: Math.round(f.body.bottom - 4), owner: f, target: null, patch: grounded });
+    } else if (kind === 'ythrow' || kind === 'yup' || kind === 'ydown') {            // the yo-yo (src/items/YoYo.js): it stays tied to him and is back in his hand when it ends
+      const mode = kind === 'yup' ? 'up' : kind === 'ydown' ? 'down' : 'throw';
+      if (mode === 'up') { f.setVelocityY(Math.min(f.body.velocity.y, -150 * U)); if (!(f.body.blocked.down || f.body.touching.down)) f.blastUsed = true; }      // the swing lifts him a little
+      this.addYoYo({ owner: f, oi: this.fighters.indexOf(f), mode, x: f.x + dir * 12, y: mode === 'down' ? f.body.bottom - 6 : top + 22, facing: dir, item: f.item });
+      f.specialCd = 99;                                                                   // not ready again until it is back (YoYo.end)
+      this.sfx.play('whoosh', { x: f.x, rate: mode === 'up' ? 1.1 : 0.9 });
+    } else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)
+      this.addStream({ owner: f, oi: this.fighters.indexOf(f), facing: dir, item: f.item });
+      f.specialCd = 99;
+      this.sfx.play('whoosh', { x: f.x, rate: 1.6, vol: 0.5 });
+    } else if (kind === 'wboost') {                                      // hydro boost: water blasted down under his feet throws him up, higher than the blast jump
+      f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 90 * U, -JUMP_BLAST * 1.2 * U); f.blastUsed = true;
+      this.sfx.play('blastJump', { x: f.x, rate: 1.25 });
+      this.splashFx(Math.round(f.x), Math.round(f.body.bottom), 18);
+      for (const v of this.fighters) {                                                      // whoever is right under the jet gets pushed down and out
+        if (v === f || v.dead || Math.abs(v.x - f.x) > 22 || v.body.top < f.body.bottom - 6 || v.body.top > f.body.bottom + 40) continue;
+        this.waterBurst(f, v, { dmg: 2, angle: -0.5, mul: 0.6, dir: Math.sign(v.x - f.x) || f.facing });
+      }
+    } else if (kind === 'wsplash') {                                     // flood splash: a wide wave along the floor round his feet pushes everyone near away
+      this.sfx.play('bombSet', { x: f.x, rate: 1.4 });
+      this.splashFx(Math.round(f.x), Math.round(f.body.bottom), 70);
+      for (const v of this.fighters) {
+        if (v === f || v.dead || Math.abs(v.x - f.x) > 74 || Math.abs(v.body.bottom - f.body.bottom) > 30) continue;
+        this.waterBurst(f, v, { dmg: 3, angle: 0.75, mul: 1.0, dir: Math.sign(v.x - f.x) || f.facing });
+      }
     }
+  }
+  addYoYo(o) { const b = new YoYo(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  addStream(o) { const b = new WaterStream(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  /** the yo-yo touches a fighter. hit = { dmg, angle, mul, small } */
+  yoHit(b, f, { dmg, angle, mul, small = false }) {
+    const o = b.owner, dir = Math.sign(f.x - b.x) || (o ? o.facing : 1);
+    const res = f.receive({ id: ++this.bombId + 5000, dmg, dir: b.mode === 'up' ? (o ? o.facing : dir) : dir, knock: { angle, mul }, reaction: 'snap' });
+    if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(b.x), Math.round(b.y), [[255, 226, 96], [215, 88, 73]], small ? 3 : 6); this.fx('small', Math.round(b.x), Math.round(b.y), dir); this.hitStop(small ? 0.02 : 0.05); this.sfx.play('hitSmall', { x: b.x }); }
+    else if (res === 'blocked') { this.fx('block', Math.round(b.x), Math.round(b.y), dir); this.sfx.play('block', { x: b.x }); }
+  }
+  /** a tick of the water stream on a fighter: tiny damage, a hard steady shove */
+  waterHit(b, f, dir) { this.waterBurst(b.owner, f, { dmg: 0.45, angle: 0.08, mul: 0.6, dir, quiet: true }); }
+  waterBurst(o, f, { dmg, angle, mul, dir, quiet = false }) {
+    const res = f.receive({ id: ++this.bombId + 6000, dmg, dir, knock: { angle, mul }, reaction: 'snap' });
+    if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(f.x), Math.round(f.y - 4), [[255, 255, 255], [143, 216, 255], [61, 154, 208]], quiet ? 3 : 6); if (!quiet) { this.fx('small', Math.round(f.x), Math.round(f.y - 4), dir); this.hitStop(0.04); this.sfx.play('hitSmall', { x: f.x }); } }
+    else if (res === 'blocked') this.sfx.play('block', { x: f.x });
+  }
+  /** a burst of water drops at the floor, `w` wide (made of sparks only, so the online guest sees it too) */
+  splashFx(x, y, w) {
+    const cols = [[255, 255, 255], [143, 216, 255], [61, 154, 208]];
+    for (let i = -2; i <= 2; i++) this.spark(x + (i * w) / 3, y - 2, cols, 5);
   }
   addBoomerang(o) { const b = new Boomerang(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
   /** the boomerang touches a fighter (once on the way out, once on the way back) */
@@ -385,12 +433,12 @@ export class GameScene extends Phaser.Scene {
   /** online guest: show the bombs the host sent: [[id, x, y, mine, facing], ...] */
   syncBombs(list) {
     const seen = new Set();
-    for (const [id, x, y, mine, facing, ii] of list) {
+    for (const [id, x, y, mine, facing, ii, oi = -1, aux = 0] of list) {
       const item = ITEMS[ii] || null;
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
-      b.tx = x; b.ty = y; b.facing = facing;
+      if (!b) { b = mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
+      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });
   }

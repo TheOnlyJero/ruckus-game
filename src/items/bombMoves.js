@@ -31,7 +31,7 @@ export const BOMB_POSES = {
 };
 
 /** which move an item does for each stick direction (Fighter.startSpecial) */
-export const ITEM_MOVES = { bomb: { throw: 'bombthrow', up: 'bombblast', down: 'bombdrop' }, molotov: { throw: 'molothrow', up: 'molojump', down: 'molosmash' }, boomerang: { throw: 'boomthrow', up: 'boomup', down: 'boomdown' } };
+export const ITEM_MOVES = { bomb: { throw: 'bombthrow', up: 'bombblast', down: 'bombdrop' }, molotov: { throw: 'molothrow', up: 'molojump', down: 'molosmash' }, boomerang: { throw: 'boomthrow', up: 'boomup', down: 'boomdown' }, yoyo: { throw: 'yothrow', up: 'youp', down: 'yodown' }, watergun: { throw: 'wgspray', up: 'wgboost', down: 'wgsplash' } };
 // The boomerang is a plain straight throw (no baseball pitch): the arm goes back, then sweeps through straight and flat; no big leg lift. Up: the arm sweeps up overhead with a small hop.
 // Down: a low sidearm throw from a crouch, along the floor.
 export const BOOM_POSES = {
@@ -52,6 +52,16 @@ export const BOOM_POSES = {
   },
 };
 
+// The water gun: the spray holds a two-handed aim straight ahead for as long as the stream runs (the stream ends the move itself, see src/items/WaterStream.js; the 3 s is only a safety net).
+// The boost and the splash reuse the blast jump (knees tucked, nozzle under the feet) and the drop (a crouch with the nozzle at the floor).
+export const WATER_POSES = {
+  spray: {
+    wind: pose({ ...S, lean: -0.1, headLean: -0.04, dx: -0.6, leg: [[0.6, 0.4], [-0.5, 0.3]], arm: [[1.2, 0.5], [1.0, 0.6]] }),
+    hit: pose({ ...S, lean: -0.05, headLean: 0.0, dx: 0.2, leg: [[0.65, 0.35], [-0.55, 0.3]], arm: [[1.55, 0.04], [1.45, 0.1]] }),            // both arms level, the gun out in front
+    t: [0.08, 3.0, 0.1],
+  },
+};
+
 export const BOMB_MOVES = {
   bombthrow: { name: 'bombthrow', ...BOMB_POSES.throw, special: 'throw', spawnAt: BOMB_POSES.throw.t[0] + BOMB_POSES.throw.t[1] * 0.7 * 0.75, cooldown: 2.4 },     // (the release is the 4th of 5 poses of the strike, which runs for 70% of the strike time)
   bombblast: { name: 'bombblast', ...BOMB_POSES.blast, special: 'blast', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.0 },
@@ -63,5 +73,13 @@ export const BOMB_MOVES = {
   boomthrow: { name: 'boomthrow', ...BOOM_POSES.throw, special: 'bthrow', spawnAt: BOOM_POSES.throw.t[0] + BOOM_POSES.throw.t[1] * 0.7 * 0.6, cooldown: 99 },
   boomup: { name: 'boomup', ...BOOM_POSES.up, special: 'bup', spawnAt: BOOM_POSES.up.t[0] + BOOM_POSES.up.t[1] * 0.7 * 0.6, cooldown: 99 },
   boomdown: { name: 'boomdown', ...BOOM_POSES.down, special: 'bdown', spawnAt: BOOM_POSES.down.t[0] + BOOM_POSES.down.t[1] * 0.7 * 0.6, cooldown: 99 },      // (cooldown 99 = until it is caught: Boomerang.end sets the real wait)
+  // the yo-yo: the same three poses as the boomerang. cooldown 99 = until it is back (YoYo.end sets the real wait)
+  yothrow: { name: 'yothrow', ...BOOM_POSES.throw, special: 'ythrow', spawnAt: BOOM_POSES.throw.t[0] + BOOM_POSES.throw.t[1] * 0.7 * 0.6, cooldown: 99 },
+  youp: { name: 'youp', ...BOOM_POSES.up, special: 'yup', spawnAt: BOOM_POSES.up.t[0] + BOOM_POSES.up.t[1] * 0.7 * 0.6, cooldown: 99 },
+  yodown: { name: 'yodown', ...BOOM_POSES.down, special: 'ydown', spawnAt: BOOM_POSES.down.t[0] + BOOM_POSES.down.t[1] * 0.7 * 0.6, cooldown: 99 },
+  // the water gun: a held stream (cooldown 99 until it stops: WaterStream.end sets the wait), a rocket jump from a blast of water under the feet, a splash around the feet
+  wgspray: { name: 'wgspray', ...WATER_POSES.spray, special: 'wspray', spawnAt: WATER_POSES.spray.t[0] + 0.02, cooldown: 99 },
+  wgboost: { name: 'wgboost', ...BOMB_POSES.blast, special: 'wboost', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.5 },
+  wgsplash: { name: 'wgsplash', ...BOMB_POSES.drop, special: 'wsplash', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 4.5 },
   bombdrop: { name: 'bombdrop', ...BOMB_POSES.drop, special: 'drop', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.0 },
 };

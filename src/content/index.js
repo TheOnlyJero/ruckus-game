@@ -10,8 +10,12 @@ export const EXTRA_HATS = [
 
 // --- items ---
 // import shuriken from './items/shuriken.js';
+import yoyo from './items/yoyo.js';
+import watergun from './items/watergun.js';
 export const EXTRA_ITEMS = [
   // shuriken,
+  yoyo,
+  watergun,
 ];
 
 // --- characters ---

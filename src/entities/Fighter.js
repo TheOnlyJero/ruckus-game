@@ -12,7 +12,7 @@ const speedFor = (n) => {
   const w = 0.55;
   return n <= w ? (n / w) * PLAYER.walkSpeed : PLAYER.walkSpeed + ((n - w) / (1 - w)) * (PLAYER.runSpeed - PLAYER.walkSpeed);
 };
-const NEUTRAL = { moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, hitPressed: false, hitHeld: false, guardHeld: false, specialPressed: false };
+const NEUTRAL = { moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, hitPressed: false, hitHeld: false, guardHeld: false, specialPressed: false, specialHeld: false };
 let UID = 0;
 
 /**
@@ -44,9 +44,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** read the pads (always, so one-shot presses are used up), then act */
   step(inputs, dt) {
     if (this.puppet) { this.puppetStep(dt); return; }
-    let moveX = 0, moveY = 0, held = false, pressed = false, hitP = false, hitH = false, guardH = false, specialP = false;
+    let moveX = 0, moveY = 0, held = false, pressed = false, hitP = false, hitH = false, guardH = false, specialP = false, specialH = false;
     for (const c of inputs) {
-      hitP = c.hitPressed || hitP; specialP = c.specialPressed || specialP; hitH = c.hitHeld || hitH; guardH = c.guardHeld || guardH;
+      hitP = c.hitPressed || hitP; specialP = c.specialPressed || specialP; specialH = c.specialHeld || specialH; hitH = c.hitHeld || hitH; guardH = c.guardHeld || guardH;
       if (Math.abs(c.moveY || 0) > Math.abs(moveY)) moveY = c.moveY;
       if (Math.abs(c.moveX) > Math.abs(moveX)) moveX = c.moveX;
       held = held || c.jumpHeld; pressed = c.jumpPressed || pressed;
@@ -54,7 +54,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.dead) return;
     this.stun = Math.max(0, this.stun - dt); this.invuln = Math.max(0, this.invuln - dt); this.flash = Math.max(0, this.flash - dt);
     const hurt = this.stun > 0;
-    if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; specialP = false; }
+    if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; specialP = false; specialH = false; }
+    this.specialHeld = specialH;                                   // (the water gun's stream reads this)
+    if (specialP && this.tether && this.tether.recall) { this.tether.recall(); specialP = false; }      // the yo-yo: pressing again pulls it back
     if (hurt) { this.move = null; this.moveAt = 0; this.hitBuf = 0; this.buffered = 0; }
     const b = this.body, onGround = b.blocked.down || b.touching.down;
     // landing thud: the fall speed is remembered while in the air (the physics has already stopped the body when this runs)

@@ -38,6 +38,7 @@ export class KeyboardControls {
   get hitHeld() { return this.down('hit'); }
   get hitPressed() { return this.just('hit'); }
   get specialPressed() { return this.just('special'); }
+  get specialHeld() { return this.down('special'); }
   get guardPressed() { return this.just('guard'); }
   get guardHeld() { return this.down('guard'); }
 }

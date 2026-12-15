@@ -19,7 +19,10 @@ The explosion / fire / boomerang effects are still the original ones.
 ### Adding a new behaviour (needs code)
 1. `src/items/bombMoves.js`: add poses (copy `BOMB_POSES`) and entries in `BOMB_MOVES` (`special: 'yourkind'`, `spawnAt`, `cooldown`), and a row in `ITEM_MOVES`.
 2. `src/scenes/GameScene.js` `useSpecial(f, kind, ...)`: add a branch for `'yourkind'` that spawns your object (copy how `addBoomerang` / `addBottle` work; pass `item: f.item`).
-3. Online: the host snapshot (`src/net/NetSession.js`, the `bs` list) sends `[id, x, y, kind, facing, itemIndex]`; give your object a `kind` number and make `syncBombs` build it.
+3. Online: the host snapshot (`src/net/NetSession.js`, the `bs` list) sends `[id, x, y, kind, facing, itemIndex, ownerIndex, aux]`; give your object a `kind` number and make `syncBombs` build it (kinds: 0 bomb, 1 mine, 2 bottle, 3 boomerang, 4 yo-yo, 5 water stream; `aux` = a small number your object needs to draw itself, `ownerIndex` = which fighter it belongs to so the guest can draw its string / follow it).
+4. Held button: pads have `specialHeld` (touch, keyboard, bots, RemotePad via `sh` in the guest's input); `Fighter.step` keeps it in `fighter.specialHeld`. A fighter's running object is `fighter.tether`; if it has `recall()`, pressing special again calls it (yo-yo).
+
+Examples to copy: `src/items/YoYo.js` (tethered, three modes, host simulates, guest draws the string) and `src/items/WaterStream.js` (follows the owner, runs while the button is held, cut after 2 s). Content: `src/content/items/yoyo.js`, `watergun.js`.
 
 ## Character (`_templates/character.template.js`)
 Only write what is different: `stats {speed, jump, weight, power}` (1 = same as the stick), `size` (body, reach and drawing), `attack` (swing time multiplier), `moveset`, `shape` (the look: V torso, thick limbs, fists...; see the brute), `victory(t)` (win dance), `skins`.
