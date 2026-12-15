@@ -1,6 +1,7 @@
 import { CHARACTER, STOCKS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
-import { buildDesert } from '../levels/desert.js';
+import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
+import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
@@ -15,6 +16,7 @@ export class GameScene extends Phaser.Scene {
   preload() {
     this.load.image('title', 'assets/ui/title.png');
     for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
+    for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
 
   create() {
@@ -23,6 +25,7 @@ export class GameScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
+    this.clouds = null;
     this.cameras.main.setScroll(0, 0);
 
     this.physics.world.setBounds(-1000, -1000, W + 2000, H + 2000);
@@ -35,8 +38,17 @@ export class GameScene extends Phaser.Scene {
       const key = 'stage_live';
       if (this.textures.exists(key)) this.textures.remove(key);
       const tex = this.textures.createCanvas(key, W, H);
-      P.blit(buildDesert(W, H, gy), tex.getContext(), 0, 0); tex.refresh();
+      P.blit(buildDesert(W, H, gy, { sky: !st.clouds }), tex.getContext(), 0, 0); tex.refresh();
       this.add.image(0, 0, key).setOrigin(0, 0).setDepth(-20);
+      if (st.clouds) {
+        // clouds float between the sky and the mountains, so the scenery is drawn without its sky and the sky goes behind
+        const skyKey = 'sky_live';
+        if (this.textures.exists(skyKey)) this.textures.remove(skyKey);
+        const sk = this.textures.createCanvas(skyKey, W, H);
+        P.blit(buildDesert(W, H, gy), sk.getContext(), 0, 0); sk.refresh();
+        this.add.image(0, 0, skyKey).setOrigin(0, 0).setDepth(-22);
+        this.clouds = new Clouds(this, W, H - HORIZON_ABOVE_BOTTOM, -21);
+      }
       this.addSolid(-300, gy, W + 600, H - gy + 40);        // runs past the edges so you walk off the side (and lose a stock) instead of dropping
     } else {
       // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
@@ -90,6 +102,7 @@ export class GameScene extends Phaser.Scene {
   update(time, delta) {
     const dt = Math.min(delta / 1000, 0.05);
     this.keyboard.update(dt);
+    if (this.clouds) this.clouds.update(dt);
     this.player.step([this.touch, this.keyboard], dt);
 
     const { w, h } = this.arena, p = this.player;

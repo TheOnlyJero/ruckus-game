@@ -15,10 +15,10 @@ const ROCK_TONES = [R_X, R_D, R_M, M2, R_L];                                    
 const FAR_TONES = [FAR_D, FAR_M, FAR_M, FAR_L, FAR_L];
 const G = [[240, 192, 142], [228, 170, 114], [214, 142, 86], [202, 126, 76], [190, 110, 68]];            // ground, horizon -> near
 const SHADOW = [104, 56, 44];                                                                           // shadow thrown on the sand
-const HORIZON_ABOVE_BOTTOM = 91;
+export const HORIZON_ABOVE_BOTTOM = 91;
 const CLOUDS = false;                                                                                      // clouds are switched off for now; set to true to bring them (and the thin wisps) back
 
-export function buildDesert(W, H, gy) {
+export function buildDesert(W, H, gy, { sky = true } = {}) {      // sky:false leaves the sky clear, so clouds can drift between the sky and the mountains
   const HZ = H - HORIZON_ABOVE_BOTTOM;
   const GH = H - HZ;
   const bg = new P.Buf(W, H);
@@ -46,7 +46,7 @@ export function buildDesert(W, H, gy) {
   const lerpSky = (t) => { let i = 0; while (i < SKY_STOPS.length - 2 && t > SKY_STOPS[i + 1][0]) i++; const [t0, c0] = SKY_STOPS[i], [t1, c1] = SKY_STOPS[i + 1], u = (t - t0) / (t1 - t0); return c0.map((v, k) => v + (c1[k] - v) * u); };
   const LV = 10, SKYL = Array.from({ length: LV }, (_, k) => lerpSky(k / (LV - 1)).map(Math.round));
   const BAY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-  for (let y = 0; y <= HZ; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y <= HZ && sky; y++) for (let x = 0; x < W; x++) {
     const f = (y / HZ) * (LV - 1), k = Math.min(LV - 1, Math.floor(f)), fr = f - k;
     bg.pset(x, y, A(k < LV - 1 && fr > (BAY[y % 4][x % 4] + 0.5) / 16 ? SKYL[k + 1] : SKYL[k]));
   }

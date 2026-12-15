@@ -18,7 +18,7 @@ On GitHub Pages it runs straight from the `main` branch.
 - `tools/pose-lab.html`: preview every pose
 - `src/levels/arena.js`: the stage (platforms, blast zones, spawns)
 - `src/levels/desert.js`: draws the desert stage at runtime, sized to the screen (uses `vendor/pixel.js`). `node tools/world/preview_desert.mjs` renders previews to /tmp. Play it with `?stage=desert` (open stage: walk off a side and you lose a stock).
-- `tools/world/make_clouds.js`: generates the low-poly cloud sprites into `assets/world/clouds/` (designs only; not used in the game yet).
+- `tools/world/make_clouds.js`: generates the low-poly cloud sprites into `assets/world/clouds/` (drawn by `src/levels/clouds.js` on stages with `clouds: true`, desert only for now).
 - `tools/world/make_background.py`: draws the white chamber tile and the shaded floor tile
 - `tools/ui/make_ui.py`: draws every control sprite pixel by pixel (edit and rerun)
 - `assets/`: sprites used by the game

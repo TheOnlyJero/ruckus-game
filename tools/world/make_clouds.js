@@ -43,7 +43,7 @@ function cloud(w, h, humps, sd, density) {
     let k = Math.max(0, Math.min(4, Math.floor(v * 4.4))); if (down > 0.62) k = Math.max(k, 3); if (down > 0.8 || (down > 0.62 && cx > w * 0.6)) k = 4;
     B.poly(t.map(p => [p[0] + 1, p[1] + 1]), A(T[k]));
   }
-  let o = P.trim(B, 0); const nn = w >= 70 ? 2 : 1; for (let i = 0; i < nn; i++) o = P.outline(o, A([66, 42, 42]));
+  let o = P.trim(B, 0);      // clouds have no outline
   return o;
 }
 const designs = [
