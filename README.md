@@ -90,3 +90,11 @@ In the lobby, set **VS** (the opponent row) to **2 PLAYER**. Both fighters show 
 - **P2** arrows move / jump / down, `K` hit, `L` guard, `O` up kick.
 - On the win screen either player can rematch (hit / jump) or go back to the lobby (guard).
 - Input is in `src/input/KeyboardControls.js` (schemes `solo`, `p1`, `p2`); `?bot=p2` in the address starts a 2-player match directly.
+
+## Online
+
+In the lobby set VS to **ONLINE**, press the button, then **HOST A GAME** on one device and **JOIN A GAME** on the other. Games hosted on the same Wi-Fi show up in the JOIN list. The host is P1 and runs the fight; the guest sends inputs and draws what the host sends (`src/net/`). While online the arena is a fixed 480x270 on both screens. Rematch / Back to lobby work from the win screen; leaving ends the match for both.
+
+Two ways to connect the devices:
+- **Hosted relay** (for the GitHub Pages game): deploy `relay/` to Cloudflare once, see `relay/README.md`, and set `RELAY_URL` in `src/net/config.js`.
+- **LAN server** (no account needed): on one computer run `node server/lan.js`, then open the address it prints on every device (not the GitHub Pages link).

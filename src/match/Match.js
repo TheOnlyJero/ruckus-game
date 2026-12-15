@@ -11,7 +11,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
  * the final K.O. and the results screen with a rematch. All timing here runs on REAL time, so slow motion never stretches the waits.
  */
 export class Match {
-  constructor(scene, fighters) {
+  constructor(scene, fighters, { client = false } = {}) {
+    this.client = client;      // online guest: no rules run here, the host's state is shown (syncState)
     this.s = scene; this.f = fighters; this.W = scene.arena.w; this.H = scene.arena.h;
     this.state = 'intro'; this.t = 0; this.koT = 0; this.slowT = 0; this.over = null; this.banners = []; this.flashes = []; this.resultItems = [];
     this.buildHud();
@@ -93,8 +94,17 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- flow
+  /** online guest: take the match state from a host snapshot. Only the win screen needs more than remembering it. */
+  syncState(state, win) {
+    if (state === 'over' && this.state !== 'over') { this.winner = this.f[win] || this.f[0]; this.loser = this.f.find((o) => o !== this.winner); this.showResults(); }
+    else if (state !== 'over' && this.state !== 'over') this.state = state;
+  }
   update(rdt) {
     this.t += rdt; this.tickFx(rdt); this.updateHud(rdt);
+    if (this.client) {            // online guest: only the win screen runs here (and its buttons ask the host)
+      if (this.state === 'over') { this.koT += rdt; this.vic.update(rdt); if (this.koT > 1.0) { if (this.pressed) this.rematch(); else if (this.lobbyKey) this.toLobby(); } }
+      return;
+    }
     if (this.state === 'intro') {
       if (!this.sawReady && this.t > 0.5) { this.sawReady = true; this.banner('READY?', WHITE, 5, 0.7); this.s.sfx.play('ready'); }
       if (this.t > 1.5) {
@@ -126,8 +136,15 @@ export class Match {
     }
   }
 
-  rematch() { if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
-  toLobby() { if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.start('LobbyScene'); }
+  rematch() {
+    const n = this.s.netSession;
+    if (n && !n.host) { if (!this.asked) { this.asked = true; n.client.send({ k: 'rematch' }); this.s.sfx.play('select'); } return; }      // the guest asks, the host decides
+    if (n && !this.restarting) n.client.send({ k: 'restart' });
+    if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
+  toLobby() {
+    const n = this.s.netSession;
+    if (n && !this.restarting) { if (n.host) n.client.send({ k: 'lobby' }); this.restarting = true; this.leave(); this.s.setSlow(1); n.end(); this.s.scene.start('LobbyScene'); return; }
+    if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.start('LobbyScene'); }
   leave() { const t = this.s.touch; t.onTap = null; t.show(true); }
 
   knockOut(f) {
@@ -145,7 +162,7 @@ export class Match {
   }
 
   showResults() {
-    const s = this.s;
+    const s = this.s; if (s.netSession) s.netSession.record = false;      // online: the win screen runs by itself on each side
     this.state = 'over'; this.koT = 0; s.setSlow(1);
     this.hud.forEach((h) => { h.name.setVisible(false); h.pct.setVisible(false); h.pips.forEach((p) => p.setVisible(false)); });
     this.f.forEach((f) => f.comboLabel.setVisible(false));

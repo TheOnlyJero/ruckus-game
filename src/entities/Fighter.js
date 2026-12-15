@@ -40,6 +40,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
   /** read the pads (always, so one-shot presses are used up), then act */
   step(inputs, dt) {
+    if (this.puppet) { this.puppetStep(dt); return; }
     let moveX = 0, moveY = 0, held = false, pressed = false, hitP = false, hitH = false, guardH = false;
     for (const c of inputs) {
       hitP = c.hitPressed || hitP; hitH = c.hitHeld || hitH; guardH = c.guardHeld || guardH;
@@ -119,13 +120,36 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       return 'blocked';
     }
     this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg;
-    this.hurtPose = HURT_POSES[hit.reaction] || HURT_POSES.back;
+    this.hurtKey = HURT_POSES[hit.reaction] ? hit.reaction : 'back'; this.hurtPose = HURT_POSES[this.hurtKey];
     const speed = (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul / this.stat.weight;
     const vy = -Math.sin(hit.knock.angle) * speed;
     this.setVelocity(hit.dir * Math.cos(hit.knock.angle) * speed, (this.body.blocked.down || this.body.touching.down) ? Math.min(vy, -70 * UNITS) : vy);
     this.stun = COMBAT.stunBase + speed * COMBAT.stunPerSpeed; this.flash = 0.09;
     this.facing = -hit.dir; this.combo.blocked(); this.guarding = false; this.move = null;
     return 'hit';
+  }
+
+  // ---- online: the guest's fighters are puppets. They run no physics or rules; they are placed and posed from what the host sends (src/net/NetSession.js) ----
+  makePuppet() { this.puppet = true; this.body.enable = false; this.tgt = null; this.vx = 0; this.vy = 0; this.ground = true; this.mvName = 0; this.hurtKeyNow = 0; return this; }
+  /** a = one fighter of a host snapshot (see NetSession.hostTick) */
+  applySnap(a) {
+    const [x, y, vx, vy, facing, ground, mv, at, guard, hurt, pc, sk, dead, fl, iv, cc, lk, st] = a;
+    this.tgt = { x, y }; this.vx = vx; this.vy = vy; this.facing = facing; this.ground = !!ground; this.mvName = mv; this.moveAt = at; this.guarding = !!guard; this.hurtKeyNow = hurt;
+    this.percent = pc; this.stocks = sk; this.flash = fl ? 0.05 : 0; this.invuln = iv; this.combo.count = cc; this.locked = !!lk; this.stats = { hits: st[0], dealt: st[1], maxCombo: st[2] };
+    if (dead && !this.dead) { this.dead = true; this.setVisible(false); this.comboLabel.setVisible(false); this.shownCombo = 0; }
+    else if (!dead && this.dead) { this.dead = false; this.setVisible(true); this.setPosition(x, y); }
+  }
+  puppetStep(dt) {
+    if (!this.tgt || this.dead) return;
+    const dx = this.tgt.x - this.x, dy = this.tgt.y - this.y;
+    if (Math.abs(dx) + Math.abs(dy) > 80) this.setPosition(this.tgt.x, this.tgt.y);                       // a respawn or a big jump: no gliding
+    else { const k = Math.min(1, dt * 32 + 0.05); this.setPosition(this.x + dx * k, this.y + dy * k); }
+    this.setFlipX(this.facing < 0);
+    const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? MOVES[this.mvName] : null, at: this.moveAt, guard: this.guarding, hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
+    this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
+    if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
+    this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);
+    if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(this.y - 22));
   }
 
   /** change colours on the fly (the same skeleton, other skin) */

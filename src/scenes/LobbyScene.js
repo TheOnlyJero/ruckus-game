@@ -33,7 +33,8 @@ export class LobbyScene extends Phaser.Scene {
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
     this.events.once('shutdown', () => { this.touch.onTap = null; this.touch.show(true); });
-    this.scale.once('resize', () => (this.going ? this.scene.start('GameScene') : this.scene.restart()));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
+    this.onResize = () => (this.going ? this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') : this.scene.restart());
+    this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, tab: K.TAB, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
     this.cameras.main.setScroll(0, 0);
@@ -119,7 +120,7 @@ export class LobbyScene extends Phaser.Scene {
     const bx = x + 6, by = y + 44, bw = w - 12, bh = 38;
     this.add.rectangle(bx, by + 3, bw, bh, 0xa88a00).setOrigin(0, 0).setDepth(61);
     this.ready = this.add.rectangle(bx, by, bw, bh, 0xffec28).setOrigin(0, 0).setDepth(62);
-    this.label(bx + bw / 2, by + bh / 2, 'READY', DARK, 4, 0, 0.5, 0.5).setDepth(63);
+    this.readyLbl = this.label(bx + bw / 2, by + bh / 2, 'READY', DARK, 4, 0, 0.5, 0.5).setDepth(63);
     this.hit(bx - 2, by - 2, bw + 4, bh + 6, () => this.go());
   }
 
@@ -188,7 +189,8 @@ export class LobbyScene extends Phaser.Scene {
     const m = MAPS.find((o) => o.id === this.st.stage) || MAPS[0], key = `lobby_map_${m.id}`;
     if (this.textures.exists(key)) { this.thumb.setTexture(key).setVisible(true); this.thumbBlank.setVisible(false); } else { this.thumb.setVisible(false); this.thumbBlank.setVisible(true); }
     this.mapName.setTexture(pixelText(this, m.name, WHITE, 2, 0));
-    this.botName.setTexture(pixelText(this, this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot.toUpperCase(), this.st.bot === 'p2' ? GOLD : WHITE, 2, 0));
+    this.readyLbl.setTexture(this.st.bot === 'online' ? pixelText(this, 'ONLINE', DARK, 3, 0) : pixelText(this, 'READY', DARK, 4, 0));
+    this.botName.setTexture(pixelText(this, this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot.toUpperCase(), this.st.bot === 'p2' || this.st.bot === 'online' ? GOLD : WHITE, 2, 0));
     this.colorLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} COLOR` : 'COLOR', GOLD, 2, 2));
     this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
@@ -225,7 +227,7 @@ export class LobbyScene extends Phaser.Scene {
   go() {
     if (this.going) return; this.going = true; this.sfx.play('select');
     const f = this.add.rectangle(0, 0, this.W, this.H, 0xffffff, 0).setOrigin(0, 0).setDepth(100);
-    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => this.scene.start('GameScene') });
+    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') });
   }
   tap(x, y) {
     if (this.going) return;

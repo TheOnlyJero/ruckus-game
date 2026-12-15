@@ -1,0 +1,11 @@
+name = "ruckus-relay"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[durable_objects]
+bindings = [{ name = "HUB", class_name = "Hub" }]
+
+# the free plan only allows SQLite-backed Durable Objects
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

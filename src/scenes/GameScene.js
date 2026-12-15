@@ -6,11 +6,12 @@ import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain } from '../ai/Brain.js';
-import { HATS, savedHat } from '../cosmetics/hats.js';
+import { HATS, savedHat, hatById } from '../cosmetics/hats.js';
 import { SKINS, savedSkin } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 import { Sfx } from '../audio/Sfx.js';
+import { MOVES } from '../combat/moves.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
@@ -28,7 +29,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    const st = STAGES[this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // chosen in the lobby (or ?stage= in the address)
+    this.netSession = this.game.net || null;                           // online match (src/net/NetSession.js): the host runs the fight, the guest shows it
+    this.guest = !!this.netSession && !this.netSession.host;
+    const st = STAGES[this.netSession ? this.netSession.stage : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // chosen in the lobby (or ?stage= in the address)
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
@@ -89,26 +92,30 @@ export class GameScene extends Phaser.Scene {
 
     // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
-    const which = this.game.settings.bot || 'normal';
+    const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot || 'normal';
     this.two = which === 'p2';                                          // local 2-player: a second human on the same keyboard, no brain
-    this.brain = this.two ? null : which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
-    this.skinIx = savedSkin();                                         // your colour (remembered); the opponent gets another one
-    this.botSkinIx = this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
-    if (this.two && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
-    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, hat: savedHat() });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null });
+    this.brain = this.two || this.netSession ? null : which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    const lo = this.netSession ? this.netSession.loadout : null;       // online: both players' colours and hats were swapped in the menu
+    this.skinIx = lo ? lo.p1.skin : savedSkin();                       // your colour (remembered); the opponent gets another one
+    this.botSkinIx = lo ? lo.p2.skin : this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
+    if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
+    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, hat: lo ? hatById(lo.p1.hat) : savedHat() });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null });
     this.player = p1; this.bot = p2; this.fighters = [p1, p2];
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
-    this.match = new Match(this, this.fighters);
+    if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
+    this.match = new Match(this, this.fighters, { client: this.guest });
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
-    this.touch.setPlayers(this.two ? 2 : 1);                                  // local 2-player on a touch screen: a second set of controls at the top
+    this.touch.setPlayers(this.two ? 2 : 1);
+    this.jpN = 0; this.hpN = 0;                                  // local 2-player on a touch screen: a second set of controls at the top
     this.keyboard = new KeyboardControls(this, this.two ? 'p1' : 'solo');
     this.keyboard2 = this.two ? new KeyboardControls(this, 'p2') : null;
 
-    // the screen size changed (rotation, resize): rebuild the room to the new size
-    this.scale.once('resize', () => this.scene.restart());
+    if (this.netSession) { this.netSession.scene = this; if (this.netSession.host) this.netSession.attachHost(this); }
+    // the screen size changed (rotation, resize): rebuild the room to the new size. (Online the arena has a fixed size, so there is nothing to rebuild.)
+    if (!this.netSession) { this.onResize = () => this.scene.restart(); this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize)); }
   }
 
   /** an invisible collision box (solid) */
@@ -130,6 +137,7 @@ export class GameScene extends Phaser.Scene {
       if (f.acc >= 1 / 12) { f.acc = 0; f.buf.px.fill(0); f.maker.draw(f.buf, f.t); P.blit(f.buf, f.tex.getContext(), 0, 0); f.tex.refresh(); }
     }
     const [p1, p2] = this.fighters;
+    if (this.guest) { this.updateGuest(rdt, dt); return; }
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
     const kb = this.keyboard2 ? [this.keyboard, this.keyboard2] : [this.keyboard];
@@ -137,10 +145,38 @@ export class GameScene extends Phaser.Scene {
     this.match.lobbyKey = over && kb.some((k) => k.guardPressed);
     if (this.brain) this.brain.think(p2, p1, dt, this.arena);
     p1.step([this.touch, this.keyboard], dt);
-    p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
+    p2.step(this.two ? [this.keyboard2, this.touch.p2] : this.netSession ? [this.netSession.pad] : [this.brain], dt);
     if (this.match.fighting && !frozen) { this.resolve(p1, p2); this.resolve(p2, p1); }
     p1.showCombo(p2.combo.count); p2.showCombo(p1.combo.count);
     this.match.update(rdt);
+    if (this.netSession) this.netSession.hostTick(this);
+  }
+
+  /** online guest: send what the player is doing, show what the host sent */
+  updateGuest(rdt, dt) {
+    const n = this.netSession, pads = [this.touch, this.keyboard];
+    let x = 0, y = 0, j = false, h = false, g = false;
+    for (const c of pads) { if (Math.abs(c.moveX) > Math.abs(x)) x = c.moveX; if (Math.abs(c.moveY || 0) > Math.abs(y)) y = c.moveY; j = j || c.jumpHeld; h = h || c.hitHeld; g = g || c.guardHeld; }
+    const over = this.match.state === 'over';
+    let jp = false, hp = false, gp = false;
+    for (const c of pads) { jp = c.jumpPressed || jp; hp = c.hitPressed || hp; gp = c.guardPressed || gp; }      // (every pad is read: reading uses a press up)
+    if (jp) this.jpN++; if (hp) this.hpN++;
+    this.match.pressed = over && (hp || jp); this.match.lobbyKey = over && gp;
+    n.sendInput(rdt, { x: Math.round(x * 100) / 100, y, j, h, g, jp: this.jpN, hp: this.hpN });
+    n.applyLatest(this);
+    for (const f of this.fighters) f.step([], dt);
+    this.fighters[0].showCombo(this.fighters[1].combo.count); this.fighters[1].showCombo(this.fighters[0].combo.count);
+    this.match.update(rdt);
+  }
+  /** a host event arrived (sound, spark, banner...) */
+  netEvent(e) { this.netSession.playEvent(this, e); }
+  netRestart() { this.match.leave(); this.setSlow(1); this.scene.restart(); }
+  netToLobby() { this.match.restarting = true; this.match.leave(); this.setSlow(1); this.netSession.end(); this.scene.start('LobbyScene'); }
+  /** the other player left or the connection dropped */
+  onNetLeft() {
+    if (this.leaving) return; this.leaving = true;
+    const m = this.match; m.banner('OPPONENT LEFT', [255, 84, 56], 3, 1.6, 0.4);
+    this.time.delayedCall(1800, () => { this.setSlow(1); m.restarting = true; m.leave(); this.netSession.end(); this.scene.start('LobbyScene'); });
   }
 
   /** freeze the fight for `sec` real seconds (a hit's weight) */

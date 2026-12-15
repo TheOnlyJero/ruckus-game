@@ -100,7 +100,10 @@ export class TouchControls {
   show(v) { this.shown = v; this.draw(); }
 
   onDown(e) {
-    if (this.onTap) { this.onTap(e.clientX / window.innerWidth, e.clientY / window.innerHeight); return; }
+    if (this.onTap) {                                        // a tap on the screen (menus): as a fraction of the GAME's canvas, which is smaller than the window when the arena has bars
+      const g = document.querySelector('#game canvas'), r = g ? g.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      this.onTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); return;
+    }
     const p = this.pt(e), s = this.s;
     if (p.x < this.W / 2) {
       // the stick: in 2-player the top half of the screen is player 2's, the bottom half player 1's
