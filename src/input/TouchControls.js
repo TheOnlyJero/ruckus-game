@@ -20,7 +20,7 @@ export class TouchControls {
 
     const c = this.canvas = document.createElement('canvas');
     c.id = 'ui';
-    c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;touch-action:none;image-rendering:pixelated;z-index:10;-webkit-user-select:none;user-select:none';
+    c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;image-rendering:pixelated;z-index:10;-webkit-user-select:none;user-select:none';
     document.body.appendChild(c);
     this.ctx = c.getContext('2d');
 
@@ -43,11 +43,13 @@ export class TouchControls {
     const dpr = window.devicePixelRatio || 1;
     this.dpr = dpr;
     this.s = Math.max(2, Math.round(UI_CSS_PX * dpr));           // device px per art px
+    // CSS size = the real visible window (100vh is taller than the window on phones with a browser bar, which stretched the controls)
+    this.canvas.style.width = window.innerWidth + 'px'; this.canvas.style.height = window.innerHeight + 'px';
     this.W = this.canvas.width = Math.round(window.innerWidth * dpr);
     this.H = this.canvas.height = Math.round(window.innerHeight * dpr);
-    const s = this.s, m = 6 * s;
-    this.rest = { x: m + (TOUCH.stickRadius + 6) * s, y: this.H - m - TOUCH.stickRadius * s };
-    this.btnPos = { x: this.W - m - (TOUCH.buttonRadius + 6) * s, y: this.H - m - TOUCH.buttonRadius * s - 4 * s };
+    const s = this.s, mx = 18 * s, my = 14 * s;      // breathing room from the screen edges
+    this.rest = { x: mx + (TOUCH.stickRadius + 6) * s, y: this.H - my - TOUCH.stickRadius * s };
+    this.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: this.H - my - TOUCH.buttonRadius * s - 4 * s };
     if (this.stickId === null) { this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
     this.draw();
   }

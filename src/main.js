@@ -33,3 +33,14 @@ const resize = () => { if (isPortrait()) return;   // keep the landscape game as
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 window.RUCKUS = game; // handy for debugging in the browser console
+
+// Fullscreen: browsers only allow it from a tap/click/key, so it kicks in on the first one (then locks to landscape where supported).
+// iPhone Safari has no fullscreen for web pages: there, "Add to Home Screen" opens the game fullscreen (see the meta tags in index.html).
+const goFullscreen = () => {
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+  Promise.resolve(req.call(el, { navigationUI: 'hide' }))
+    .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}))
+    .catch(() => {});
+};
+['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, goFullscreen, { once: true, capture: true }));
