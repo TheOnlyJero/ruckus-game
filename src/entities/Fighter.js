@@ -33,7 +33,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);                 // leaving the blast zone costs a stock (the match decides)
     this.coyote = 0; this.buffered = 0; this.facing = facing; this.setFlipX(facing < 0);
-    this.combo = new Combo(this.character.id); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
+    this.combo = new Combo(this.character.moveset); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
     this.percent = 0; this.stun = 0; this.invuln = 0; this.flash = 0; this.hurtPose = HURT_POSES.back; this.lastHitBy = {};
     this.locked = false; this.dead = false; this.stocks = 3;
     this.specialCd = 0; this.specialBuf = 0; this.blastUsed = false; this.spawned = true; this.itemReady = true;      // the item (a special move with a cooldown): itemReady = the bomb is on his back
@@ -82,7 +82,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.guarding = guardH && !this.move && !hurt;
     if (!this.move && !this.guarding && this.hitBuf > 0) {            // start a hit: random, but the chain decides what it can be
       const down = moveY > 0.5, up = moveY < -0.5;
-      const set = MOVESETS[this.character.id] || MOVESETS.stick, running = onGround && set.dash && Math.abs(b.velocity.x) > 88 * UNITS && Math.sign(b.velocity.x) === this.facing;
+      const set = MOVESETS[this.character.moveset] || MOVESETS.stick, running = onGround && set.dash && Math.abs(b.velocity.x) > 88 * UNITS && Math.sign(b.velocity.x) === this.facing;
       this.move = !onGround ? (down ? set.dive : set.airkick) : down ? set.sweep : up ? set.upkick : running ? set.dash : this.combo.next();     // stick direction picks the kick (the brute: smash, tiger uppercut), running + hit = the brute's charge, otherwise random
       if (this.move.dive) this.setVelocity(this.facing * 70 * UNITS, 260 * UNITS);
       this.scene.sfx.swing(this.move, this.x);
@@ -125,7 +125,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** the item's special starts. Stick up (or the jump button in the air) = blast jump (once per time in the air), down = drop it at the feet (or lob it down from the air), otherwise throw it */
   startSpecial(moveY, held, onGround) {
     const up = moveY < -0.5 || (!onGround && held), down = moveY > 0.5;
-    const set = ITEM_MOVES[this.item.id] || ITEM_MOVES.bomb;
+    const set = this.item.moves || ITEM_MOVES[this.item.behave] || ITEM_MOVES.bomb;
     const m = BOMB_MOVES[up && !this.blastUsed ? set.up : down && onGround ? set.down : set.throw];
     this.specialAim = m.special.endsWith('throw') ? (up ? -1 : down ? 1 : 0) : 0;
     this.move = m; this.moveT = 0; this.moveSpeed = 1; this.moveId++; this.hitBuf = 0; this.specialBuf = 0; this.lunged = true; this.spawned = false; this.guarding = false;

@@ -7,7 +7,7 @@ import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain } from '../ai/Brain.js';
 import { HATS, savedHat, hatById } from '../cosmetics/hats.js';
-import { SKINS, savedSkin, savedCharacter } from '../character/characters.js';
+import { SKINS, savedSkin, savedCharacter, CHARACTER_LIST } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 import { Sfx } from '../audio/Sfx.js';
@@ -111,7 +111,7 @@ export class GameScene extends Phaser.Scene {
     this.botSkinIx = lo ? lo.p2.skin : this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
     if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
     const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : Math.random() < 0.5 ? 'brute' : 'stick', hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
     this.player = p1; this.bot = p2; this.fighters = [p1, p2];
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
@@ -262,10 +262,10 @@ export class GameScene extends Phaser.Scene {
     const U = UNITS, dir = f.facing, top = f.body.top;
     if (kind === 'throw') {
       const [vx, vy] = aim < 0 ? [110, -330] : aim > 0 ? [170, -40] : [230, -175];       // up lobs it high, down pitches it at the floor, neutral is a flat-ish throw
-      this.addBomb({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, kind: 'throw', fuse: 1.9, facing: dir });
+      this.addBomb({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, kind: 'throw', fuse: 1.9, facing: dir, item: f.item });
       this.sfx.play('whoosh', { x: f.x, rate: 0.8 });
     } else if (kind === 'drop') {
-      this.addBomb({ owner: f, x: f.x + dir * 6, y: f.body.bottom - 5, vx: 0, vy: 0, kind: 'mine', fuse: 4, facing: dir });
+      this.addBomb({ owner: f, x: f.x + dir * 6, y: f.body.bottom - 5, vx: 0, vy: 0, kind: 'mine', fuse: 4, facing: dir, item: f.item });
       this.sfx.play('bombSet', { x: f.x });
     } else if (kind === 'blast') {                                        // blast jump: a small blast at the feet throws him up (and a little sideways)
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
@@ -275,12 +275,12 @@ export class GameScene extends Phaser.Scene {
       const up = kind === 'bup' || aim < 0, down = kind === 'bdown';
       if (kind === 'bup') { f.setVelocityY(-330 * U); f.blastUsed = true; }               // thrown up: it also lifts the thrower a little
       const [vx, vy] = up ? [dir * 150, -520] : down ? [dir * 560, 0] : [dir * 560, -40];
-      this.addBoomerang({ owner: f, x: f.x + dir * 12, y: down ? f.body.bottom - 7 : top + (kind === 'bup' ? 6 : 20), vx, vy, lift: up ? 60 : 130, skim: down, facing: dir });
+      this.addBoomerang({ owner: f, x: f.x + dir * 12, y: down ? f.body.bottom - 7 : top + (kind === 'bup' ? 6 : 20), vx, vy, lift: up ? 60 : 130, skim: down, facing: dir, item: f.item });
       f.specialCd = 99;                                                                   // not ready again until it is caught (Boomerang.end)
       this.sfx.play('whoosh', { x: f.x, rate: 0.7 });
     } else if (kind === 'mthrow') {
       const [vx, vy] = aim < 0 ? [110, -330] : aim > 0 ? [170, -40] : [240, -170];
-      this.addBottle({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, facing: dir });
+      this.addBottle({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, facing: dir, item: f.item });
       this.sfx.play('whoosh', { x: f.x, rate: 0.75 });
     } else if (kind === 'msmash') {                                       // smashed down in front of his feet: a burst and a patch of fire there
       this.shatter({ x: Math.round(f.x + dir * 12), y: Math.round(f.body.bottom - 4), owner: f, target: null });
@@ -385,10 +385,11 @@ export class GameScene extends Phaser.Scene {
   /** online guest: show the bombs the host sent: [[id, x, y, mine, facing], ...] */
   syncBombs(list) {
     const seen = new Set();
-    for (const [id, x, y, mine, facing] of list) {
+    for (const [id, x, y, mine, facing, ii] of list) {
+      const item = ITEMS[ii] || null;
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing }); this.bombs.push(b); }
+      if (!b) { b = mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
       b.tx = x; b.ty = y; b.facing = facing;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });

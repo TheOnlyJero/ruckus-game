@@ -22,10 +22,10 @@ export function itemFrameTexture(scene, item, i) {
 
 export class Bomb {
   /** sim = true on the host (it moves and goes off by itself), false on the guest (it is placed from snapshots) */
-  constructor(scene, { id, owner = null, x, y, vx = 0, vy = 0, kind = 'throw', fuse = 1.9, sim = true, facing = 1 }) {
+  constructor(scene, { id, owner = null, x, y, vx = 0, vy = 0, kind = 'throw', fuse = 1.9, sim = true, facing = 1, item = null }) {
     this.scene = scene; this.id = id; this.owner = owner; this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.kind = kind; this.fuse = kind === 'mine' ? Math.max(fuse, 4) : fuse;
     this.t = 0; this.sim = sim; this.facing = facing; this.grounded = false; this.dead = false; this.tx = x; this.ty = y; this.frame = -1;
-    this.item = ITEMS[0];
+    this.item = item || ITEMS[0];      // (the thrower's own item: a new item with the bomb's behaviour flies as its own picture)
     this.sprite = scene.add.image(x, y, itemFrameTexture(scene, this.item, 0).key).setDepth(6);
     this.look();
   }

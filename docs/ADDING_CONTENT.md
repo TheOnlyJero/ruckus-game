@@ -1,0 +1,29 @@
+# Adding a hat, an item or a character
+
+Everything new goes in `src/content/`. You do not need to touch the game code for a new hat, a new item that is "new art on an existing behaviour", or a new character that uses an existing moveset.
+
+**Workflow (work anywhere, then hand it over):**
+1. Copy the template from `src/content/_templates/` into `src/content/hats|items|characters/<id>.js` and fill it in.
+2. Add one `import` line and one list entry in `src/content/index.js`.
+3. Run `node tools/check_content.mjs`. It lists everything and says in plain words what is wrong (a colour letter missing from the palette, an anchor off the picture, a wrong moveset name...).
+4. Open the game (any static server on the repo folder) and look in the lobby: the new hat / item / FIGHTER shows up on its own.
+5. Send the changed files (or push a branch). The ids never change later: they are what players have saved.
+
+## Hat (`_templates/hat.template.js`)
+`id`, `name`, `rarity` (COMMON / RARE / EPIC / LEGENDARY), `pal` (letter -> `'#rrggbb'`) and `views.side` = `{ rows, ax, ay }`. Rows are pixel rows (`.` = clear), 1 hat pixel = 1 game pixel, the stickman head is 10 px wide. `(ax, ay)` = the pixel that sits on the head centre. Only `side` is required; `qf`, `front`, `qb`, `back` that you leave out use the side view.
+
+## Item (`_templates/item.template.js`)
+A picture plus `behave`: `'bomb'`, `'molotov'` or `'boomerang'`, which decides how it is thrown and how it hurts (see the template). The thrown object, the held picture and the lobby tile all use your picture, also online. Fields: `id`, `name`, `kind`, `behave`, `pal`, `hand` (frames: `{ rows, ax, ay }`, 2+ frames flicker), `hold: [dx, dy]`, optional `back: [back, up]`, `backFlip`, and `moves` (own move names).
+The explosion / fire / boomerang effects are still the original ones.
+
+### Adding a new behaviour (needs code)
+1. `src/items/bombMoves.js`: add poses (copy `BOMB_POSES`) and entries in `BOMB_MOVES` (`special: 'yourkind'`, `spawnAt`, `cooldown`), and a row in `ITEM_MOVES`.
+2. `src/scenes/GameScene.js` `useSpecial(f, kind, ...)`: add a branch for `'yourkind'` that spawns your object (copy how `addBoomerang` / `addBottle` work; pass `item: f.item`).
+3. Online: the host snapshot (`src/net/NetSession.js`, the `bs` list) sends `[id, x, y, kind, facing, itemIndex]`; give your object a `kind` number and make `syncBombs` build it.
+
+## Character (`_templates/character.template.js`)
+Only write what is different: `stats {speed, jump, weight, power}` (1 = same as the stick), `size` (body, reach and drawing), `attack` (swing time multiplier), `moveset`, `shape` (the look: V torso, thick limbs, fists...; see the brute), `victory(t)` (win dance), `skins`.
+`moveset` is a key of `MOVESETS` in `src/combat/moves.js`: `sweep / upkick / dive / airkick / dash` (what the stick directions and running pick) plus `chain` (the random combo pools) and `finisher`. To give a character NEW moves: add poses in `src/character/Poses.js` (`ATTACK_POSES`), the moves in `MOVES` (`src/combat/moves.js`) and a new entry in `MOVESETS`. Move fields: `t [windup, strike, recover]`, `dmg`, `hitbox`, `knock`, `lunge`, `hop`, `slam`, `armor`, `landSlam`, `shake`.
+
+## What picks them
+Lobby (HAT / ITEM arrows, FIGHTER arrows, key C), saved per player, sent online in the hello / loadout, and the bot picks random ones. Nothing else needs a list.

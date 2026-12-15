@@ -31,8 +31,12 @@ Object.assign(MOVES, {
 });
 /** which move the stick direction / the situation picks, per character: the stick has kicks, the brute smashes */
 export const MOVESETS = {
-  stick: { sweep: MOVES.sweep, upkick: MOVES.upkick, dive: MOVES.dive, airkick: MOVES.airkick, dash: null },
-  brute: { sweep: MOVES.slam, upkick: MOVES.tiger, dive: MOVES.bodyslam, airkick: MOVES.airkick, dash: MOVES.charge },
+  // sweep = stick down on the ground, upkick = stick up, dive = in the air + down, airkick = in the air, dash = running + hit (or null).
+  // chain = the random combo: names of moves for the first hits, the middle ones and from the 4th hit on; finisher = every 5th hit
+  stick: { sweep: MOVES.sweep, upkick: MOVES.upkick, dive: MOVES.dive, airkick: MOVES.airkick, dash: null,
+           chain: [['jab', 'cross', 'front'], ['jab', 'cross', 'front', 'hook', 'roundhouse'], ['cross', 'hook', 'roundhouse', 'uppercut']], finisher: 'uppercut' },
+  brute: { sweep: MOVES.slam, upkick: MOVES.tiger, dive: MOVES.bodyslam, airkick: MOVES.airkick, dash: MOVES.charge,
+           chain: [['bpunch', 'overhead'], ['bpunch', 'overhead', 'haymaker'], ['bpunch', 'overhead', 'haymaker']], finisher: 'haymaker' },
 };
 /** any move by name (the punches and kicks, and the items' specials): the online guest sees moves by name */
 export const moveByName = (n) => MOVES[n] || BOMB_MOVES[n] || null;

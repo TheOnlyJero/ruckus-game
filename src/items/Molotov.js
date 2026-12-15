@@ -32,9 +32,9 @@ export function spinTexture(scene, item, f, step, dir) {
 }
 
 export class Bottle {
-  constructor(scene, { id, owner = null, x, y, vx = 0, vy = 0, sim = true, facing = 1 }) {
+  constructor(scene, { id, owner = null, x, y, vx = 0, vy = 0, sim = true, facing = 1, item = null }) {
     this.scene = scene; this.id = id; this.owner = owner; this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.kind = 'bottle'; this.sim = sim; this.facing = facing;
-    this.t = 0; this.dead = false; this.tx = x; this.ty = y; this.item = itemById('molotov');
+    this.t = 0; this.dead = false; this.tx = x; this.ty = y; this.item = item || itemById('molotov');
     this.sprite = scene.add.image(x, y, spinTexture(scene, this.item, 0, 0, facing)).setDepth(6);
     this.look();
   }

@@ -45,6 +45,7 @@ const apply = () => {
   const f = fit(), sc = game.scale;
   if (f.w === sc.width && f.h === sc.height && Math.abs(f.zoom - sc.zoom) < 1e-6) return;
   sc.resize(f.w, f.h); sc.setZoom(f.zoom);
+  setTimeout(() => { const c = game.canvas; if (c && (c.clientWidth < 50 || c.clientHeight < 50) && !isPortrait()) location.reload(); }, 600);      // (a canvas that ended up with no size = a black screen: start again)
 };
 const resize = () => { clearTimeout(settle); settle = setTimeout(apply, 120); };
 const resizeSoon = () => { resize(); setTimeout(apply, 450); setTimeout(apply, 1100); };
@@ -57,11 +58,39 @@ game.refit = apply;   // re-measure the arena (used when an online match starts 
 
 // Fullscreen: browsers only allow it from a tap/click/key, so it kicks in on the first one (then locks to landscape where supported).
 // iPhone Safari has no fullscreen for web pages: there, "Add to Home Screen" opens the game fullscreen (see the meta tags in index.html).
+// If the page already fills the whole screen (a browser's own fullscreen / gaming mode, e.g. Samsung Internet), do nothing: asking again only makes the browser rebuild the page.
+const alreadyFull = () => {
+  const w = Math.max(screen.width, screen.height), h = Math.min(screen.width, screen.height), iw = Math.max(innerWidth, innerHeight), ih = Math.min(innerWidth, innerHeight);
+  return (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches) || (iw >= w - 24 && ih >= h - 24) || /SamsungBrowser/i.test(navigator.userAgent);      // (Samsung Internet has its own fullscreen / gaming mode: asking it again turned the screen black on a Galaxy S25 Ultra)
+};
 const goFullscreen = () => {
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (!req || document.fullscreenElement || document.webkitFullscreenElement || alreadyFull()) return;
   Promise.resolve(req.call(el, { navigationUI: 'hide' }))
     .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}))
     .catch(() => {});
 };
 ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, goFullscreen, { capture: true }));      // (a touch only counts as a user gesture when the finger lifts)
+
+// --- never stay black: if drawing stops (the graphics context was lost when the browser switched to fullscreen, or something threw) the page reloads itself (at most 3 times in 20 s) ---
+let lastFrame = performance.now();
+game.events.on('postrender', () => { lastFrame = performance.now(); });
+const recover = (why) => {
+  try {
+    const now = Date.now(), t = JSON.parse(sessionStorage.getItem('ruckus_reloads') || '[]').filter((x) => now - x < 20000);
+    if (t.length >= 3) return; t.push(now); sessionStorage.setItem('ruckus_reloads', JSON.stringify(t));
+  } catch (e) { /* no storage: reload once anyway */ }
+  console.warn('RUCKUS: reloading (' + why + ')'); location.reload();
+};
+setInterval(() => { if (document.visibilityState === 'visible' && performance.now() - lastFrame > 2500) recover('no frames'); }, 1000);
+const cv = game.canvas;
+if (cv) { cv.addEventListener('webglcontextlost', () => setTimeout(() => { if (performance.now() - lastFrame > 1200) recover('context lost'); }, 1500)); cv.addEventListener('webglcontextrestored', () => setTimeout(() => recover('context restored'), 300)); }
+
+// a small red message at the top when something throws, so a black screen on a phone can be photographed and reported (tap it to hide it)
+const showError = (m) => {
+  let d = document.getElementById('ruckus-err');
+  if (!d) { d = document.createElement('div'); d.id = 'ruckus-err'; d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:200;background:rgba(120,0,0,.88);color:#fff;font:11px monospace;padding:4px 8px;white-space:pre-wrap;max-height:30%;overflow:hidden'; d.onclick = () => d.remove(); document.body.appendChild(d); }
+  d.textContent = String(m).slice(0, 400);
+};
+window.addEventListener('error', (e) => showError((e.message || 'error') + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+window.addEventListener('unhandledrejection', (e) => showError('promise: ' + (e.reason && e.reason.message || e.reason)));

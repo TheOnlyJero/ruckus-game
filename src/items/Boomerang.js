@@ -11,10 +11,10 @@ const SPIN_STEPS = 16;
 
 export class Boomerang {
   /** v = the first velocity (px / s), lift = how much it is pulled up while going out (px / s^2) */
-  constructor(scene, { id, owner = null, x, y, vx = 0, vy = 0, lift = 120, skim = false, sim = true, facing = 1 }) {
+  constructor(scene, { id, owner = null, x, y, vx = 0, vy = 0, lift = 120, skim = false, sim = true, facing = 1, item = null }) {
     this.scene = scene; this.id = id; this.owner = owner; this.x = x; this.y = y; this.vx0 = vx; this.vy0 = vy; this.lift = lift; this.skim = skim;
     this.vx = vx; this.vy = vy; this.kind = 'boomerang'; this.sim = sim; this.facing = facing; this.t = 0; this.pass = 0; this.hits = {}; this.dead = false;
-    this.tx = x; this.ty = y; this.item = itemById('boomerang');
+    this.tx = x; this.ty = y; this.item = item || itemById('boomerang');
     this.sprite = scene.add.image(x, y, spinTexture(scene, this.item, 0, 0, facing)).setDepth(6);
     this.look();
   }

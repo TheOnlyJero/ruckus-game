@@ -1,4 +1,6 @@
 import { HAT_DATA } from './hatData.js';
+import { EXTRA_HATS } from '../content/index.js';
+import { normalizeHat } from '../content/normalize.js';
 
 /**
  * Cosmetics: hats. A hat is a small pixel sprite (data in hatData.js, made by tools/cosmetics/make_hats.js from the reference art) that is
@@ -23,7 +25,7 @@ const compile = (d) => {
   const views = Object.fromEntries(Object.entries(d.views).map(([n, v]) => [n, compileView(v)]));
   return { id: d.id, name: d.name, rarity: d.rarity, views, ...views.side, reach: Math.max(...Object.values(views).map((v) => v.reach)) };   // (the side view's fields stay on the hat itself: w, h, ax, ay, px)
 };
-export const HATS = HAT_DATA.map(compile);
+export const HATS = [...HAT_DATA, ...EXTRA_HATS.map(normalizeHat)].map(compile);      // (the generated hats, then the ones in src/content/hats)
 export const hatById = (id) => HATS.find((h) => h.id === id) || null;
 
 const HAT_KEY = (slot) => (slot === 2 ? 'ruckus_hat2' : 'ruckus_hat');      // slot 2 = the second player in local 2-player

@@ -1,4 +1,5 @@
 import { YAW, pose, lerpPose, smooth, crouchPose } from './Poses.js';
+import { EXTRA_CHARACTERS } from '../content/index.js';
 
 /**
  * Characters are DATA on the one shared skeleton: a skin (colours), stats (multipliers on the shared movement / combat numbers)
@@ -68,13 +69,13 @@ function bruteVictory(t) {
   return { pose: lerpPose(a.p, b.p, smooth(0, 1, (ph - a.t) / (end - a.t))), rise: 0 };
 }
 
-export const CHARACTERS = {
+const BUILT_IN = {
   stick: {
     id: 'stick', name: 'STICK',
     skins: SKINS,
     stats: { speed: 1, jump: 1, weight: 1, power: 1 },     // weight: higher = flies less far. power: multiplies damage dealt.
     victory: stickVictory,
-    size: 1, attack: 1, shape: null,
+    moveset: 'stick',
   },
   // the V-FLEX brute: a bigger body (bigger hitbox, bigger reach), slower swings, hits harder, hard to launch. Slower on his feet and a lower jump.
   brute: {
@@ -84,9 +85,19 @@ export const CHARACTERS = {
     victory: bruteVictory,
     size: 1.12,          // body, reach and drawing scale
     attack: 1.35,        // every swing takes this much longer (windup and recovery)
+    moveset: 'brute',    // its own moves: MOVESETS.brute in src/combat/moves.js
     shape: { d: { torsoW: 6, neckW: 3.6, headR: 4.4, legW: [6, 5.4], armW: [6.0, 5.2] }, v: [27, 8], delt: 4.6, fist: 3.6, back: 6, leg: 2.6 },
   },
 };
+
+
+/**
+ * Fills in everything a character file leaves out, so a new character only has to say what is different (see src/content/_templates/character.template.js):
+ * stats {speed, jump, weight, power} = 1, size = 1, attack = 1 (swing time multiplier), shape = null (the plain stickman), skins = SKINS, victory = the stick's dance,
+ * moveset = 'stick' (a key of MOVESETS in src/combat/moves.js: which moves the stick directions pick).
+ */
+export const defineCharacter = (d) => ({ size: 1, attack: 1, shape: null, skins: SKINS, victory: stickVictory, moveset: 'stick', ...d, stats: { speed: 1, jump: 1, weight: 1, power: 1, ...(d.stats || {}) } });
+export const CHARACTERS = Object.fromEntries([...Object.values(BUILT_IN), ...EXTRA_CHARACTERS].map((c) => [c.id, defineCharacter(c)]));
 export const CHARACTER_LIST = Object.values(CHARACTERS);
 export const DEFAULT_CHARACTER = 'stick';
 
