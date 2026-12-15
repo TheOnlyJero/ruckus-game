@@ -1,14 +1,10 @@
-// Flat ground arena. Gameplay area is always 480x270 (world x 0..480, ground top y=190);
-// the view is cropped to exactly this area.
-export const STAGE = {
-  groundY: 190,
-  blast: { left: -60, right: 540, top: -110, bottom: 340 },   // open stages: past these lines you lose a stock
-  spawns: [{ x: 160 }, { x: 320 }],
-  respawn: { x: 240, y: 10 },
-};
+// The arena fills the whole screen (see main.js): the room is built to the game size, at least 480x270.
+// Only these numbers are fixed; everything else is worked out from the screen in GameScene.
+export const FLOOR_H = 80;          // floor thickness, the ground top sits this far above the bottom of the screen
+export const BLAST = 60;            // how far past the edges of an open stage you can go before losing a stock
 
 // Stage looks. `walls`: closed room (solid walls + ceiling) instead of open edges.
 export const STAGES = {
-  chamber: { bg: 'bg_chamber', walls: true },
+  chamber: { walls: true },
 };
 export const DEFAULT_STAGE = 'chamber';

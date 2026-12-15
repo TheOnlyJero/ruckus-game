@@ -12,6 +12,7 @@ const speedFor = (n) => {
 export class Player extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, x, y) {
     const F = CHARACTER.frame;
+    if (scene.textures.exists('stickman_live')) scene.textures.remove('stickman_live');   // scene rebuilt (screen resized)
     const tex = scene.textures.createCanvas('stickman_live', F, F);
     super(scene, x, y, 'stickman_live');
     scene.add.existing(this);

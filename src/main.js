@@ -1,13 +1,13 @@
 import { GAME_WIDTH, GAME_HEIGHT, BG_COLOR } from './config.js';
 import { GameScene } from './scenes/GameScene.js';
 
-// The view is exactly the 480x270 arena, nothing outside it is ever shown. The zoom is a whole number of DEVICE
-// pixels (so every game pixel is an exact block of screen pixels); the canvas sits in the middle of the screen and
-// the space around it is plain page background.
+// The arena IS the screen. The zoom is a whole number of DEVICE pixels (so every game pixel is an exact block of
+// screen pixels) and the game size is whatever that zoom needs to cover the whole screen, so there are no bars.
+// The room (walls, ceiling, floor) is built to the game size in GameScene, so nothing outside the arena is ever seen.
 const fit = () => {
   const dpr = window.devicePixelRatio || 1, dw = window.innerWidth * dpr, dh = window.innerHeight * dpr;
   const z = Math.max(1, Math.floor(Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT) + 1e-6));
-  return { zoom: z / dpr, w: GAME_WIDTH, h: GAME_HEIGHT };
+  return { zoom: z / dpr, w: Math.ceil(dw / z), h: Math.ceil(dh / z) };
 };
 const f0 = fit();
 

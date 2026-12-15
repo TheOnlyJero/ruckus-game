@@ -1,73 +1,64 @@
-import { GAME_WIDTH, GAME_HEIGHT, CHARACTER, STOCKS } from '../config.js';
-import { STAGE, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
+import { CHARACTER, STOCKS } from '../config.js';
+import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
-const FAR = 432;   // how far the decoration reaches past the 480 wide play area, each side (a multiple of the 24px tile)
 const INK = 0x14121a;   // cartoon outline colour
+const T = 24;           // tile size
 
-/** Flat ground arena, fixed camera. The game fills the screen; the 480x270 play area sits bottom-centre. */
+/** The arena is the whole screen: a closed white-tile room built to the game size. Fixed camera. */
 export class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   preload() {
     this.load.image('title', 'assets/ui/title.png');
-    for (const k of ['bg_chamber', 'wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
+    for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
   }
 
   create() {
     const name = new URLSearchParams(location.search).get('stage');
     const st = STAGES[name] || STAGES[DEFAULT_STAGE];
-    const gy = STAGE.groundY;
+    const W = this.scale.width, H = this.scale.height;
+    const gy = H - FLOOR_H;                 // ground top
+    this.arena = { w: W, h: H, gy };
+    this.cameras.main.setScroll(0, 0);
 
-    this.add.image(GAME_WIDTH / 2, GAME_HEIGHT, st.bg).setOrigin(0.5, 1).setDepth(-20);
-
-    this.physics.world.setBounds(-1000, -1000, 3000, 3000);
+    this.physics.world.setBounds(-1000, -1000, W + 2000, H + 2000);
     this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
 
-    // tile grid: seams at world x = 24k and y = 190 + 24k, so the walls, floor and background line up
-    // ground: one slab of (shaded) tiles across the whole width, sunk into the bottom of the screen
-    this.add.tileSprite(-FAR, gy, GAME_WIDTH + FAR * 2, 90, 'ground_tile').setOrigin(0, 0).setDepth(-5);
-    this.addSolid(-FAR, gy, GAME_WIDTH + FAR * 2, 90);
-    const g = this.add.graphics().setDepth(-4);
-    g.fillStyle(INK).fillRect(-FAR, gy - 2, GAME_WIDTH + FAR * 2, 2);      // outline where the floor meets the room
+    // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
+    const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);
+    back.tilePositionY = ((-gy % T) + T) % T;
 
-    if (st.walls) {                         // closed room: the same white tiles all around the play area
-      const wall = (x, y, w, h) => {
-        const t = this.add.tileSprite(x, y, w, h, 'wall_tile').setOrigin(0, 0).setDepth(-6);
-        t.tilePositionY = 2;                // seams land on y = 190 + 24k (-432 is a multiple of 24, 190 is 22 mod 24)
-        this.addSolid(x, y, w, h);
-      };
-      wall(-FAR, -FAR, FAR, gy + FAR);                    // left
-      wall(GAME_WIDTH, -FAR, FAR, gy + FAR);              // right
-      wall(-FAR, -FAR, GAME_WIDTH + FAR * 2, FAR);        // ceiling
-      g.fillRect(-2, 0, 2, gy - 2).fillRect(GAME_WIDTH, 0, 2, gy - 2).fillRect(-2, -2, GAME_WIDTH + 4, 2);   // outline on the inner edges
+    // floor: same tiles, shaded, with an outline where it meets the room
+    this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
+    this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
+    this.addSolid(0, gy, W, FLOOR_H + 40);
+
+    if (st.walls) {                         // closed room: solid walls and ceiling right at the edges of the screen
+      this.addSolid(-40, -40, 40, H + 80);                // left
+      this.addSolid(W, -40, 40, H + 80);                  // right
+      this.addSolid(-40, -40, W + 80, 40);                // ceiling
     }
     this.open = !st.walls;
 
-    this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
+    this.add.image(Math.floor((W - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
 
     // --- player ---
     this.stocks = STOCKS;
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
-    this.player = new Player(this, STAGE.spawns[0].x, this.standY);
+    this.player = new Player(this, Math.floor(W / 2) - 80, this.standY);
     this.physics.add.collider(this.player, this.platforms);
     this.pips = [];
     this.drawStocks();
 
-    this.touch = new TouchControls();      // own layer, own scale, drawn over the game
+    this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
     this.keyboard = new KeyboardControls(this);
 
-    this.layout();
-    this.scale.on('resize', this.layout, this);
-  }
-
-  /** the screen can be bigger than 480x270: keep the play area bottom-centre */
-  layout() {
-    const W = this.scale.width, H = this.scale.height;
-    this.cameras.main.setScroll(-Math.floor((W - GAME_WIDTH) / 2), GAME_HEIGHT - H);
+    // the screen size changed (rotation, resize): rebuild the room to the new size
+    this.scale.once('resize', () => this.scene.restart());
   }
 
   /** an invisible collision box (solid) */
@@ -89,14 +80,14 @@ export class GameScene extends Phaser.Scene {
     this.keyboard.update(dt);
     this.player.step([this.touch, this.keyboard], dt);
 
-    const B = STAGE.blast, p = this.player;
-    if (p.x < B.left || p.x > B.right || p.y < B.top || p.y > B.bottom) this.knockedOut();
+    const { w, h } = this.arena, p = this.player;
+    if (p.x < -BLAST || p.x > w + BLAST || p.y < -BLAST - 50 || p.y > h + BLAST) this.knockedOut();
   }
 
   knockedOut() {
     this.stocks = this.stocks > 1 ? this.stocks - 1 : STOCKS;      // (back to full for now; real match rules come with combat)
     this.drawStocks();
-    this.player.setPosition(STAGE.respawn.x, STAGE.respawn.y);
+    this.player.setPosition(Math.floor(this.arena.w / 2), 10);
     this.player.setVelocity(0, 0);
   }
 }

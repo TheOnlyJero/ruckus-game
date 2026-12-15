@@ -17,7 +17,7 @@ On GitHub Pages it runs straight from the `main` branch.
 - `src/character/`: the live stickman rig, poses and animator (see `docs/ANIMATION.md`)
 - `tools/pose-lab.html`: preview every pose
 - `src/levels/arena.js`: the stage (platforms, blast zones, spawns)
-- `tools/world/make_background.py`: draws the test chamber: white tile background, walls and (shaded) floor
+- `tools/world/make_background.py`: draws the white chamber tile and the shaded floor tile
 - `tools/ui/make_ui.py`: draws every control sprite pixel by pixel (edit and rerun)
 - `assets/`: sprites used by the game
 - `vendor/`: Phaser (vendored so the game has no CDN dependency)
