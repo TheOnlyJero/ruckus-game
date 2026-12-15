@@ -35,11 +35,11 @@ export class YoYo {
       let px = hx, py = hy;                                                              // a curve: the string hangs in a slack arc and pulls straight when it is tight
       for (let i = 1; i <= 14; i++) {
         const u = i / 14, x = hx + (this.x - hx) * u, y = hy + (this.y - hy) * u + Math.sin(u * Math.PI) * sag;
-        g.lineStyle(1, 0x3a3347, 1).lineBetween(Math.round(px), Math.round(py) + 1, Math.round(x), Math.round(y) + 1);
-        g.lineStyle(1, 0xf4ecd8, 1).lineBetween(Math.round(px), Math.round(py), Math.round(x), Math.round(y));
+        g.lineStyle(1, 0x0c0c14, 1).lineBetween(Math.round(px), Math.round(py) + 1, Math.round(x), Math.round(y) + 1);
+        g.lineStyle(1, 0x2b2b3a, 1).lineBetween(Math.round(px), Math.round(py), Math.round(x), Math.round(y));
         px = x; py = y;
       }
-      g.fillStyle(0xf4ecd8, 1).fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 3);      // the loop round his finger
+      g.fillStyle(0x2b2b3a, 1).fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 3);      // the loop round his finger
     }
   }
   /** back to the hand: ready again soon */
