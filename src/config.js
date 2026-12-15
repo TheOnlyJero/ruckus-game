@@ -40,3 +40,14 @@ export const TOUCH = {
 // UI_CSS_PX = how big one control art pixel should look on screen, in CSS px. Independent of the world zoom.
 export const UI_CSS_PX = 2.25;
 export const STOCKS = 3;
+
+// Combat. Knockback speed = base + growth x damage %, so the more damaged a fighter is, the further a hit sends them.
+export const COMBAT = {
+  knockBase: 90 * UNITS, knockGrowth: 3.0 * UNITS,
+  stunBase: 0.12, stunPerSpeed: 0.0007,        // seconds of hit-stun = base + speed x this
+  comboWindow: 1.3,                           // seconds after a landed hit to keep the chain alive
+  comboSpeedUp: 0.05, comboSpeedMin: 0.72,    // each combo hit makes the next punch this much faster (down to the minimum)
+  comboDamageUp: 0.1,                         // each combo hit adds this much damage to the next one
+  finisherEvery: 5,                           // every 5th hit of a chain is an uppercut finisher
+  guardMove: 0.4,                             // walking speed multiplier while guarding
+};

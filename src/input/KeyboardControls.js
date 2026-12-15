@@ -1,11 +1,11 @@
 /**
- * Keyboard for PC: arrows or A/D to move, Space / W / Up to jump. Same data shape as TouchControls.
+ * Keyboard for PC: arrows or A/D to move, Space / W / Up to jump, J or X to punch, K or C to guard (hold). Same data shape as TouchControls.
  * Holding a direction starts as a walk and eases into a run, like pushing a stick further and further.
  */
 export class KeyboardControls {
   constructor(scene) {
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, up: K.UP, w: K.W, space: K.SPACE });
+    this.keys = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, up: K.UP, w: K.W, space: K.SPACE, hit: K.J, hit2: K.X, guard: K.K, guard2: K.C });
     this.dir = 0; this.ramp = 0; this.moveX = 0;
   }
   update(dt) {
@@ -21,4 +21,6 @@ export class KeyboardControls {
   }
   get jumpHeld() { const k = this.keys; return k.up.isDown || k.w.isDown || k.space.isDown; }
   get jumpPressed() { const k = this.keys; return [k.up, k.w, k.space].some((x) => Phaser.Input.Keyboard.JustDown(x)); }
+  get hitPressed() { const k = this.keys; return Phaser.Input.Keyboard.JustDown(k.hit) || Phaser.Input.Keyboard.JustDown(k.hit2); }
+  get guardHeld() { const k = this.keys; return k.guard.isDown || k.guard2.isDown; }
 }

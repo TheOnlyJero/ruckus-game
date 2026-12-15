@@ -46,8 +46,8 @@ export function solvePose(p) {
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
 export class StickmanRenderer {
-  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5 } = {}) {
-    this.cover = cover; this.thick = thick; this.headMul = headMul;
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS } = {}) {
+    this.colors = colors; this.cover = cover; this.thick = thick; this.headMul = headMul;
     this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
     this.cvFar = mk(); this.cvNear = mk(); this.cvHead = mk();
@@ -87,8 +87,8 @@ export class StickmanRenderer {
       let sf = 0, sn = 0, sh = 0;
       for (let j = 0; j < K; j++) { let i = ((y * K + j) * W + x * K) * 4 + 3; for (let m = 0; m < K; m++, i += 4) { sf += far[i]; sn += near[i]; sh += hd[i]; } }
       const p = (y * F + x) * 4;
-      if (sn >= need || sh >= needHead) { o[p] = COLORS.near[0]; o[p + 1] = COLORS.near[1]; o[p + 2] = COLORS.near[2]; o[p + 3] = 255; }
-      else if (sf >= need) { o[p] = COLORS.far[0]; o[p + 1] = COLORS.far[1]; o[p + 2] = COLORS.far[2]; o[p + 3] = 255; }
+      if (sn >= need || sh >= needHead) { o[p] = this.colors.near[0]; o[p + 1] = this.colors.near[1]; o[p + 2] = this.colors.near[2]; o[p + 3] = 255; }
+      else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
     return this.out;

@@ -69,6 +69,64 @@ sheet = Canvas(66, 33)
 for f, down in enumerate((False, True)): sheet.a[:, f * 33:(f + 1) * 33] = button(down).a
 sheet.save('btn.png')
 
+
+# ---------------- punch + guard buttons: 2 frames (up, pressed) of 33x33. Icons drawn from the references the user sent ----------------
+from PIL import ImageDraw
+def fist_mask():
+    """19x17 tilted fist: four knuckles stepping down to the right, three clean slits leaning '/', a thumb crease at the bottom left"""
+    W_, H_ = 19, 17
+    m = np.zeros((H_, W_), bool)
+    for k in range(4):                                       # knuckle caps: 3 wide, rounded, each 1 row lower than the one on its left
+        x0 = 3 + 4 * k; top = k
+        m[top, x0 + 1:x0 + 3] = True
+        m[top + 1:10, x0:x0 + 4] = True
+    left = [3, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 2]        # body, rows 2..16: left edge slides out toward the thumb
+    for i, y in enumerate(range(2, 17)):
+        right = 18 if y < 11 else 17 if y < 13 else 15 if y < 15 else 12
+        lx = left[i] if i < len(left) else 3
+        m[y, lx:right + 1] = True
+    m[16, :5] = False; m[15, :2] = False                         # round the bottom left
+    for k in range(3):                                       # slits: start in the gap between two knuckles, lean "/" (1 px left every 3 rows)
+        x_top = 6 + 4 * k
+        for y in range(k, 12):
+            x = x_top - max(0, y - (k + 1)) // 3
+            m[y, x] = False
+        m[k + 1, x_top + 1] = False if k < 3 else m[k + 1, x_top + 1]      # a notch between the knuckles
+    for x, y in [(0, 11), (1, 12), (2, 12), (3, 13), (4, 13), (5, 14)]: m[y, x] = False      # thumb crease
+    return m
+
+def shield_masks():
+    """15x17 shield: flat top with cut corners, straight sides, pointed bottom. rim (outer) / gap / solid centre, like the reference"""
+    hw = [4, 5, 6, 7, 7, 7, 7, 7, 7, 6, 6, 5, 4, 3, 2, 1, 0]
+    S = np.zeros((17, 15), bool)
+    for y, h in enumerate(hw): S[y, 7 - h:7 + h + 1] = True
+    def erode(a):
+        b = a.copy(); b[1:] &= a[:-1]; b[:-1] &= a[1:]; b[:, 1:] &= a[:, :-1]; b[:, :-1] &= a[:, 1:]
+        b[0] = False; b[-1] = False; b[:, 0] = False; b[:, -1] = False
+        return b
+    E1 = erode(S); E2 = erode(E1)
+    return S & ~E1, E2                                    # (white rim, white centre); the gap between them stays dark
+
+def icon_button(down, kind):
+    c = Canvas(33, 33)
+    c.disc(16, MID if down else LIGHT); c.disc(14, DARK if down else DEEP)
+    col = LIGHT if down else W; oy = 1 if down else 0
+    if kind == 'fist':
+        m = fist_mask()
+        for y in range(17):
+            for x in range(19):
+                if m[y, x]: c.put(7 + x, 8 + y + oy, col)
+    else:
+        rim, mid = shield_masks()
+        for y in range(17):
+            for x in range(15):
+                if rim[y, x] or mid[y, x]: c.put(9 + x, 8 + y + oy, col)
+    return c
+for kind, name in (('fist', 'punch.png'), ('shield', 'guard.png')):
+    sheet = Canvas(66, 33)
+    for f, down in enumerate((False, True)): sheet.a[:, f * 33:(f + 1) * 33] = icon_button(down, kind).a
+    sheet.save(name)
+
 # ---------------- title: RUCKUS, 5x7 pixel font ----------------
 F = {'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
      'U': ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],

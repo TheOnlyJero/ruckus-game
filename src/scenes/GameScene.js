@@ -4,9 +4,12 @@ import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
 import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Player } from '../entities/Player.js';
+import { Dummy } from '../entities/Dummy.js';
+import { pixelText } from '../ui/PixelText.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
+const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
 const T = 24;           // tile size
 
@@ -17,6 +20,7 @@ export class GameScene extends Phaser.Scene {
   preload() {
     this.load.image('title', 'assets/ui/title.png');
     for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
+    for (const n of FX_NAMES) for (let i = 0; i < 3; i++) this.load.image(`fx_${n}_${i}`, `assets/fx/fx_${n}_${i}.png`);
     for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
 
@@ -85,6 +89,9 @@ export class GameScene extends Phaser.Scene {
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     this.player = new Player(this, Math.floor(W / 2) - 80, this.standY);
     this.physics.add.collider(this.player, this.platforms);
+    this.dummy = new Dummy(this, Math.floor(W / 2) + 90, this.standY);
+    this.physics.add.collider(this.dummy, this.platforms);
+    this.lastCombo = 0;
     this.pips = [];
     this.drawStocks();
 
@@ -119,8 +126,51 @@ export class GameScene extends Phaser.Scene {
     }
     this.player.step([this.touch, this.keyboard], dt);
 
-    const { w, h } = this.arena, p = this.player;
+    const { w, h } = this.arena, p = this.player, d = this.dummy;
+    this.fight(p, d);
+    d.update(dt, p.x);
+    if (p.combo.count !== this.lastCombo) { this.lastCombo = p.combo.count; d.showCombo(p.combo.count); }
     if (p.x < -BLAST || p.x > w + BLAST || p.y < -BLAST - 50 || p.y > h + BLAST) this.knockedOut();
+    if (d.x < -BLAST || d.x > w + BLAST || d.y < -BLAST - 50 || d.y > h + BLAST) { d.reset(Math.floor(w / 2) + 90, 20); this.cameras.main.shake(120, 0.004); }
+  }
+
+  /** player's punch vs the dummy */
+  fight(p, d) {
+    const hb = p.hitbox();
+    if (!hb || d.lastHit === p.moveId) return;
+    const b = d.body;
+    if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
+    const m = p.move, dir = p.facing, mul = p.combo.damageMul;
+    const res = d.receive({ id: p.moveId, dmg: m.dmg * mul, dir, knock: m.knock });
+    const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round((hb.y + hb.h / 2));
+    if (res === 'hit') {
+      p.combo.landed();
+      const big = m.name === 'uppercut' || p.combo.count >= 4;
+      this.fx(big ? 'big' : m.name === 'jab' ? 'small' : 'slash', px, py, dir);
+      this.spark(px, py, [[255, 226, 96], [255, 150, 50]], 3 + Math.min(4, p.combo.count));
+      if (m.name === 'uppercut' || p.combo.count >= 4) this.cameras.main.shake(90, 0.003 + 0.0006 * Math.min(6, p.combo.count));
+    } else {
+      p.combo.blocked();
+      this.fx('block', px, py, dir);
+    }
+  }
+
+  /** manga-style impact burst: 3 frames (grow, peak, break up) at the hit point. 'slash' points the way the punch went. */
+  fx(name, x, y, dir) {
+    const img = this.add.image(x, y, `fx_${name}_0`).setDepth(72);
+    if (name === 'slash') { img.setOrigin(dir > 0 ? 0.75 : 0.25, 0.5); img.setFlipX(dir < 0); }
+    const seq = [[1, 70], [2, 80]];
+    let t = 0; for (const [f, ms] of seq) { t += ms; this.time.delayedCall(t - ms + (f === 1 ? 50 : 0), () => img.setTexture(`fx_${name}_${f}`)); }
+    this.time.delayedCall(50 + 70 + 80, () => img.destroy());
+  }
+
+  /** little burst of square sparks */
+  spark(x, y, cols, n) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = 7 + Math.random() * 9, c = cols[i % cols.length];
+      const r = this.add.rectangle(x, y, 2, 2, (c[0] << 16) | (c[1] << 8) | c[2]).setDepth(70);
+      this.tweens.add({ targets: r, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: 170, onComplete: () => r.destroy() });
+    }
   }
 
   knockedOut() {

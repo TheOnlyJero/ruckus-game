@@ -1,4 +1,4 @@
-import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose, smooth, approach, clamp } from './Poses.js';
+import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose, smooth, approach, clamp, GUARD, HURT } from './Poses.js';
 import { solvePose, StickmanRenderer } from './Rig.js';
 import { UNITS } from '../config.js';
 
@@ -24,9 +24,11 @@ export class StickmanAnimator {
     this.airGait = 0;    // which jump look: 0 = simple, 1 = running leap
     this.crouch = 0;     // landing squash, fades out
     this.vyBefore = 0; this.wasGround = true;
+    this.guardW = 0; this.hurtW = 0;   // 0..1: how far the guard / hurt look is blended in
   }
 
-  update(dt, { speed, vy, onGround }) {
+  /** move = { wind, hit, t:[windup, strike, recover] } with `at` seconds into it, or null. guard / hurt = true while that state is on. */
+  update(dt, { speed, vy, onGround, move = null, at = 0, guard = false, hurt = false }) {
     this.t += dt;
     // landing detection: remember how fast we were falling
     if (!onGround) this.vyBefore = vy;
@@ -52,7 +54,17 @@ export class StickmanAnimator {
     ground = lerpPose(ground, crouchPose, this.crouch);
     const s = clamp(vy / A.vyMax, -1, 1);
     const airP = lerpPose(simpleAir(s), runAir(s), this.airGait);
-    const final = lerpPose(ground, airP, this.air);
+    let final = lerpPose(ground, airP, this.air);
+    this.guardW = approach(this.guardW, guard ? 1 : 0, 18, dt);
+    this.hurtW = approach(this.hurtW, hurt ? 1 : 0, 22, dt);
+    if (this.guardW > 0.01) final = lerpPose(final, GUARD, this.guardW);
+    if (move) {                                                   // current pose -> windup -> strike -> back to the current pose
+      const [w, a, r] = move.t;
+      if (at < w) final = lerpPose(final, move.wind, smooth(0, w, at));
+      else if (at < w + a) final = lerpPose(move.wind, move.hit, smooth(0, a * 0.7, at - w));
+      else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
+    }
+    if (this.hurtW > 0.01) final = lerpPose(final, HURT, this.hurtW);
     return this.renderer.render(solvePose(final));
   }
 }

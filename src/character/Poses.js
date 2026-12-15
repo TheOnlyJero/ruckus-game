@@ -78,3 +78,19 @@ export function airPose(set, s) {
 }
 export const simpleAir = (s) => airPose(SIMPLE, s);
 export const runAir = (s) => airPose(RUNLEAP, s);
+
+// --- fighting poses (boxing stance: fists up, knees bent, a little forward lean) ---
+export const GUARD = pose({ lean: 0.2, headLean: 0.1, dx: 0.5, leg: [[0.5, 0.8], [-0.45, 0.55]], arm: [[1.25, 1.6], [1.0, 1.9]] });
+export const HURT = pose({ lean: -0.35, headLean: -0.25, leg: [[0.3, 0.6], [-0.4, 0.4]], arm: [[2.3, 0.3], [1.9, 0.4]] });
+
+// each attack = a windup pose and a strike pose; the animator blends current pose -> wind -> hit -> back
+export const ATTACK_POSES = {
+  jab:      { wind: pose({ lean: 0.12, headLean: 0.06, dx: 0.3, leg: [[0.5, 0.8], [-0.45, 0.55]], arm: [[0.4, 2.4], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.3, headLean: 0.08, dx: 2, leg: [[0.7, 1.0], [-0.65, 0.25]], arm: [[1.52, 0.0], [1.0, 1.9]] }) },
+  cross:    { wind: pose({ lean: -0.05, headLean: 0, dx: -0.5, leg: [[0.45, 0.8], [-0.5, 0.5]], arm: [[1.25, 1.6], [0.2, 2.5]] }),
+              hit:  pose({ lean: 0.4, headLean: 0.12, dx: 3, leg: [[0.85, 1.1], [-0.8, 0.1]], arm: [[1.25, 1.6], [1.52, 0.0]] }) },
+  hook:     { wind: pose({ lean: -0.15, headLean: -0.05, dx: -1, leg: [[0.4, 0.8], [-0.5, 0.5]], arm: [[-0.3, 1.2], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.3, headLean: 0.1, dx: 2.2, leg: [[0.6, 0.9], [-0.6, 0.3]], arm: [[1.4, 1.4], [1.0, 1.9]] }) },
+  uppercut: { wind: pose({ lean: 0.05, headLean: 0, leg: [[0.7, 1.5], [-0.4, 1.2]], arm: [[0.2, 0.5], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.1, headLean: 0.05, dx: 1.5, lift: 1, leg: [[0.5, 0.7], [-0.3, 0.2]], arm: [[2.0, 0.3], [1.0, 1.9]] }) },
+};
