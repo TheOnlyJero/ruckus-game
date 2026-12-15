@@ -1,8 +1,9 @@
 // Brains: they fill in the same pad a human has (moveX, moveY, jump, hit, guard), so a bot uses exactly the same moves as a player.
 class Pad {
-  constructor() { this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this.hitHeld = false; this.guardHeld = false; this._jump = false; this._hit = false; }
+  constructor() { this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this.hitHeld = false; this.guardHeld = false; this._jump = false; this._hit = false; this._special = false; }
   get jumpPressed() { const v = this._jump; this._jump = false; return v; }
   get hitPressed() { const v = this._hit; this._hit = false; return v; }
+  get specialPressed() { const v = this._special; this._special = false; return v; }
 }
 
 /** Standing target: raises its guard now and then (random), does nothing else. */
@@ -48,6 +49,11 @@ export class BotBrain extends Pad {
       this.modeUntil = this.t + (this.mode === 'attack' ? 0.7 + Math.random() * 0.8 : 0.3 + Math.random() * 0.4);
     }
 
+    // the item: lob the bomb from a distance now and then; when it has been blown off the side, a blast jump to get back
+    if (me.itemReady && me.item && !me.move) {
+      if (!grounded && me.y > arena.gy - 10 && (me.x < 20 || me.x > arena.w - 20) && !me.blastUsed) { this.moveY = -1; this.moveX = me.x < 20 ? 0.6 : -0.6; this._special = true; return; }
+      if (adx > 70 && adx < 210 && Math.abs(foe.y - me.y) < 60 && Math.random() < 0.004 + 0.01 * L) this._special = true;
+    }
     this.moveX = 0.07 * dir;                                                  // always face you
     if (this.t < this.guardUntil) { this.guardHeld = true; return; }
     if (this.mode === 'approach') this.moveX = dir * (adx > 150 ? 1 : 0.65);

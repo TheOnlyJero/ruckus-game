@@ -1,6 +1,7 @@
 import { pixelText } from '../ui/PixelText.js';
 import { BLAST } from '../levels/arena.js';
 import { Victory } from './Victory.js';
+import { itemFrameTexture } from '../items/Bomb.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY = [190, 196, 210];
 const pctColor = (p) => (p < 30 ? WHITE : p < 60 ? [255, 226, 96] : p < 100 ? [255, 150, 50] : RED);
@@ -39,7 +40,8 @@ export class Match {
       const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, 3)).setOrigin(o, 0).setDepth(60);
       const pips = [];
       for (let k = 0; k < f.stocks; k++) pips.push(s.add.image(left ? x + k * 11 : x - 9 - k * 11, 43, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
-      return { name, pct, pips, shown: -1, shake: 0 };
+      const it = f.item ? s.add.image(left ? x + 1 : x - 1, 54, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60) : null;      // the item: lit when it is ready, dim while it grows back
+      return { name, pct, pips, it, shown: -1, shake: 0 };
     });
   }
   updateHud(rdt) {
@@ -49,6 +51,7 @@ export class Match {
       h.shake = Math.max(0, h.shake - rdt);
       h.pct.y = 19 + (h.shake > 0 ? (Math.floor(h.shake * 40) % 2 ? -2 : 2) : 0);
       h.pips.forEach((pip, k) => pip.setAlpha(k < f.stocks ? 1 : 0.22));
+      if (h.it) h.it.setAlpha(f.itemReady ? 1 : 0.25);
     });
   }
 
@@ -164,7 +167,7 @@ export class Match {
   showResults() {
     const s = this.s; if (s.netSession) s.netSession.record = false;      // online: the win screen runs by itself on each side
     this.state = 'over'; this.koT = 0; s.setSlow(1);
-    this.hud.forEach((h) => { h.name.setVisible(false); h.pct.setVisible(false); h.pips.forEach((p) => p.setVisible(false)); });
+    this.hud.forEach((h) => { h.name.setVisible(false); h.pct.setVisible(false); h.pips.forEach((p) => p.setVisible(false)); if (h.it) h.it.setVisible(false); });
     this.f.forEach((f) => f.comboLabel.setVisible(false));
     this.vic = new Victory(s, this, this.winner);
     s.touch.show(false); s.touch.onTap = (fx, fy) => { if (this.koT > 0.8) this.vic.tap(fx, fy); };

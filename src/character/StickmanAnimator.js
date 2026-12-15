@@ -27,7 +27,7 @@ export class StickmanAnimator {
     this.guardW = 0; this.hurtW = 0; this.hurtPose = HURT;   // 0..1: how far the guard / hurt look is blended in
   }
 
-  /** move = { wind, hit, t:[windup, strike, recover] } with `at` seconds into it, or null. guard = true while the guard is up. hurt = a pose from HURT_POSES while in hit-stun (or false). */
+  /** move = { wind, hit, keys?, t:[windup, strike, recover] } (keys = optional poses between wind and hit) with `at` seconds into it, or null. guard = true while the guard is up. hurt = a pose from HURT_POSES while in hit-stun (or false). */
   update(dt, { speed, vy, onGround, move = null, at = 0, guard = false, hurt = false }) {
     this.t += dt;
     // landing detection: remember how fast we were falling
@@ -66,7 +66,10 @@ export class StickmanAnimator {
     if (move) {                                                   // current pose -> windup -> strike -> back to the current pose
       const [w, a, r] = move.t;
       if (at < w) final = lerpPose(final, move.wind, smooth(0, w, at));
-      else if (at < w + a) final = lerpPose(move.wind, move.hit, smooth(0, a * 0.7, at - w));
+      else if (at < w + a) {                                      // strike: wind -> hit, or through the extra poses in move.keys (a throw: lift -> cock -> release -> follow-through)
+        const ks = [move.wind, ...(move.keys || []), move.hit], p = clamp((at - w) / (a * 0.7), 0, 1) * (ks.length - 1), i = Math.min(Math.floor(p), ks.length - 2);
+        final = lerpPose(ks[i], ks[i + 1], smooth(0, 1, p - i));
+      }
       else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
     }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);

@@ -60,14 +60,16 @@ export class NetSession {
     wrap(scene.match, 'slow', (f, d) => ['slow', f, d]);
     wrap(scene.match, 'koBurst', (x, y) => ['koBurst', x, y]);
     wrap(scene, 'hitStop', (s) => ['hitStop', s]);
+    wrap(scene, 'boom', (x, y, k, sc) => ['boom', x, y, k, sc]);
   }
   /** the snapshot: both fighters and the state of the match */
   hostTick(scene) {
     const fs = scene.fighters.map((f) => [
       r1(f.x), r1(f.y), Math.round(f.body.velocity.x), Math.round(f.body.velocity.y), f.facing, (f.body.blocked.down || f.body.touching.down) ? 1 : 0,
       f.move ? f.move.name : 0, r2(f.moveAt), f.guarding ? 1 : 0, f.stun > 0 ? f.hurtKey || 'back' : 0, r1(f.percent), f.stocks, f.dead ? 1 : 0,
-      f.flash > 0 ? 1 : 0, r2(f.invuln), f.combo.count, f.locked ? 1 : 0, [f.stats.hits, Math.round(f.stats.dealt), f.stats.maxCombo],
+      f.flash > 0 ? 1 : 0, r2(f.invuln), f.combo.count, f.locked ? 1 : 0, [f.stats.hits, Math.round(f.stats.dealt), f.stats.maxCombo], f.itemReady ? 1 : 0,
     ]);
+    const bs = scene.bombs.map((b) => [b.id, r1(b.x), r1(b.y), b.kind === 'mine' ? 1 : 0, b.facing]);
     const m = scene.match, win = m.winner ? scene.fighters.indexOf(m.winner) : -1;
     if (m.state === 'over') this.record = false;           // the win screen runs by itself on each side
     // Messages cost: on the hosted relay snapshots go out at 30 per second (the guest smooths between them), and none at all
@@ -75,10 +77,10 @@ export class NetSession {
     const dt = Math.min(0.1, scene.game.loop.delta / 1000);
     this.snapT += dt; this.idleT += dt;
     if (this.slow && this.snapT < 0.03 && !this.evq.length) return;
-    const key = JSON.stringify([m.state, win, fs]);
+    const key = JSON.stringify([m.state, win, fs, bs]);
     if (key === this.lastSnap && !this.evq.length && this.idleT < 0.5) return;
     this.lastSnap = key; this.snapT = 0; this.idleT = 0;
-    const out = { k: 's', n: ++this.seq, m: m.state, w: win, f: fs };
+    const out = { k: 's', n: ++this.seq, m: m.state, w: win, f: fs, b: bs };
     if (this.evq.length) { out.e = this.evq; this.evq = []; }
     this.client.send(out);
   }
@@ -94,6 +96,7 @@ export class NetSession {
   applyLatest(scene) {
     const s = this.latest; if (!s || s.n === this.appliedSeq) return; this.appliedSeq = s.n;
     s.f.forEach((a, i) => scene.fighters[i].applySnap(a));
+    scene.syncBombs(s.b || []);
     scene.match.syncState(s.m, s.w);
   }
   /** replay a host event on this screen */
@@ -109,6 +112,7 @@ export class NetSession {
     else if (k === 'flash') scene.match.flash(...a);
     else if (k === 'slow') scene.match.slow(...a);
     else if (k === 'koBurst') scene.match.koBurst(...a);
+    else if (k === 'boom') scene.boom(...a);
   }
 
   /** leave the match: close the connection, go back to the normal full-screen arena */

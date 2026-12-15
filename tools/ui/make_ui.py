@@ -106,6 +106,17 @@ def shield_masks():
     E1 = erode(S); E2 = erode(E1)
     return S & ~E1, E2                                    # (white rim, white centre); the gap between them stays dark
 
+def bomb_mask():
+    """17x19 bomb: round body, cap, fuse and a spark, like the item (src/items). True = white"""
+    m = np.zeros((19, 17), bool)
+    for y in range(19):
+        for x in range(17):
+            if (x - 7.5) ** 2 / 7.6 ** 2 + (y - 12) ** 2 / 6.8 ** 2 <= 1: m[y, x] = True       # the body
+    m[4:7, 6:10] = True                                                                          # the cap
+    for k in range(4): m[3 - k // 2, 10 + k] = True                                              # the fuse, up and to the right
+    for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]: m[0 + dy + 1, 15 + dx - 1 + 1 - 1] = True    # the spark
+    return m
+
 def icon_button(down, kind):
     c = Canvas(33, 33)
     c.disc(16, MID if down else LIGHT); c.disc(14, DARK if down else DEEP)
@@ -115,13 +126,18 @@ def icon_button(down, kind):
         for y in range(19):
             for x in range(21):
                 if m[y, x]: c.put(6 + x, 7 + y + oy, col)
+    elif kind == 'bomb':
+        m = bomb_mask()
+        for y in range(19):
+            for x in range(17):
+                if m[y, x]: c.put(8 + x, 7 + y + oy, col)
     else:
         rim, mid = shield_masks()
         for y in range(17):
             for x in range(15):
                 if rim[y, x] or mid[y, x]: c.put(9 + x, 8 + y + oy, col)
     return c
-for kind, name in (('fist', 'punch.png'), ('shield', 'guard.png')):
+for kind, name in (('fist', 'punch.png'), ('shield', 'guard.png'), ('bomb', 'special.png')):
     sheet = Canvas(66, 33)
     for f, down in enumerate((False, True)): sheet.a[:, f * 33:(f + 1) * 33] = icon_button(down, kind).a
     sheet.save(name)

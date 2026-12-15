@@ -95,6 +95,20 @@ export const SOUNDS = {
     tone({ at: 0.05, shape: 5, curve: 0.5, f: 780, sus: 0.04, rel: 0.09, vol: 0.8 }),
   ] },
   color: { gain: 0.55, gap: 0.08, layers: [tone({ shape: 1, f: 400, to: 800, att: 0.003, sus: 0.03, rel: 0.06 })] },
+  // ---- the bomb: the blast (a low boom with a crackle), setting a mine down, and the blast jump's whoomph
+  boom: { gain: 1, gap: 0.05, layers: [
+    tone({ f: 90, to: 28, att: 0.002, sus: 0.06, rel: 0.5, vol: 1.4 }),
+    tone({ shape: 4, f: 500, att: 0.002, sus: 0.05, rel: 0.4, filter: 1800, noise: 0.3, vol: 1 }),
+    tone({ shape: 4, f: 1500, at: 0.02, rel: 0.2, filter: -1800, vol: 0.5 }),
+  ] },
+  bombSet: { gain: 0.6, gap: 0.1, layers: [
+    tone({ f: 240, to: 110, rel: 0.07, vol: 0.9 }),
+    tone({ shape: 5, curve: 0.3, f: 900, to: 700, at: 0.07, rel: 0.04, vol: 0.4 }),
+  ] },
+  blastJump: { gain: 0.8, gap: 0.1, layers: [
+    tone({ f: 70, to: 220, att: 0.004, sus: 0.05, rel: 0.25, vol: 1 }),
+    tone({ shape: 4, f: 600, att: 0.01, sus: 0.05, rel: 0.25, filter: 1500, noise: 0.2, vol: 0.8 }),
+  ] },
 };
 
 /** one rendering of a sound (a Float32Array at SAMPLE_RATE). Every call is slightly different (the pitch of each layer varies a little). */

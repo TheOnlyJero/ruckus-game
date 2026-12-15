@@ -1,4 +1,5 @@
 import { stampHat } from '../cosmetics/hats.js';
+import { stampItem } from '../items/items.js';
 
 // RUCKUS stickman rig. Everything is measured in DESIGN UNITS (the 64x64 design from character.py)
 // and drawn at a smaller pixel scale. Angles are measured from "straight down"; + = toward the way he faces.
@@ -48,9 +49,10 @@ export function solvePose(p) {
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
 export class StickmanRenderer {
-  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS, hat = null } = {}) {
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS, hat = null, item = null } = {}) {
     this.colors = colors; this.cover = cover; this.thick = thick; this.headMul = headMul;
     this.hat = hat;      // an entry of HATS (src/cosmetics/hats.js) or null
+    this.item = item; this.itemFrame = 0; this.itemHeld = false;      // an entry of ITEMS (src/items/items.js) or null. Carried on the back; itemHeld = in the near hand (throwing). itemFrame picks the flicker frame
     this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
     this.cvFar = mk(); this.cvNear = mk(); this.cvHead = mk();
@@ -68,6 +70,20 @@ export class StickmanRenderer {
   stroke(ctx, pts, w) {
     ctx.lineWidth = w * this.thick * this.S * this.K; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); pts.forEach((q, i) => { const m = this.map(q); i ? ctx.lineTo(m[0], m[1]) : ctx.moveTo(m[0], m[1]); }); ctx.stroke();
+  }
+
+  /**
+   * the item: carried ON THE BACK (the middle of the back, behind the torso), or in the near hand while thrown (itemHeld).
+   * On the back it sits behind him on whichever side he faces away from: the head turn tells us how: side view = out behind his back, facing us = straight behind the torso,
+   * facing away = in front of the torso (that is his back to us).
+   */
+  stampItem(J) {
+    const K = this.K, sc = this.S * this.headMul, it = this.item;
+    if (this.itemHeld) { const hd = this.map(J.arms[0].hand); stampItem(this.out, it, hd[0] / K + it.hold[0] * sc, hd[1] / K + it.hold[1] * sc, sc, this.itemFrame); return; }
+    let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;      // along the torso, hip -> shoulder
+    const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = (DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
+    const b = this.map([J.hip[0] + ux * up - nx * out, J.hip[1] + uy * up - ny * out]);
+    stampItem(this.out, it, b[0] / K, b[1] / K, sc, this.itemFrame, turn >= 0);
   }
 
   render(J) {
@@ -94,6 +110,7 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
+    if (this.item) this.stampItem(J);      // the item goes on the back (or in the hand), under the hat
     if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }

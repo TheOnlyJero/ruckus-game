@@ -55,7 +55,7 @@ export class Victory {
     const SCALE = this.S = Math.min(4.6, Math.max(2.6, (H - 66) / 50)), FRAME = this.F = Math.round(SCALE * 80), FEET = this.FEET = Math.round(SCALE * 73.75);      // as big as the screen allows
 
     // --- the winner (its own big renderer on the same skeleton and colours) ---
-    this.rend = new StickmanRenderer({ size: FRAME, scale: SCALE, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: winner.colors, hat: winner.hat });
+    this.rend = new StickmanRenderer({ size: FRAME, scale: SCALE, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: winner.colors, hat: winner.hat, item: winner.item || null });
     this.tex = fresh(scene, 'vic_actor', FRAME, FRAME);
     this.cx = cx; this.feetY = feetY;
     this.actor = add(scene.add.image(cx, feetY - (FEET - FRAME / 2), 'vic_actor').setDepth(D + 5));

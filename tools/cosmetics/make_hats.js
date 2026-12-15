@@ -46,6 +46,8 @@ class Canvas {
       for (let s = 0; s <= n; s++) { const t = s / n; this.dot(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, col); }
     }
   }
+  /** a hand-drawn sprite: one string per row, a letter per pixel ('.' = clear, a key of `pal` = a colour), centred on the head, its top row at y = y0 */
+  pix(rows, pal, y0) { rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') this.dot(i - r.length / 2 + 0.5, y0 + j + 0.5, pal[ch]); })); }
   /** keep only the pixels that are already painted (used for stripes and details on a shape) */
   over(test, col, mask = null) { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = i + 0.5 - OX, y = j + 0.5 - OY; if (test(x, y) && (this.b.px[j * W + i] >>> 24) > 127 && (!mask || mask(x, y))) this.b.px[j * W + i] = col; } }
 }
@@ -54,7 +56,7 @@ class Canvas {
 const HATS = [];
 // lift: how many pixels higher the hat sits than the drawing says (the head circle is only 10 px, so a hat that is meant to sit ON the head has to be raised)
 const LIFT = { cap: 2, hardhat: 3, chef: 2, cowboy: 3, pirate: 3, kasa: 3, military: 3 };
-const hat = (id, name, rarity, outline, draw) => HATS.push({ id, name, rarity, outline, draw, lift: LIFT[id] || 0 });
+const hat = (id, name, rarity, outline, draw, raw = false) => HATS.push({ id, name, rarity, outline, draw, lift: LIFT[id] || 0, raw });      // raw: drawn pixel by pixel, no automatic outline
 
 hat('cap', 'BASEBALL CAP', 'COMMON', [18, 26, 70], (c, v) => {
   const blue = ramp([44, 92, 178]), white = ramp([240, 244, 250]), red = ramp([208, 56, 56]);
@@ -178,6 +180,29 @@ hat('kasa', 'STRAW KASA', 'EPIC', [96, 62, 24], (c, v) => {
   c.over(rect(-hw, 1.2, hw, 1.9), s[2], (x, y) => y > 1.1);                                 // the underside of the rim
 });
 
+// Round glasses (reference: a glossy dark round frame, clear lenses, thin arms). Worn at EYE level, not on top: no lift.
+// Drawn by hand, pixel by pixel (the little shapes only come out clean that way), with no automatic outline: the frame is a dark blue-grey with a lit top left and a shaded bottom right,
+// so it still shows up on the black stickman. The lenses are clear (the head shows through) with a white / cyan glint.
+const SPECS_PAL = { K: C(58, 60, 96), L: C(132, 136, 182), D: C(26, 26, 48), G: C(255, 255, 255), C: C(170, 236, 255) };
+const SPECS = {
+  front: ['..LKK...LKK..',
+          'KLG..KKLG..KK',
+          '.KC..K.KC..K.',
+          '.K...D.K...D.',
+          '..KDD...KDD..'],
+  side:  ['........LK',
+          'KKKKKKKKGK',
+          'K......K.K',
+          'K......K.D',
+          '........KD'],
+  back:  ['.............',
+          '.KK.......KK.',
+          '.K.........K.',
+          '.D.........D.',
+          '.............'],
+};
+hat('specs', 'ROUND SPECS', 'EPIC', [10, 10, 26], (c, v) => c.pix(SPECS[v], SPECS_PAL, -3), true);
+
 hat('military', 'ARMY HELMET', 'COMMON', [24, 36, 14], (c, v) => {
   const o = ramp([100, 126, 62]), rim = ramp([70, 92, 42]);
   const dm = and(ell(0, -1.6, 6.5, 5.5), (x, y) => y <= 1.3);
@@ -207,7 +232,7 @@ function view(h, name) {
   const c = new Canvas(); h.draw(c, name);
   const bb = P.bounds(c.b);
   let b = P.crop(c.b, bb.x, bb.y, bb.w, bb.h), ax = OX - bb.x, ay = OY - bb.y;
-  b = P.outline(b, P.rgb(...mix(h.outline, [6, 4, 10], 0.6))); ax += 1; ay += 1 + h.lift;      // outlines are the hat's darkest colour, pushed nearly to black
+  if (h.raw) ay += h.lift; else { b = P.outline(b, P.rgb(...mix(h.outline, [6, 4, 10], 0.6))); ax += 1; ay += 1 + h.lift; }      // outlines are the hat's darkest colour, pushed nearly to black
   return { b, ax, ay };
 }
 // In-between view: each row is the average of the two views' extents; the left half of it is sampled from `L`, the right half from `R`.

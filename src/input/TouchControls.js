@@ -5,7 +5,7 @@ import { TOUCH, UI_CSS_PX } from '../config.js';
  * The game world can zoom however it likes; the controls keep one fixed on-screen size,
  * drawn at a whole number of device pixels per art pixel so they stay pixel-perfect.
  *
- * Floating joystick (left half) + jump, punch and guard buttons (right half). Every finger is tracked by pointer id,
+ * Floating joystick (left half) + jump, punch, guard and special (the item) buttons (right half). Every finger is tracked by pointer id,
  * so both work at the same time. Reads as plain data: moveX (-1..1), jumpHeld, jumpPressed (one frame).
  * Art-pixel sizes: stick base 49 (centre 24), knob 23 (centre 11), button 33 (centre 16).
  */
@@ -14,15 +14,16 @@ const load = (src) => new Promise((res) => { const i = new Image(); i.onload = (
 /** one player's controls: the stick, the three buttons and the fingers that hold them. Reads as the same plain data a keyboard or a bot gives. */
 class Pad {
   constructor() {
-    this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this._jumpPressed = false; this._hitPressed = false; this.guardHeld = false;
-    this.stickId = null; this.buttonId = null; this.hitId = null; this.guardId = null;
+    this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this._jumpPressed = false; this._hitPressed = false; this._specialPressed = false; this.guardHeld = false;
+    this.stickId = null; this.buttonId = null; this.hitId = null; this.guardId = null; this.specialId = null;
     this.origin = { x: 0, y: 0 }; this.knobAt = { x: 0, y: 0 }; this.rest = { x: 0, y: 0 };
-    this.btnPos = { x: 0, y: 0 }; this.hitPos = { x: 0, y: 0 }; this.guardPos = { x: 0, y: 0 };
+    this.btnPos = { x: 0, y: 0 }; this.hitPos = { x: 0, y: 0 }; this.guardPos = { x: 0, y: 0 }; this.specialPos = { x: 0, y: 0 };
   }
   get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }
   get hitHeld() { return this.hitId !== null; }
   get hitPressed() { const v = this._hitPressed; this._hitPressed = false; return v; }
-  get ids() { return [this.stickId, this.buttonId, this.hitId, this.guardId]; }
+  get specialPressed() { const v = this._specialPressed; this._specialPressed = false; return v; }
+  get ids() { return [this.stickId, this.buttonId, this.hitId, this.guardId, this.specialId]; }
 }
 
 export class TouchControls {
@@ -37,8 +38,8 @@ export class TouchControls {
     document.body.appendChild(c);
     this.ctx = c.getContext('2d');
 
-    Promise.all([load('assets/ui/stick_base.png'), load('assets/ui/stick_knob.png'), load('assets/ui/btn.png'), load('assets/ui/punch.png'), load('assets/ui/guard.png')]).then(([b, k, bt, pu, gu]) => {
-      this.img = { base: b, knob: k, btn: bt, hit: pu, guard: gu }; this.ready = true; this.layout();
+    Promise.all([load('assets/ui/stick_base.png'), load('assets/ui/stick_knob.png'), load('assets/ui/btn.png'), load('assets/ui/punch.png'), load('assets/ui/guard.png'), load('assets/ui/special.png')]).then(([b, k, bt, pu, gu, sp]) => {
+      this.img = { base: b, knob: k, btn: bt, hit: pu, guard: gu, special: sp }; this.ready = true; this.layout();
     });
 
     c.addEventListener('pointerdown', (e) => { e.preventDefault(); c.setPointerCapture(e.pointerId); this.onDown(e); });
@@ -67,17 +68,18 @@ export class TouchControls {
     p.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: this.H - my - TOUCH.buttonRadius * s - 4 * s };
     p.hitPos = { x: p.btnPos.x - 38 * s, y: p.btnPos.y + 5 * s };       // punch: left of jump
     p.guardPos = { x: p.btnPos.x - 8 * s, y: p.btnPos.y - 38 * s };     // guard: above jump (hold)
+    p.specialPos = { x: p.btnPos.x - 46 * s, y: p.btnPos.y - 33 * s }; // special (the item): above punch, left of guard
     p.zone = { x0: 0, x1: this.W / 2 };
     // 2-player: the screen is split down the middle. Player 1 (left): stick at the left edge, buttons just left of the middle. Player 2 (right): stick just right
     // of the middle, buttons at the right edge. The sticks float under the thumb inside their own strip (zone) of the screen.
     const q = this.pads[1];
     if (q) {
       p.btnPos = { x: Math.round(this.W * 0.37), y: p.btnPos.y };
-      p.hitPos = { x: p.btnPos.x - 38 * s, y: p.btnPos.y + 5 * s }; p.guardPos = { x: p.btnPos.x - 8 * s, y: p.btnPos.y - 38 * s };
+      p.hitPos = { x: p.btnPos.x - 38 * s, y: p.btnPos.y + 5 * s }; p.guardPos = { x: p.btnPos.x - 8 * s, y: p.btnPos.y - 38 * s }; p.specialPos = { x: p.btnPos.x - 46 * s, y: p.btnPos.y - 33 * s };
       p.zone = { x0: 0, x1: Math.round(this.W * 0.26) };
       q.rest = { x: Math.round(this.W * 0.64), y: p.rest.y };
       q.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: p.btnPos.y };
-      q.hitPos = { x: q.btnPos.x - 38 * s, y: q.btnPos.y + 5 * s }; q.guardPos = { x: q.btnPos.x - 8 * s, y: q.btnPos.y - 38 * s };
+      q.hitPos = { x: q.btnPos.x - 38 * s, y: q.btnPos.y + 5 * s }; q.guardPos = { x: q.btnPos.x - 8 * s, y: q.btnPos.y - 38 * s }; q.specialPos = { x: q.btnPos.x - 46 * s, y: q.btnPos.y - 33 * s };
       q.zone = { x0: Math.round(this.W * 0.5), x1: Math.round(this.W * 0.74) };
     }
     for (const pd of this.pads) if (pd.stickId === null) { pd.origin = { ...pd.rest }; pd.knobAt = { ...pd.rest }; }
@@ -100,6 +102,7 @@ export class TouchControls {
   get jumpPressed() { return this.pads[0].jumpPressed; }
   get hitHeld() { return this.pads[0].hitHeld; }
   get hitPressed() { return this.pads[0].hitPressed; }
+  get specialPressed() { return this.pads[0].specialPressed; }
 
   pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
 
@@ -121,12 +124,13 @@ export class TouchControls {
     };
     const pressNearest = () => {                           // the nearest free button under the finger
       const reach = (TOUCH.buttonRadius + (this.two ? TOUCH.buttonGrab + 8 : TOUCH.buttonGrab)) * s, d2 = (b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2, list = [];
-      for (const pad of this.pads) for (const [k, pos, id] of [['jump', pad.btnPos, pad.buttonId], ['hit', pad.hitPos, pad.hitId], ['guard', pad.guardPos, pad.guardId]]) if (id === null && d2(pos) <= reach * reach) list.push([k, pos, pad]);
+      for (const pad of this.pads) for (const [k, pos, id] of [['jump', pad.btnPos, pad.buttonId], ['hit', pad.hitPos, pad.hitId], ['guard', pad.guardPos, pad.guardId], ['special', pad.specialPos, pad.specialId]]) if (id === null && d2(pos) <= reach * reach) list.push([k, pos, pad]);
       list.sort((a, b) => d2(a[1]) - d2(b[1]));
       if (!list.length) return false;
       const [k, , pad] = list[0];
       if (k === 'jump') { pad.buttonId = e.pointerId; pad.jumpHeld = true; pad._jumpPressed = true; }
       else if (k === 'hit') { pad.hitId = e.pointerId; pad._hitPressed = true; }
+      else if (k === 'special') { pad.specialId = e.pointerId; pad._specialPressed = true; }
       else { pad.guardId = e.pointerId; pad.guardHeld = true; }
       this.draw();
       return true;
@@ -155,6 +159,7 @@ export class TouchControls {
       if (e.pointerId === pad.buttonId) { pad.buttonId = null; pad.jumpHeld = false; }
       if (e.pointerId === pad.hitId) pad.hitId = null;
       if (e.pointerId === pad.guardId) { pad.guardId = null; pad.guardHeld = false; }
+      if (e.pointerId === pad.specialId) pad.specialId = null;
     }
     this.draw();
   }
@@ -179,6 +184,7 @@ export class TouchControls {
       this.put(this.img.btn, 16, 16, p.btnPos.x, p.btnPos.y, p.jumpHeld ? 1 : 0.8, p.jumpHeld ? 33 : 0, 33);
       this.put(this.img.hit, 16, 16, p.hitPos.x, p.hitPos.y, p.hitId !== null ? 1 : 0.8, p.hitId !== null ? 33 : 0, 33);
       this.put(this.img.guard, 16, 16, p.guardPos.x, p.guardPos.y, p.guardHeld ? 1 : 0.8, p.guardHeld ? 33 : 0, 33);
+      this.put(this.img.special, 16, 16, p.specialPos.x, p.specialPos.y, p.specialId !== null ? 1 : 0.8, p.specialId !== null ? 33 : 0, 33);
     }
   }
 }

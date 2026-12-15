@@ -5,6 +5,7 @@ import { pixelText } from '../ui/PixelText.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { SKINS, savedSkin, saveSkin } from '../character/characters.js';
 import { HATS, RARITY_COLOR, savedHat, saveHat } from '../cosmetics/hats.js';
+import { ITEMS, savedItem, saveItem } from '../items/items.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings } from '../menu/settings.js';
@@ -28,7 +29,7 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const game = this.game;
     if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
-    this.st = game.settings; this.two = this.st.bot === 'p2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
+    this.st = game.settings; this.two = this.st.bot === 'p2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
@@ -36,7 +37,7 @@ export class LobbyScene extends Phaser.Scene {
     this.onResize = () => (this.going ? this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') : this.scene.restart());
     this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, tab: K.TAB, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
+    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, tab: K.TAB, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
     this.cameras.main.setScroll(0, 0);
 
     const W = this.W = this.scale.width, H = this.H = this.scale.height, gy = H - FLOOR_H;
@@ -46,7 +47,7 @@ export class LobbyScene extends Phaser.Scene {
     this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
     this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
 
-    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildPlayPanel(); this.buildHero();
+    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildItemPanel(); this.buildPlayPanel(); this.buildHero();
     this.refresh();
     // the stage previews are drawn by code; do the chosen one first and the rest a moment later, so the lobby opens at once
     this.thumbFor(this.st.stage);
@@ -71,7 +72,7 @@ export class LobbyScene extends Phaser.Scene {
   buildHeader() {
     this.label(M, 7, 'RUCKUS', GOLD, 3);
     this.label(M + 78, 12, 'LOBBY', GREY, 2, 0);
-    if (!('ontouchstart' in window)) this.label(Math.round(this.W / 2), 10, this.two ? '< > MAP   W S COLOR   H HAT   TAB P1/P2   B VS   ENTER PLAY' : '< > MAP   W S COLOR   H HAT   B VS   ENTER PLAY', GREY, 1, 0, 0.5);   // PC only
+    if (!('ontouchstart' in window)) this.label(Math.round(this.W / 2), 10, this.two ? '< > MAP   W S COLOR   H HAT   I ITEM   TAB P1/P2   B VS   ENTER PLAY' : '< > MAP   W S COLOR   H HAT   I ITEM   B VS   ENTER PLAY', GREY, 1, 0, 0.5);   // PC only
   }
 
   buildMapCard() {
@@ -106,6 +107,33 @@ export class LobbyScene extends Phaser.Scene {
     this.arrow(x + w - 23, y + 102, '>', () => this.setHat(1));
     this.hatName = this.label(x + w / 2, y + 110, 'NONE', WHITE, 1, 0, 0.5, 0.5);
     this.hatRarity = this.label(x + w / 2, y + 120, '', WHITE, 1, 0, 0.5, 0.5);
+  }
+
+  /** the item (secondary attack) card under the colour locker: a square tile with the item's picture, < name >, and its type. NONE = nothing in hand */
+  buildItemPanel() {
+    const w = 104, x = this.W - M - w, y = 30 + 126 + 6, h = Math.min(98, this.H - M - y), TILE = 48;
+    this.panel(x, y, w, h);
+    this.itemLbl = this.label(x + 9, y + 5, 'ITEM', GOLD);
+    const tx = x + Math.round((w - TILE) / 2) + 1, ty = y + 19;
+    this.add.rectangle(tx - 2, ty - 2, TILE + 4, TILE + 4, INK).setOrigin(0, 0).setDepth(61);
+    this.add.rectangle(tx, ty, TILE, TILE, 0x3a3566).setOrigin(0, 0).setDepth(62);
+    this.add.rectangle(tx, ty + TILE - 12, TILE, 12, 0x2a2548).setOrigin(0, 0).setDepth(62);                 // a darker floor to the tile
+    this.add.rectangle(tx, ty, TILE, 2, 0x5a52a0).setOrigin(0, 0).setDepth(62);                              // and a light top edge
+    this.itemIcon = this.add.image(tx + TILE / 2, ty + TILE / 2 + 1, '__DEFAULT').setDepth(63).setVisible(false);
+    this.itemNone = this.label(tx + TILE / 2, ty + TILE / 2, '-', GREY, 3, 0, 0.5, 0.5);
+    this.arrow(x + 7, ty + TILE / 2 - 8, '<', () => this.setItem(-1));
+    this.arrow(x + w - 23, ty + TILE / 2 - 8, '>', () => this.setItem(1));
+    this.hit(tx, ty, TILE, TILE, () => this.setItem(1));                                                      // tapping the tile goes to the next item
+    this.itemName = this.label(x + w / 2, ty + TILE + 9, 'NONE', WHITE, 2, 0, 0.5, 0.5);
+    this.itemKind = this.label(x + w / 2, ty + TILE + 21, '', GREY, 1, 0, 0.5, 0.5);
+  }
+  /** the picture on an item's tile: its icon sprite at 2x, made once */
+  itemIconFor(item) {
+    const key = `lobby_item_${item.id}`;
+    if (this.textures.exists(key)) return key;
+    const v = item.icon, Z = 2, tex = this.textures.createCanvas(key, v.w * Z, v.h * Z), c = tex.getContext();
+    for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const i = (y * v.w + x) * 4; if (v.px[i + 3] < 128) continue; c.fillStyle = `rgb(${v.px[i]},${v.px[i + 1]},${v.px[i + 2]})`; c.fillRect(x * Z, y * Z, Z, Z); }
+    tex.refresh(); return key;
   }
 
   buildPlayPanel() {
@@ -197,6 +225,7 @@ export class LobbyScene extends Phaser.Scene {
     this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
+      h.anim.renderer.item = this.items[h.i];
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
       h.tag.y = h.tagBase - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
@@ -207,6 +236,12 @@ export class LobbyScene extends Phaser.Scene {
     this.skinName.setTexture(pixelText(this, sk.name, WHITE, 2, 0));
     this.hatName.setTexture(pixelText(this, hat ? hat.name : 'NONE', hat ? RARITY_COLOR[hat.rarity] : WHITE, 1, 0));
     this.hatRarity.setTexture(pixelText(this, hat ? hat.rarity : '-', hat ? RARITY_COLOR[hat.rarity] : GREY, 1, 0));
+    const item = this.items[this.ed];
+    this.itemLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} ITEM` : 'ITEM', GOLD, 2, 2));
+    if (item) this.itemIcon.setTexture(this.itemIconFor(item)).setVisible(true); else this.itemIcon.setVisible(false);
+    this.itemNone.setVisible(!item);
+    this.itemName.setTexture(pixelText(this, item ? item.name : 'NONE', WHITE, 2, 0));
+    this.itemKind.setTexture(pixelText(this, item ? item.kind : '-', item ? GOLD : GREY, 1, 0));
   }
   setMap(d) {
     const i = (MAPS.findIndex((o) => o.id === this.st.stage) + d + MAPS.length) % MAPS.length;
@@ -226,6 +261,10 @@ export class LobbyScene extends Phaser.Scene {
     const e = this.ed, i = HATS.indexOf(this.hats[e]), n = HATS.length + 1, j = (i + 1 + d + n) % n;       // 0 = no hat, 1.. = the hats
     this.hats[e] = j === 0 ? null : HATS[j - 1]; saveHat(this.hats[e], e + 1); this.refresh(); this.drawActor(0); this.sfx.play('color');
   }
+  setItem(d) {
+    const e = this.ed, i = ITEMS.indexOf(this.items[e]), n = ITEMS.length + 1, j = (i + 1 + d + n) % n;       // 0 = no item, 1.. = the items
+    this.items[e] = j === 0 ? null : ITEMS[j - 1]; saveItem(this.items[e], e + 1); this.refresh(); this.drawActor(0); this.sfx.play('color');
+  }
   go() {
     if (this.going) return; this.going = true; this.sfx.play('select');
     const f = this.add.rectangle(0, 0, this.W, this.H, 0xffffff, 0).setOrigin(0, 0).setDepth(100);
@@ -238,7 +277,8 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   drawActor(dt) {
-    for (const h of this.heroes) { h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); h.tex.refresh(); }
+    const flame = Math.floor(this.time.now / 90) % 4;                                  // the bomb's fuse flickers
+    for (const h of this.heroes) { h.anim.renderer.itemFrame = flame; h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); h.tex.refresh(); }
   }
 
   update(time, delta) {
@@ -253,6 +293,7 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.tab)) this.pick(1 - this.ed);
     if (J(k.bot)) this.setBot(1);
     if (J(k.hat)) this.setHat(1);
+    if (J(k.item)) this.setItem(1);
     if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.go();
   }
 }

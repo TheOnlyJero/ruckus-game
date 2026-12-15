@@ -1,6 +1,7 @@
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
-import { MOVES } from '../combat/moves.js';
+import { MOVES, moveByName } from '../combat/moves.js';
+import { BOMB_MOVES } from '../items/bombMoves.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
 import { pixelText } from '../ui/PixelText.js';
@@ -11,21 +12,21 @@ const speedFor = (n) => {
   const w = 0.55;
   return n <= w ? (n / w) * PLAYER.walkSpeed : PLAYER.walkSpeed + ((n - w) / (1 - w)) * (PLAYER.runSpeed - PLAYER.walkSpeed);
 };
-const NEUTRAL = { moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, hitPressed: false, hitHeld: false, guardHeld: false };
+const NEUTRAL = { moveX: 0, moveY: 0, jumpHeld: false, jumpPressed: false, hitPressed: false, hitHeld: false, guardHeld: false, specialPressed: false };
 let UID = 0;
 
 /**
  * A fighter: the stickman with moves, guard, damage %, knockback, stocks. It reads only a list of pads
- * ({ moveX, moveY, jumpHeld, jumpPressed, hitPressed, hitHeld, guardHeld }), so a human (touch / keyboard) and a bot (src/ai/Brain.js)
+ * ({ moveX, moveY, jumpHeld, jumpPressed, hitPressed, hitHeld, guardHeld, specialPressed }), so a human (touch / keyboard) and a bot (src/ai/Brain.js)
  * drive it the same way and use exactly the same moves.
  */
 export class Fighter extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y, { name = 'P1', colors, facing = 1, character = DEFAULT_CHARACTER, hat = null } = {}) {
+  constructor(scene, x, y, { name = 'P1', colors, facing = 1, character = DEFAULT_CHARACTER, hat = null, item = null } = {}) {
     const F = CHARACTER.frame, key = `fighter_${++UID}`;
     const tex = scene.textures.createCanvas(key, F, F);
     super(scene, x, y, key);
     scene.add.existing(this); scene.physics.add.existing(this);
-    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.texKey = key; this.tex = tex;
+    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
     this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset((F - PLAYER.bodyW) / 2, CHARACTER.feetRow - PLAYER.bodyH);
     this.body.setGravityY(PLAYER.gravity);
@@ -34,6 +35,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.combo = new Combo(); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
     this.percent = 0; this.stun = 0; this.invuln = 0; this.flash = 0; this.hurtPose = HURT_POSES.back; this.lastHitBy = {};
     this.locked = false; this.dead = false; this.stocks = 3;
+    this.specialCd = 0; this.specialBuf = 0; this.blastUsed = false; this.spawned = true; this.itemReady = true;      // the item (a special move with a cooldown): itemReady = the bomb is on his back
     this.stats = { hits: 0, dealt: 0, maxCombo: 0 };
     this.comboLabel = scene.add.image(x, y, pixelText(scene, '2xHITS', [255, 226, 96])).setOrigin(0.5, 1).setDepth(55).setVisible(false); this.shownCombo = 0;
   }
@@ -41,9 +43,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** read the pads (always, so one-shot presses are used up), then act */
   step(inputs, dt) {
     if (this.puppet) { this.puppetStep(dt); return; }
-    let moveX = 0, moveY = 0, held = false, pressed = false, hitP = false, hitH = false, guardH = false;
+    let moveX = 0, moveY = 0, held = false, pressed = false, hitP = false, hitH = false, guardH = false, specialP = false;
     for (const c of inputs) {
-      hitP = c.hitPressed || hitP; hitH = c.hitHeld || hitH; guardH = c.guardHeld || guardH;
+      hitP = c.hitPressed || hitP; specialP = c.specialPressed || specialP; hitH = c.hitHeld || hitH; guardH = c.guardHeld || guardH;
       if (Math.abs(c.moveY || 0) > Math.abs(moveY)) moveY = c.moveY;
       if (Math.abs(c.moveX) > Math.abs(moveX)) moveX = c.moveX;
       held = held || c.jumpHeld; pressed = c.jumpPressed || pressed;
@@ -51,7 +53,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.dead) return;
     this.stun = Math.max(0, this.stun - dt); this.invuln = Math.max(0, this.invuln - dt); this.flash = Math.max(0, this.flash - dt);
     const hurt = this.stun > 0;
-    if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; }
+    if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; specialP = false; }
     if (hurt) { this.move = null; this.moveAt = 0; this.hitBuf = 0; this.buffered = 0; }
     const b = this.body, onGround = b.blocked.down || b.touching.down;
     // landing thud: the fall speed is remembered while in the air (the physics has already stopped the body when this runs)
@@ -70,6 +72,12 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       if (this.moveT >= T) this.move = null;
       else if (this.move.dive && onGround && this.moveAt > this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) this.endActive();      // the dive kick stops when you land
     }
+    // --- the special (the item): a button press is remembered a moment, then it starts as soon as nothing else is going on and the item is ready ---
+    this.specialCd = Math.max(0, this.specialCd - dt); this.specialBuf = specialP ? 0.15 : this.specialBuf - dt;
+    if (onGround) this.blastUsed = false;
+    if (!this.move && !hurt && this.item && this.specialBuf > 0 && this.specialCd <= 0) this.startSpecial(moveY, held, onGround);
+    if (this.move && this.move.special && !this.spawned && this.moveT / this.moveSpeed >= this.move.spawnAt) { this.spawned = true; this.specialCd = this.move.cooldown; this.scene.useSpecial(this, this.move.special, this.specialAim, moveX); }
+    this.itemReady = this.specialCd <= 0;
     this.guarding = guardH && !this.move && !hurt;
     if (!this.move && !this.guarding && this.hitBuf > 0) {            // start a hit: random, but the chain decides what it can be
       const down = moveY > 0.5, up = moveY < -0.5;
@@ -104,11 +112,25 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.setFlipX(this.facing < 0);
 
     // --- look ---
+    this.itemLook();
     const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);      // blinks while it cannot be hurt
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(b.top - 4));
+  }
+
+  /** the item's special starts. Stick up (or the jump button in the air) = blast jump (once per time in the air), down = drop it at the feet (or lob it down from the air), otherwise throw it */
+  startSpecial(moveY, held, onGround) {
+    const up = moveY < -0.5 || (!onGround && held), down = moveY > 0.5;
+    const m = up && !this.blastUsed ? BOMB_MOVES.bombblast : down && onGround ? BOMB_MOVES.bombdrop : BOMB_MOVES.bombthrow;
+    this.specialAim = m.special === 'throw' ? (up ? -1 : down ? 1 : 0) : 0;
+    this.move = m; this.moveT = 0; this.moveSpeed = 1; this.moveId++; this.hitBuf = 0; this.specialBuf = 0; this.lunged = true; this.spawned = false; this.guarding = false;
+  }
+  /** what the item looks like right now: on his back when it is ready, in his hand from the start of the move until it is thrown or placed, gone while it grows back */
+  itemLook() {
+    const r = this.animator.renderer, m = this.move, held = !!(m && m.special && this.moveAt < m.spawnAt);
+    r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.itemFrame = Math.floor(this.scene.time.now / 90) % 4;
   }
 
   /** a hit connects. hit = { id, dmg, dir (+1 / -1: the way the attacker faces), knock: { angle, mul }, reaction }. Returns 'hit', 'blocked' or 'none' (cannot be hurt right now). */
@@ -135,17 +157,19 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   applySnap(a) {
     const [x, y, vx, vy, facing, ground, mv, at, guard, hurt, pc, sk, dead, fl, iv, cc, lk, st] = a;
     this.tgt = { x, y }; this.vx = vx; this.vy = vy; this.facing = facing; this.ground = !!ground; this.mvName = mv; this.moveAt = at; this.guarding = !!guard; this.hurtKeyNow = hurt;
-    this.percent = pc; this.stocks = sk; this.flash = fl ? 0.05 : 0; this.invuln = iv; this.combo.count = cc; this.locked = !!lk; this.stats = { hits: st[0], dealt: st[1], maxCombo: st[2] };
+    this.itemReady = a[18] !== 0; this.percent = pc; this.stocks = sk; this.flash = fl ? 0.05 : 0; this.invuln = iv; this.combo.count = cc; this.locked = !!lk; this.stats = { hits: st[0], dealt: st[1], maxCombo: st[2] };
     if (dead && !this.dead) { this.dead = true; this.setVisible(false); this.comboLabel.setVisible(false); this.shownCombo = 0; }
     else if (!dead && this.dead) { this.dead = false; this.setVisible(true); this.setPosition(x, y); }
   }
   puppetStep(dt) {
     if (!this.tgt || this.dead) return;
+    this.move = this.mvName ? moveByName(this.mvName) : null;      // (only for the item's look: a puppet runs no moves)
+    this.itemLook();
     const dx = this.tgt.x - this.x, dy = this.tgt.y - this.y;
     if (Math.abs(dx) + Math.abs(dy) > 80) this.setPosition(this.tgt.x, this.tgt.y);                       // a respawn or a big jump: no gliding
     else { const k = Math.min(1, dt * 32 + 0.05); this.setPosition(this.x + dx * k, this.y + dy * k); }
     this.setFlipX(this.facing < 0);
-    const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? MOVES[this.mvName] : null, at: this.moveAt, guard: this.guarding, hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
+    const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? moveByName(this.mvName) : null, at: this.moveAt, guard: this.guarding, hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);
@@ -157,7 +181,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
   /** the hit area while a strike is on (null otherwise): { x, y, w, h } in world pixels */
   hitbox() {
-    const m = this.move; if (!m || this.dead) return null;
+    const m = this.move; if (!m || this.dead || !m.hitbox) return null;      // (the item's specials have no hitbox: their bomb does the hurting)
     const [w, a] = m.t;
     if (this.moveAt < w || this.moveAt >= w + a) return null;
     const hb = m.hitbox, feet = this.body.bottom, f = this.facing, x0 = this.x + f * hb.x0, x1 = this.x + f * hb.x1;
@@ -181,7 +205,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
-    this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.lastHitBy = {}; this.combo.blocked();
+    this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
   destroy(fromScene) { if (this.comboLabel) this.comboLabel.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

@@ -7,12 +7,13 @@ A 2D pixel-art stickman party fighter for phone and PC. Smash-style rules: damag
 
 ## What works today
 - **Fighting:** random jab / cross / kick / hook / roundhouse / uppercut chain with a growing combo, up / down / air / dive kicks, guard, hit-stop, screen shake and manga-style hit bursts. Hold jump to keep jumping.
-- **Characters:** a bone-rigged stickman with hand-built poses (walk, run, jump, hit reactions, guard, victory). 12 hat cosmetics, each with five views (front, side, back, two 3/4) that follow the head and pose.
+- **Characters:** a bone-rigged stickman with hand-built poses (walk, run, jump, hit reactions, guard, victory). 13 hat cosmetics, each with five views (front, side, back, two 3/4) that follow the head and pose.
+- **Items:** the secondary attack a fighter carries, like a Smash special (a fourth button: SPECIAL; keys L/V solo, T p1, P p2; touch bomb button above punch). First item: BOMB, carried on the back and in the hand while throwing. The lobby has an ITEM card (square icon tile, < > to pick, key I). In a match (`src/items/`, `Fighter.startSpecial`, `GameScene.useSpecial/explode/boom`): special = THROW (neutral lob, up = high lob, down = pitch at the floor), UP+special (or jump held in the air) = BLAST JUMP (once per airtime), DOWN+special on the ground = drop a MINE. The bomb (`Bomb.js`) bounces, goes off on contact / fuse / mine proximity; on the ground it makes the fire PILLAR (launches straight up), in the air the round BLAST (radial launch). The owner is never hurt. Cooldown 2.4 / 4 / 3 s (bomb leaves his back, the HUD icon under the stock pips dims). Poses are in `bombMoves.js` (the animator accepts extra `keys` poses). Explosion sheets are converted from the reference GIFs (`tools/items/make_explosions.py`, references in `tools/items/reference/`). Online: the host simulates bombs, the snapshot carries `b` and the item-ready flag, booms are events; the item id goes in hello/loadout. Bots lob bombs at range and blast-jump back onto the stage. Not yet tuned or played on a real device.
 - **Maps:** Chamber, Desert, Scorched (drawn in code).
 - **Menus:** a Fortnite-style lobby (map, colour, hat, opponent, big READY), match intro / KO / results with a win screen and Rematch / Back to Lobby.
 - **Opponents:** easy / normal / hard bots, a punching bag, a second human on the same screen, or an online friend.
 - **Audio:** ZzFX-synthesised sound effects, mute button.
-- **Controls:** touch (floating stick, jump / hit / guard) and keyboard; 2-player on one screen has two keyboard schemes (WASD+F/G/R and arrows+K/L/O) and a split-screen touch layout.
+- **Controls:** touch (floating stick, jump / hit / guard / special) and keyboard; 2-player on one screen has two keyboard schemes (WASD+F/G/R and arrows+K/L/O) and a split-screen touch layout.
 - **Online (new):** host or join a game from the lobby. Everyone sees every open game, with ones on your Wi-Fi marked NEAR.
 
 ## How online works

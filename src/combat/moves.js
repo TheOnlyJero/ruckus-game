@@ -1,5 +1,6 @@
 import { UNITS } from '../config.js';
 import { ATTACK_POSES } from '../character/Poses.js';
+import { BOMB_MOVES } from '../items/bombMoves.js';
 
 // One entry per punch. t = [windup, strike, recover] seconds. hitbox is relative to the fighter (x forward, y from the feet, up = negative).
 // knock = launch angle (radians above flat) and a strength multiplier. lunge = small step forward when the punch lands.
@@ -17,3 +18,5 @@ export const MOVES = {
   airkick:    { name: 'airkick',    ...ATTACK_POSES.airkick,    t: [0.06, 0.20, 0.12], dmg: 7,  hitbox: { x0: 4,  x1: 32, y0: -42, y1: -10 }, knock: { angle: 0.3,  mul: 1.0 },  lunge: 0,      fx: 'slash', reaction: 'fold' },
   dive:       { name: 'dive',       ...ATTACK_POSES.dive,       t: [0.07, 0.60, 0.15], dmg: 9,  hitbox: { x0: -6, x1: 18, y0: -8,  y1: 20 },  knock: { angle: -0.9, mul: 1.1 },  lunge: 0,      fx: 'big',   reaction: 'down', dive: true },
 };
+/** any move by name (the punches and kicks, and the items' specials): the online guest sees moves by name */
+export const moveByName = (n) => MOVES[n] || BOMB_MOVES[n] || null;
