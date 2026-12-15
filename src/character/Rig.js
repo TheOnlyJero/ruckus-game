@@ -46,13 +46,14 @@ export function solvePose(p) {
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
 export class StickmanRenderer {
-  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1 } = {}) {
-    this.thick = thick; this.headMul = headMul;
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5 } = {}) {
+    this.cover = cover; this.thick = thick; this.headMul = headMul;
     this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
-    this.cvFar = mk(); this.cvNear = mk();
+    this.cvFar = mk(); this.cvNear = mk(); this.cvHead = mk();
     this.cxFar = this.cvFar.getContext('2d', { willReadFrequently: true });
     this.cxNear = this.cvNear.getContext('2d', { willReadFrequently: true });
+    this.cxHead = this.cvHead.getContext('2d', { willReadFrequently: true });
     this.out = new ImageData(size, size);
   }
 
@@ -68,7 +69,7 @@ export class StickmanRenderer {
 
   render(J) {
     const D = DESIGN, { F, K } = this;
-    for (const cx of [this.cxFar, this.cxNear]) { cx.clearRect(0, 0, F * K, F * K); cx.strokeStyle = cx.fillStyle = '#fff'; }
+    for (const cx of [this.cxFar, this.cxNear, this.cxHead]) { cx.clearRect(0, 0, F * K, F * K); cx.strokeStyle = cx.fillStyle = '#fff'; }
     // far layer (grey): far leg, far arm
     this.stroke(this.cxFar, [J.legs[1].root, J.legs[1].knee, J.legs[1].foot], D.legW[1]);
     this.stroke(this.cxFar, [J.arms[1].root, J.arms[1].elbow, J.arms[1].hand], D.armW[1]);
@@ -78,15 +79,15 @@ export class StickmanRenderer {
     this.stroke(n, [J.hip, J.shoulder], D.torsoW);
     this.stroke(n, [J.arms[0].root, J.arms[0].elbow, J.arms[0].hand], D.armW[0]);
     this.stroke(n, [J.head, J.shoulder], D.neckW);
-    const h = this.map(J.head); n.beginPath(); n.arc(h[0], h[1], D.headR * this.headMul * this.S * K, 0, Math.PI * 2); n.fill();
+    const h = this.map(J.head), hc = this.cxHead; hc.beginPath(); hc.arc(h[0], h[1], D.headR * this.headMul * this.S * K, 0, Math.PI * 2); hc.fill();
 
-    const far = this.cxFar.getImageData(0, 0, F * K, F * K).data, near = this.cxNear.getImageData(0, 0, F * K, F * K).data;
-    const o = this.out.data, W = F * K, need = (K * K * 255) / 2;
+    const far = this.cxFar.getImageData(0, 0, F * K, F * K).data, near = this.cxNear.getImageData(0, 0, F * K, F * K).data, hd = this.cxHead.getImageData(0, 0, F * K, F * K).data;
+    const o = this.out.data, W = F * K, need = K * K * 255 * this.cover, needHead = K * K * 255 * 0.5;
     for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
-      let sf = 0, sn = 0;
-      for (let j = 0; j < K; j++) { let i = ((y * K + j) * W + x * K) * 4 + 3; for (let m = 0; m < K; m++, i += 4) { sf += far[i]; sn += near[i]; } }
+      let sf = 0, sn = 0, sh = 0;
+      for (let j = 0; j < K; j++) { let i = ((y * K + j) * W + x * K) * 4 + 3; for (let m = 0; m < K; m++, i += 4) { sf += far[i]; sn += near[i]; sh += hd[i]; } }
       const p = (y * F + x) * 4;
-      if (sn >= need) { o[p] = COLORS.near[0]; o[p + 1] = COLORS.near[1]; o[p + 2] = COLORS.near[2]; o[p + 3] = 255; }
+      if (sn >= need || sh >= needHead) { o[p] = COLORS.near[0]; o[p + 1] = COLORS.near[1]; o[p + 2] = COLORS.near[2]; o[p + 3] = 255; }
       else if (sf >= need) { o[p] = COLORS.far[0]; o[p + 1] = COLORS.far[1]; o[p + 2] = COLORS.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
