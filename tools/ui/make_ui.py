@@ -95,26 +95,29 @@ def fist_mask():
     return np.array([[ch == '#' for ch in row] for row in FIST])
 
 def shield_masks():
-    """15x17 shield: flat top with cut corners, straight sides, pointed bottom. rim (outer) / gap / solid centre, like the reference"""
-    hw = [4, 5, 6, 7, 7, 7, 7, 7, 7, 6, 6, 5, 4, 3, 2, 1, 0]
-    S = np.zeros((17, 15), bool)
-    for y, h in enumerate(hw): S[y, 7 - h:7 + h + 1] = True
+    """19x25 shield drawn from the reference: a peak in the middle of the top, shoulders that slope down to straight sides, a long taper to a point.
+    rim (outer line) / gap / solid centre. Returns (rim, centre) as bool arrays; the gap between them stays dark."""
+    hw = [1, 4, 7, 9] + [9] * 11 + [9, 8, 7, 6, 5, 4, 3, 2, 0]       # half width of each of the 25 rows (centre column 9)
+    S = np.zeros((25, 19), bool)
+    for y, h in enumerate(hw): S[y, 9 - h:9 + h + 1] = True
     def erode(a):
         b = a.copy(); b[1:] &= a[:-1]; b[:-1] &= a[1:]; b[:, 1:] &= a[:, :-1]; b[:, :-1] &= a[:, 1:]
         b[0] = False; b[-1] = False; b[:, 0] = False; b[:, -1] = False
         return b
     E1 = erode(S); E2 = erode(E1)
-    return S & ~E1, E2                                    # (white rim, white centre); the gap between them stays dark
+    return S & ~E1, E2
 
 def bomb_mask():
-    """17x19 bomb: round body, cap, fuse and a spark, like the item (src/items). True = white"""
-    m = np.zeros((19, 17), bool)
+    """21x19 bomb like the item (src/items): a big round body with a shine, a cap, a short fuse and a spark. True = white (centred in the button like the fist and the shield)"""
+    m = np.zeros((19, 21), bool)
     for y in range(19):
-        for x in range(17):
-            if (x - 7.5) ** 2 / 7.6 ** 2 + (y - 12) ** 2 / 6.8 ** 2 <= 1: m[y, x] = True       # the body
-    m[4:7, 6:10] = True                                                                          # the cap
-    for k in range(4): m[3 - k // 2, 10 + k] = True                                              # the fuse, up and to the right
-    for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]: m[0 + dy + 1, 15 + dx - 1 + 1 - 1] = True    # the spark
+        for x in range(21):
+            if (x - 9.5) ** 2 + (y - 11.5) ** 2 <= 7.4 ** 2: m[y, x] = True                  # the body
+    m[3:6, 8:13] = True                                                                      # the cap
+    m[5, 8:13] = False                                                                       # a dark seam between cap and body
+    for x, y in [(12, 2), (13, 2), (13, 1), (14, 1), (14, 0), (15, 0)]: m[y, x] = True       # the fuse, curling up and to the right
+    for x, y in [(17, 1), (18, 1), (19, 1), (18, 0), (18, 2)]: m[y, x] = True                # the spark (a plus)
+    for x, y in [(4, 11), (4, 12), (5, 10), (5, 9), (6, 8), (7, 8)]: m[y, x] = False         # the shine: a curve cut out of the upper left of the body
     return m
 
 def icon_button(down, kind):
@@ -129,13 +132,13 @@ def icon_button(down, kind):
     elif kind == 'bomb':
         m = bomb_mask()
         for y in range(19):
-            for x in range(17):
-                if m[y, x]: c.put(8 + x, 7 + y + oy, col)
+            for x in range(21):
+                if m[y, x]: c.put(6 + x, 7 + y + oy, col)
     else:
         rim, mid = shield_masks()
-        for y in range(17):
-            for x in range(15):
-                if rim[y, x] or mid[y, x]: c.put(9 + x, 8 + y + oy, col)
+        for y in range(25):
+            for x in range(19):
+                if rim[y, x] or mid[y, x]: c.put(7 + x, 4 + y + oy, col)
     return c
 for kind, name in (('fist', 'punch.png'), ('shield', 'guard.png'), ('bomb', 'special.png')):
     sheet = Canvas(66, 33)
