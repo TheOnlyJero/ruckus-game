@@ -1,3 +1,9 @@
 html, body { margin: 0; height: 100%; background: #0e0e14; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 #game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+/* landscape only: when the phone is upright, hide the game and its controls and ask to turn the phone */
+#rotate { display: none; position: fixed; inset: 0; z-index: 100; background: #0e0e14; color: #f4f6fa; flex-direction: column; align-items: center; justify-content: center; gap: 28px; font: 700 16px monospace; letter-spacing: 3px; }
+#rotate .phone { width: 64px; height: 108px; border: 6px solid #f4f6fa; border-radius: 10px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { #rotate { display: flex; } #game, canvas#ui { visibility: hidden; } }

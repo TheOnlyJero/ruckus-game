@@ -1,5 +1,6 @@
 import { CHARACTER, STOCKS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
+import { buildDesert } from '../levels/desert.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
@@ -13,14 +14,14 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     this.load.image('title', 'assets/ui/title.png');
-    for (const k of ['wall_tile', 'ground_tile', 'bg_desert']) this.load.image(k, `assets/world/${k}.png`);
+    for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
   }
 
   create() {
     const name = new URLSearchParams(location.search).get('stage');
     const st = STAGES[name] || STAGES[DEFAULT_STAGE];
     const W = this.scale.width, H = this.scale.height;
-    const gy = H - FLOOR_H;                 // ground top
+    const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
     this.cameras.main.setScroll(0, 0);
 
@@ -28,15 +29,15 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
 
-    if (st.look === 'image') {
-      // a painted stage, 480x270, bottom-aligned so its y=190 lines up with the floor. Wider screens: mirrored copies at the sides.
-      // The ground is part of the picture (no ground line), the floor itself is just an invisible solid.
-      if (H > 270) this.add.rectangle(0, 0, W, H - 270, st.sky).setOrigin(0, 0).setDepth(-21);
-      const x0 = Math.floor((W - 480) / 2);
-      for (let k = -Math.ceil(x0 / 480); k <= Math.ceil(x0 / 480); k++) {
-        this.add.image(x0 + k * 480, H, st.bg).setOrigin(0, 1).setDepth(-20).setFlipX(Math.abs(k) % 2 === 1);
-      }
-      this.addSolid(-300, gy, W + 600, FLOOR_H + 40);       // runs past the edges so you walk off the side (and lose a stock) instead of dropping
+    if (st.look === 'painted') {
+      // the whole stage is drawn by code at exactly the screen's size: no mirroring, nothing extra to see. The ground is part
+      // of the picture (no ground line); the floor itself is just an invisible solid.
+      const key = 'stage_live';
+      if (this.textures.exists(key)) this.textures.remove(key);
+      const tex = this.textures.createCanvas(key, W, H);
+      P.blit(buildDesert(W, H, gy), tex.getContext(), 0, 0); tex.refresh();
+      this.add.image(0, 0, key).setOrigin(0, 0).setDepth(-20);
+      this.addSolid(-300, gy, W + 600, H - gy + 40);        // runs past the edges so you walk off the side (and lose a stock) instead of dropping
     } else {
       // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
       const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);

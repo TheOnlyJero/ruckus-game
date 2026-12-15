@@ -4,8 +4,11 @@ import { GameScene } from './scenes/GameScene.js';
 // The arena IS the screen. The zoom is a whole number of DEVICE pixels (so every game pixel is an exact block of
 // screen pixels) and the game size is whatever that zoom needs to cover the whole screen, so there are no bars.
 // The room (walls, ceiling, floor) is built to the game size in GameScene, so nothing outside the arena is ever seen.
+// Landscape only: held upright, the phone shows a "rotate your phone" screen (see style.css) and the game is sized as if it were sideways.
+const isPortrait = () => window.innerHeight > window.innerWidth;
 const fit = () => {
-  const dpr = window.devicePixelRatio || 1, dw = window.innerWidth * dpr, dh = window.innerHeight * dpr;
+  const dpr = window.devicePixelRatio || 1, p = isPortrait();
+  const dw = (p ? window.innerHeight : window.innerWidth) * dpr, dh = (p ? window.innerWidth : window.innerHeight) * dpr;
   const z = Math.max(1, Math.floor(Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT) + 1e-6));
   return { zoom: z / dpr, w: Math.ceil(dw / z), h: Math.ceil(dh / z) };
 };
@@ -25,7 +28,8 @@ const game = new Phaser.Game({
   scene: [GameScene],
 });
 
-const resize = () => { const f = fit(); game.scale.resize(f.w, f.h); game.scale.setZoom(f.zoom); };
+const resize = () => { if (isPortrait()) return;   // keep the landscape game as it is while the phone is upright
+  const f = fit(); game.scale.resize(f.w, f.h); game.scale.setZoom(f.zoom); };
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 window.RUCKUS = game; // handy for debugging in the browser console
