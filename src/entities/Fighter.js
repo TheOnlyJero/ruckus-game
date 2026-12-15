@@ -1,7 +1,7 @@
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
 import { MOVES, moveByName } from '../combat/moves.js';
-import { BOMB_MOVES } from '../items/bombMoves.js';
+import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
 import { pixelText } from '../ui/PixelText.js';
@@ -123,8 +123,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** the item's special starts. Stick up (or the jump button in the air) = blast jump (once per time in the air), down = drop it at the feet (or lob it down from the air), otherwise throw it */
   startSpecial(moveY, held, onGround) {
     const up = moveY < -0.5 || (!onGround && held), down = moveY > 0.5;
-    const m = up && !this.blastUsed ? BOMB_MOVES.bombblast : down && onGround ? BOMB_MOVES.bombdrop : BOMB_MOVES.bombthrow;
-    this.specialAim = m.special === 'throw' ? (up ? -1 : down ? 1 : 0) : 0;
+    const set = ITEM_MOVES[this.item.id] || ITEM_MOVES.bomb;
+    const m = BOMB_MOVES[up && !this.blastUsed ? set.up : down && onGround ? set.down : set.throw];
+    this.specialAim = m.special.endsWith('throw') ? (up ? -1 : down ? 1 : 0) : 0;
     this.move = m; this.moveT = 0; this.moveSpeed = 1; this.moveId++; this.hitBuf = 0; this.specialBuf = 0; this.lunged = true; this.spawned = false; this.guarding = false;
   }
   /** what the item looks like right now: on his back when it is ready, in his hand from the start of the move until it is thrown or placed, gone while it grows back */

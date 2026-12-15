@@ -30,8 +30,14 @@ export const BOMB_POSES = {
   },
 };
 
+/** which move an item does for each stick direction (Fighter.startSpecial) */
+export const ITEM_MOVES = { bomb: { throw: 'bombthrow', up: 'bombblast', down: 'bombdrop' }, molotov: { throw: 'molothrow', up: 'molojump', down: 'molosmash' } };
 export const BOMB_MOVES = {
   bombthrow: { name: 'bombthrow', ...BOMB_POSES.throw, special: 'throw', spawnAt: BOMB_POSES.throw.t[0] + BOMB_POSES.throw.t[1] * 0.7 * 0.75, cooldown: 2.4 },     // (the release is the 4th of 5 poses of the strike, which runs for 70% of the strike time)
   bombblast: { name: 'bombblast', ...BOMB_POSES.blast, special: 'blast', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.0 },
+  // the molotov uses the same three poses: throw the bottle, a fire jump (it is smashed at his feet and the flames push him up), smash it down at his feet
+  molothrow: { name: 'molothrow', ...BOMB_POSES.throw, special: 'mthrow', spawnAt: BOMB_POSES.throw.t[0] + BOMB_POSES.throw.t[1] * 0.7 * 0.75, cooldown: 3.0 },
+  molojump: { name: 'molojump', ...BOMB_POSES.blast, special: 'mjump', spawnAt: BOMB_POSES.blast.t[0] + 0.02, cooldown: 4.5 },
+  molosmash: { name: 'molosmash', ...BOMB_POSES.drop, special: 'msmash', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.5 },
   bombdrop: { name: 'bombdrop', ...BOMB_POSES.drop, special: 'drop', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.0 },
 };

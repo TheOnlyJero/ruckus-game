@@ -17,6 +17,14 @@ const PAL = {
   G: [252, 223, 57],    // flame yellow
   H: [37, 34, 77],      // body, dark
   I: [143, 157, 184],   // body, between light and mid (smooths the step from the shine to the body)
+  // the molotov (sampled from the two bottle references): green glass in 3 tones, a cream label with a red band, a cork, a cloth rag and a grey smoke
+  J: [40, 62, 44],      // glass, dark
+  K: [78, 108, 66],     // glass, mid
+  L: [138, 176, 112],   // glass, light (the shine)
+  M: [232, 214, 176],   // label
+  N: [178, 130, 84],    // cork
+  O: [150, 148, 144],   // rag, light
+  Q: [92, 88, 92],      // rag, dark
 };
 
 // the flame at the end of the fuse: 5x5, three flickering frames ('.' = clear)
@@ -70,12 +78,62 @@ function bomb(R, f) {
   return { w: x1 - x0 + 1, h: y1 - y0 + 1, ax: +(cx - x0).toFixed(1), ay: +(cy - y0).toFixed(1), pal: Object.fromEntries([...used].map((c) => [c, PAL[c]])), rows };
 }
 
+/** a bottle lying at 45 degrees, neck up and to the right, a burning rag stuffed in it. S = size (1 = the held size). anchor = the middle of the body */
+function bottle(S, f) {
+  const s2 = Math.SQRT1_2, L = 19 * S, W = Math.ceil(L * 0.95 + 14 * S), H = Math.ceil(L * 0.95 + 14 * S);
+  const bx = 3 + 2 * S, by = H - 3 - 2 * S;                       // where the bottom of the bottle is
+  const g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const half = (u) => {                                            // half the width of the bottle at u (from the bottom): round base, straight body, shoulder, neck, lip
+    if (u < 0) return -1;
+    if (u < 2.6 * S) return Math.sqrt(Math.max(0, (2.5 * S) ** 2 - (2.6 * S - u) ** 2));
+    if (u < 9.4 * S) return 2.5 * S;
+    if (u < 12 * S) return 2.5 * S - (u - 9.4 * S) / (2.6 * S) * 1.4 * S;
+    if (u < 15.6 * S) return 1.1 * S;
+    if (u < 16.8 * S) return 1.5 * S;
+    return -1;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = x + 0.5 - bx, dy = y + 0.5 - by, u = (dx - dy) * s2, v = (dx + dy) * s2;      // u along the bottle, v across it (+ = the lower right side)
+    if (Math.abs(v) > half(u)) continue;
+    let c = v < -1.4 * S ? 'L' : v > 1.6 * S ? 'J' : 'K';                                        // light from the upper left
+    if (u > 3.6 * S && u < 7.8 * S && Math.abs(v) < 2.5 * S) c = u > 5.2 * S && u < 6.2 * S ? 'D' : 'M';       // the label: a cream band with a red stripe
+    if (u > 15.6 * S) c = 'N';                                                                    // the cork
+    g[y][x] = c;
+  }
+  const set = (x, y, ch) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = ch; };
+  const tip = (u, v) => [Math.round(bx + (u + v) * s2 - 0.5), Math.round(by + (v - u) * s2 - 0.5)];
+  // the rag: it comes out of the cork and hangs over to the right
+  const [rx, ry] = tip(16.4 * S, 0);
+  const rag = [[0, 0, 'O'], [1, 0, 'O'], [1, 1, 'Q'], [2, 1, 'O'], [2, 2, 'Q'], [3, 2, 'Q']].map(([i, j, ch]) => [rx + i, ry + j, ch]);
+  rag.forEach(([x, y, ch]) => set(x, y, ch));
+  // the flame on top of the rag
+  const sp = SPARK[f], ox = rx - 2 + Math.round(S), oy = ry - 3 - Math.round(S);
+  sp.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') set(ox + i, oy + j, ch); }));
+  const src = g.map((r) => r.slice());
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {                                       // dark outline round everything
+    if (src[y][x] !== '.') continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (src[y + dy] || [])[x + dx] && src[y + dy][x + dx] !== '.')) g[y][x] = 'A';
+  }
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y][x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const rows = g.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).join(''));
+  const used = new Set(rows.join('')); used.delete('.');
+  const cu = 6 * S, cx = bx + cu * s2, cy = by - cu * s2;                                          // the middle of the body
+  return { w: x1 - x0 + 1, h: y1 - y0 + 1, ax: +(cx - x0).toFixed(1), ay: +(cy - y0).toFixed(1), pal: Object.fromEntries([...used].map((c) => [c, PAL[c]])), rows };
+}
+
 const ITEMS = [
   {
     id: 'bomb', name: 'BOMB', kind: 'SPECIAL',
     icon: bomb(6.4, 0),
     hand: [0, 1, 0, 2].map((f) => bomb(3.9, f)),       // flame flicker: 4 steps (0 1 0 2)
     hold: [0, -3],                                     // where the body centre sits relative to the hand, in game pixels (the bomb rests on top of the fist)
+  },
+  {
+    id: 'molotov', name: 'MOLOTOV', kind: 'SPECIAL', backFlip: true, back: [9, 1],
+    icon: bottle(1.7, 0),
+    hand: [0, 1, 0, 2].map((f) => bottle(1, f)),
+    hold: [0, -3],
   },
 ];
 

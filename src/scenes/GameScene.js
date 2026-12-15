@@ -15,11 +15,15 @@ import { MOVES } from '../combat/moves.js';
 import { ITEMS, savedItem, itemById } from '../items/items.js';
 import { EXPLOSIONS } from '../items/explosions.js';
 import { Bomb } from '../items/Bomb.js';
+import { Bottle, FirePatch } from '../items/Molotov.js';
+import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
 const T = 24;           // tile size
+const JUMP_BLAST = 430; // how hard the blast jump / fire jump throws you up (the plain jump is 200): about 3x the height
+
 
 /** The arena is the whole screen: a closed white-tile room built to the game size. Fixed camera. */
 export class GameScene extends Phaser.Scene {
@@ -30,6 +34,7 @@ export class GameScene extends Phaser.Scene {
     for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
     for (const n of FX_NAMES) for (let i = 0; i < 3; i++) this.load.image(`fx_${n}_${i}`, `assets/fx/fx_${n}_${i}.png`);
     for (const [k, e] of Object.entries(EXPLOSIONS)) this.load.spritesheet('boom_' + k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the bomb's blast and fire pillar
+    for (const [k, e] of Object.entries({ fx_burst: MOLOTOV_FX.fire, fx_glass: MOLOTOV_FX.glass, fx_patch: MOLOTOV_FX.patch })) this.load.spritesheet(k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the molotov's break
     for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
 
@@ -105,11 +110,14 @@ export class GameScene extends Phaser.Scene {
     this.botSkinIx = lo ? lo.p2.skin : this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
     if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
     const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[0] });
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
     this.player = p1; this.bot = p2; this.fighters = [p1, p2];
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
-    this.bombs = []; this.bombId = 0;                                   // bombs in the world (the host simulates them, the guest shows them)
+    this.bombs = []; this.patches = []; this.bombId = 0;                                   // bombs in the world (the host simulates them, the guest shows them)
+    for (const [k, e, loop] of [['fx_burst', MOLOTOV_FX.fire, 0], ['fx_glass', MOLOTOV_FX.glass, 0], ['fx_patch', MOLOTOV_FX.patch, 1]]) {
+      const an = loop ? 'fx_patch_loop' : k + '_play'; if (!this.anims.exists(an)) this.anims.create({ key: an, frames: this.anims.generateFrameNumbers(k, { start: 0, end: e.frames - 1 }), frameRate: e.fps, repeat: loop ? -1 : 0 });
+    }
     for (const [k, e] of Object.entries(EXPLOSIONS)) if (!this.anims.exists('boom_' + k)) this.anims.create({ key: 'boom_' + k, frames: this.anims.generateFrameNumbers('boom_' + k, { start: 0, end: e.frames - 1 }), frameRate: e.fps, repeat: 0 });
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
     this.match = new Match(this, this.fighters, { client: this.guest });
@@ -155,6 +163,8 @@ export class GameScene extends Phaser.Scene {
     if (this.brain) this.brain.think(p2, p1, dt, this.arena);
     for (const b of this.bombs) b.update(dt);
     this.bombs = this.bombs.filter((b) => { if (b.dead) b.destroy(); return !b.dead; });
+    for (const p of this.patches) p.update(dt);
+    this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
     p1.step([this.touch, this.keyboard], dt);
     p2.step(this.two ? [this.keyboard2, this.touch.p2] : this.netSession ? [this.netSession.pad] : [this.brain], dt);
     if (this.match.fighting && !frozen) { this.resolve(p1, p2); this.resolve(p2, p1); }
@@ -175,6 +185,8 @@ export class GameScene extends Phaser.Scene {
     this.match.pressed = over && (hp || jp); this.match.lobbyKey = over && gp;
     n.sendInput(rdt, { x: Math.round(x * 100) / 100, y, j, h, g, jp: this.jpN, hp: this.hpN, sp: this.spN });
     for (const b of this.bombs) b.view(dt);
+    for (const p of this.patches) p.update(dt);
+    this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
     n.applyLatest(this);
     for (const f of this.fighters) f.step([], dt);
     this.fighters[0].showCombo(this.fighters[1].combo.count); this.fighters[1].showCombo(this.fighters[0].combo.count);
@@ -246,12 +258,64 @@ export class GameScene extends Phaser.Scene {
     } else if (kind === 'drop') {
       this.addBomb({ owner: f, x: f.x + dir * 6, y: f.body.bottom - 5, vx: 0, vy: 0, kind: 'mine', fuse: 4, facing: dir });
       this.sfx.play('bombSet', { x: f.x });
-    } else {                                                              // blast jump: a small blast at the feet throws him up (and a little sideways)
-      f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -340 * U); f.blastUsed = true;
+    } else if (kind === 'blast') {                                        // blast jump: a small blast at the feet throws him up (and a little sideways)
+      f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
       this.sfx.play('blastJump', { x: f.x });
       this.explode({ x: Math.round(f.x), y: Math.round(f.body.bottom), owner: f, kind: 'blastS', dmg: 6, radius: 24 });
+    } else if (kind === 'mthrow') {
+      const [vx, vy] = aim < 0 ? [110, -330] : aim > 0 ? [170, -40] : [240, -170];
+      this.addBottle({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, facing: dir });
+      this.sfx.play('whoosh', { x: f.x, rate: 0.75 });
+    } else if (kind === 'msmash') {                                       // smashed down in front of his feet: a burst and a patch of fire there
+      this.shatter({ x: Math.round(f.x + dir * 12), y: Math.round(f.body.bottom - 4), owner: f, target: null });
+    } else if (kind === 'mjump') {                                        // fire jump: smashed under his feet, the flames throw him up (as high as the bomb's blast jump)
+      const grounded = f.body.blocked.down || f.body.touching.down;
+      f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
+      this.shatter({ x: Math.round(f.x), y: Math.round(f.body.bottom - 4), owner: f, target: null, patch: grounded });
     }
   }
+  addBottle(o) { const b = new Bottle(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+
+  /** the bottle breaks (host): the glass and the fire burst, direct damage to whoever it hit, and a patch of fire on the floor under the break */
+  shatter({ x, y, owner = null, target = null, patch = true }) {
+    this.shatterFx(x, y);
+    if (target && !target.dead) {
+      const dir = target.x === x ? target.facing * -1 : Math.sign(target.x - x) || (owner ? owner.facing : 1);
+      const res = target.receive({ id: ++this.bombId + 2000, dmg: 7, dir, knock: { angle: 0.9, mul: 0.85 }, reaction: 'snap' });
+      if (res === 'hit') { if (owner) { owner.stats.hits++; owner.stats.dealt += 7; } this.spark(target.x, target.y - 8, [[255, 226, 96], [230, 104, 30]], 6); this.hitStop(0.06); this.cameras.main.shake(100, 0.004); }
+      else if (res === 'blocked') this.fx('block', Math.round(target.x - dir * 4), Math.round(target.y - 6), dir);
+    }
+    if (patch) this.addPatch(owner, x);
+  }
+  /** the look and sound of the bottle breaking only (the guest replays this from a host event) */
+  shatterFx(x, y) {
+    const F = MOLOTOV_FX.fire, Gl = MOLOTOV_FX.glass, gy = this.arena.gy;
+    const fire = this.add.sprite(Math.round(x), Math.min(gy, Math.round(y) + 22), 'fx_burst', 0).setOrigin(F.anchor[0] / F.frameW, F.anchor[1] / F.frameH).setDepth(68);
+    fire.play('fx_burst_play'); fire.once('animationcomplete', () => fire.destroy());
+    const gl = this.add.sprite(Math.round(x), Math.round(y), 'fx_glass', 0).setOrigin(Gl.anchor[0] / Gl.frameW, Gl.anchor[1] / Gl.frameH).setDepth(69);
+    gl.play('fx_glass_play'); gl.once('animationcomplete', () => gl.destroy());
+    this.sfx.play('glassBreak', { x });
+  }
+  addPatch(owner, x) {
+    const gy = this.arena.gy; x = Math.max(8, Math.min(this.arena.w - 8, x));
+    const p = new FirePatch(this, { id: ++this.bombId, owner, x }); this.patches.push(p);
+    if (this.patches.length > 4) this.patches.shift().destroy();          // never more than 4 burning at once
+    return p;
+  }
+  /** a fire patch's tick on a fighter standing in it: a little damage and a small hop */
+  burn(f, patch) {
+    const dir = Math.sign(f.x - patch.x) || f.facing * -1;
+    const res = f.receive({ id: ++this.bombId + 3000, dmg: 3, dir, knock: { angle: 1.25, mul: 0.45 }, reaction: 'snap' });
+    if (res === 'hit') { if (patch.owner) { patch.owner.stats.dealt += 3; } this.spark(f.x, f.y + 4, [[255, 216, 0], [210, 81, 15]], 4); this.sfx.play('fireCrackle', { x: f.x }); }
+  }
+
+  /** online guest: show the patches the host sent: [[id, x], ...] */
+  syncPatches(list) {
+    const seen = new Set();
+    for (const [id, x] of list) { seen.add(id); if (!this.patches.find((p) => p.id === id)) this.patches.push(new FirePatch(this, { id, x, sim: false })); }
+    this.patches = this.patches.filter((p) => { if (!seen.has(p.id)) { p.destroy(); return false; } return true; });
+  }
+
   addBomb(o) { const b = new Bomb(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
 
   /** an explosion (host): 'blast' = round, hits everything near it away from the middle; 'pillar' = a column of fire (the bomb went off on the ground) that launches straight up.
@@ -300,7 +364,7 @@ export class GameScene extends Phaser.Scene {
     for (const [id, x, y, mine, facing] of list) {
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = new Bomb(this, { id, x, y, kind: mine ? 'mine' : 'throw', sim: false, facing }); this.bombs.push(b); }
+      if (!b) { b = mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing }); this.bombs.push(b); }
       b.tx = x; b.ty = y; b.facing = facing;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });

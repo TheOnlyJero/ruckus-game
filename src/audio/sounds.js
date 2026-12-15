@@ -105,6 +105,22 @@ export const SOUNDS = {
     tone({ f: 240, to: 110, rel: 0.07, vol: 0.9 }),
     tone({ shape: 5, curve: 0.3, f: 900, to: 700, at: 0.07, rel: 0.04, vol: 0.4 }),
   ] },
+  glassBreak: { gain: 0.9, gap: 0.05, layers: [
+    tone({ shape: 4, f: 2600, att: 0.001, sus: 0.01, rel: 0.12, filter: -2200, noise: 0.5, vol: 1 }),
+    tone({ shape: 5, curve: 0.2, f: 4200, to: 2800, att: 0.001, rel: 0.05, vol: 0.5 }),
+    tone({ shape: 5, curve: 0.2, f: 3300, to: 2300, at: 0.04, rel: 0.05, vol: 0.4 }),
+    tone({ shape: 5, curve: 0.2, f: 5000, to: 3600, at: 0.09, rel: 0.04, vol: 0.3 }),
+    tone({ f: 150, to: 70, rel: 0.08, vol: 0.5 }),
+  ] },
+  fireStart: { gain: 0.7, gap: 0.08, layers: [
+    tone({ shape: 4, f: 300, att: 0.03, sus: 0.12, rel: 0.4, filter: 1400, noise: 0.5, vol: 1 }),
+    tone({ f: 110, to: 60, att: 0.02, sus: 0.05, rel: 0.3, vol: 0.7 }),
+  ] },
+  fireCrackle: { gain: 0.5, gap: 0.12, layers: [
+    tone({ shape: 4, f: 1800, rel: 0.015, filter: -2500, vol: 0.8 }),
+    tone({ shape: 4, f: 1400, at: 0.06, rel: 0.012, filter: -2500, vol: 0.6 }),
+    tone({ shape: 4, f: 2200, at: 0.11, rel: 0.012, filter: -2500, vol: 0.5 }),
+  ] },
   blastJump: { gain: 0.8, gap: 0.1, layers: [
     tone({ f: 70, to: 220, att: 0.004, sus: 0.05, rel: 0.25, vol: 1 }),
     tone({ shape: 4, f: 600, att: 0.01, sus: 0.05, rel: 0.25, filter: 1500, noise: 0.2, vol: 0.8 }),

@@ -83,7 +83,8 @@ export class StickmanRenderer {
     let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;      // along the torso, hip -> shoulder
     const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = (DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
     const b = this.map([J.hip[0] + ux * up - nx * out, J.hip[1] + uy * up - ny * out]);
-    stampItem(this.out, it, b[0] / K, b[1] / K, sc, this.itemFrame, turn >= 0);
+    const bk = it.back || [0, 0];      // an item that is long or tilted sits a little further back / higher so that it can be seen: [back, up] in sprite pixels
+    stampItem(this.out, it, Math.round(b[0] / K - bk[0] * sc * turn), Math.round(b[1] / K - bk[1] * sc), sc, this.itemFrame, turn >= 0, it.backFlip);
   }
 
   render(J) {

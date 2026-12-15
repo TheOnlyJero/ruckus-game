@@ -1,10 +1,11 @@
-"""Turns the two explosion GIFs in tools/items/reference/ into game sprite sheets (the palette is kept exactly as drawn).
+"""Turns the two explosion GIFs in tools/items/reference/ into game sprite sheets in the shared fire style (5 tones, see fire_sample).
 Writes assets/fx/bomb_blast.png, assets/fx/bomb_pillar.png (one row of equal frames, 1 sprite pixel = 1 game pixel) and src/items/explosions.js (what the game reads).
 Run: python3 tools/items/make_explosions.py
   bomb_blast  : the round shockwave (drawn on an ~8.9 px grid; the first 4 frames of the GIF are the lit bomb and are skipped)
   bomb_pillar : the grounded fire pillar that rolls into smoke (drawn on a 4 px grid, transparent background)
 """
-import json, os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageSequence
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -23,6 +24,25 @@ def sample(f, cell, cols, rows, is_bg):
             if not is_bg(c): op[i, j] = (c[0], c[1], c[2], 255)
     return o
 
+# the fire style shared with the molotov effects (tools/items/fire_style.py): every sprite pixel takes the AVERAGE of its cell (not the colour at its middle) and its heat picks one of 7 fire tones.
+from fire_style import FIRE, tone_mean, tone_green
+def fire_sample(f, cell, cols, rows, is_bg, by_mean=False):
+    import numpy as np
+    a = np.array(f).astype(float); bgm = np.zeros(a.shape[:2], bool)
+    for y in range(a.shape[0]):
+        for x in range(a.shape[1]): bgm[y, x] = is_bg(tuple(a[y, x].astype(int)))
+    o = Image.new('RGBA', (cols, rows), (0, 0, 0, 0)); op = o.load()
+    for j in range(rows):
+        for i in range(cols):
+            y0, y1, x0, x1 = int(j * cell), max(int(j * cell) + 1, int((j + 1) * cell)), int(i * cell), max(int(i * cell) + 1, int((i + 1) * cell))
+            m = ~bgm[y0:y1, x0:x1]
+            if m.size == 0 or m.mean() < 0.5: continue                                      # mostly background: nothing here
+            px = a[y0:y1, x0:x1][m]
+            if by_mean: t = tone_mean(px.mean() / 255.0)                                    # a source drawn in real fire colours (the pillar): heat = how bright
+            else: t = tone_green(px[:, 1].mean() / 255.0)                                   # flat red / yellow (the blast): heat = how much green
+            op[i, j] = FIRE[t] + (255,)
+    return o
+
 def build(imgs):
     bs = [i.getbbox() for i in imgs if i.getbbox()]
     x0, y0, x1, y1 = min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)
@@ -33,7 +53,7 @@ def build(imgs):
 
 out = {}
 g = frames('bomb_blast.gif'); bg = g[0].getpixel((5, 5))
-blast = [sample(f, 800 / 90.0, 90, 68, lambda c: sum(abs(a - b) for a, b in zip(c[:3], bg[:3])) < 60) for f in g[4:]]
+blast = [fire_sample(f, 800 / 90.0, 90, 68, lambda c: sum(abs(a - b) for a, b in zip(c[:3], bg[:3])) < 60) for f in g[4:]]
 sheet, w, h = build(blast); sheet.save(os.path.join(ROOT, 'assets', 'fx', 'bomb_blast.png'))
 out['blast'] = dict(file='assets/fx/bomb_blast.png', frameW=w, frameH=h, frames=len(blast), fps=14, anchor=[w // 2, h // 2])
 
@@ -57,7 +77,7 @@ ssheet.save(os.path.join(ROOT, 'assets', 'fx', 'bomb_blast_small.png'))
 out['blastS'] = dict(file='assets/fx/bomb_blast_small.png', frameW=sw, frameH=sh, frames=len(blast), fps=14, anchor=[sw // 2, sh // 2])
 
 g = frames('bomb_pillar.gif')
-pillar = [sample(f, 4, 50, 60, lambda c: c[3] < 128) for f in g]
+pillar = [fire_sample(f, 4, 50, 60, lambda c: c[3] < 128, True) for f in g]
 sheet, w, h = build(pillar); sheet.save(os.path.join(ROOT, 'assets', 'fx', 'bomb_pillar.png'))
 out['pillar'] = dict(file='assets/fx/bomb_pillar.png', frameW=w, frameH=h, frames=len(pillar), fps=12, anchor=[w // 2, h])      # bottom middle: it burns up from the ground
 

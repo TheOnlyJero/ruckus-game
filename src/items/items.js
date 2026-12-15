@@ -14,7 +14,7 @@ const compileView = (d) => {
   }));
   return { ...d, px };
 };
-export const ITEMS = ITEM_DATA.map((d) => ({ id: d.id, name: d.name, kind: d.kind, icon: compileView(d.icon), frames: d.hand.map(compileView), hold: d.hold }));
+export const ITEMS = ITEM_DATA.map((d) => ({ id: d.id, name: d.name, kind: d.kind, backFlip: !!d.backFlip, back: d.back || null, icon: compileView(d.icon), frames: d.hand.map(compileView), hold: d.hold }));
 export const itemById = (id) => ITEMS.find((i) => i.id === id) || null;
 
 const ITEM_KEY = (slot) => (slot === 2 ? 'ruckus_item2' : 'ruckus_item');      // slot 2 = the second player in local 2-player
@@ -27,15 +27,16 @@ export function saveItem(item, slot = 1) { try { localStorage.setItem(ITEM_KEY(s
 /**
  * Draw one frame of `item` onto `img` (an ImageData) with the centre of its body at (cx, cy) in image pixels. `scale` = image pixels per sprite pixel.
  * behind = only fill pixels that are still empty, so the item shows from behind the fighter (carried on the back).
+ * flip = mirror it sideways (an item that is carried the other way round on the back, like a bottle with its neck over the shoulder).
  * Each image pixel looks up its sprite pixel (nearest), so edges stay hard.
  */
-export function stampItem(img, item, cx, cy, scale, frame = 0, behind = false) {
+export function stampItem(img, item, cx, cy, scale, frame = 0, behind = false, flip = false) {
   const v = item.frames[frame % item.frames.length], W = img.width, H = img.height, d = img.data;
   for (let y = Math.max(0, Math.floor(cy - v.ay * scale)); y < Math.min(H, Math.ceil(cy + (v.h - v.ay) * scale)); y++) {
     const iy = Math.floor((y + 0.5 - cy) / scale + v.ay);
     if (iy < 0 || iy >= v.h) continue;
-    for (let x = Math.max(0, Math.floor(cx - v.ax * scale)); x < Math.min(W, Math.ceil(cx + (v.w - v.ax) * scale)); x++) {
-      const ix = Math.floor((x + 0.5 - cx) / scale + v.ax);
+    for (let x = Math.max(0, Math.floor(cx - (flip ? v.w - v.ax : v.ax) * scale)); x < Math.min(W, Math.ceil(cx + (flip ? v.ax : v.w - v.ax) * scale)); x++) {
+      const ix = flip ? Math.floor(v.w - v.ax - (x + 0.5 - cx) / scale) : Math.floor((x + 0.5 - cx) / scale + v.ax);
       if (ix < 0 || ix >= v.w) continue;
       const i = (iy * v.w + ix) * 4;
       if (v.px[i + 3] < 128) continue;
