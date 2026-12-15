@@ -1,0 +1,132 @@
+{
+ "params": {
+  "frame": 64,
+  "centre": 32,
+  "feet_y": 60,
+  "head_d": 10,
+  "head_cy": 18.0,
+  "neck_w": 3.2,
+  "neck_len": 3.5,
+  "shoulder_y": 25.0,
+  "hip_y": 40.0,
+  "torso_w": 5.4,
+  "shoulder_half": 4.6,
+  "shoulder_w": 3.4,
+  "arm_w": 3.4,
+  "arm_far_w": 3.0,
+  "arm_len": 14.6,
+  "leg_w": 4.0,
+  "leg_far_w": 3.6,
+  "leg_len": 20.0,
+  "leg_half_gap": 2.2,
+  "foot_half_gap": 5.0,
+  "near": [
+   12,
+   12,
+   12
+  ],
+  "far": [
+   78,
+   78,
+   78
+  ]
+ },
+ "parts": {
+  "head": {
+   "w": 12,
+   "h": 12,
+   "pivot": [
+    6.0,
+    6.0
+   ]
+  },
+  "neck": {
+   "w": 6,
+   "h": 9,
+   "pivot": [
+    3.0,
+    2.6
+   ]
+  },
+  "torso": {
+   "w": 8,
+   "h": 23,
+   "pivot": [
+    4.0,
+    3.7
+   ]
+  },
+  "shoulder_bar_front": {
+   "w": 6,
+   "h": 15,
+   "pivot": [
+    3.0,
+    2.7
+   ]
+  },
+  "upper_arm_near": {
+   "w": 6,
+   "h": 13,
+   "pivot": [
+    3.0,
+    2.7
+   ]
+  },
+  "forearm_near": {
+   "w": 6,
+   "h": 13,
+   "pivot": [
+    3.0,
+    2.7
+   ]
+  },
+  "upper_arm_far": {
+   "w": 5,
+   "h": 13,
+   "pivot": [
+    2.5,
+    2.5
+   ]
+  },
+  "forearm_far": {
+   "w": 5,
+   "h": 13,
+   "pivot": [
+    2.5,
+    2.5
+   ]
+  },
+  "thigh_near": {
+   "w": 6,
+   "h": 16,
+   "pivot": [
+    3.0,
+    3.0
+   ]
+  },
+  "shin_near": {
+   "w": 6,
+   "h": 16,
+   "pivot": [
+    3.0,
+    3.0
+   ]
+  },
+  "thigh_far": {
+   "w": 6,
+   "h": 16,
+   "pivot": [
+    3.0,
+    2.8
+   ]
+  },
+  "shin_far": {
+   "w": 6,
+   "h": 16,
+   "pivot": [
+    3.0,
+    2.8
+   ]
+  }
+ }
+}
