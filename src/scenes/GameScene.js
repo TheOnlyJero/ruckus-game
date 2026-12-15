@@ -126,8 +126,10 @@ export class GameScene extends Phaser.Scene {
       if (f.acc >= 1 / 12) { f.acc = 0; f.buf.px.fill(0); f.maker.draw(f.buf, f.t); P.blit(f.buf, f.tex.getContext(), 0, 0); f.tex.refresh(); }
     }
     const [p1, p2] = this.fighters;
-    this.match.pressed = this.touch.hitPressed || this.touch.jumpPressed || this.keyboard.hitPressed || this.keyboard.jumpPressed;
-    this.match.recolorKey = this.keyboard.guardPressed;      // read before the fighters use up the one-shot presses
+    // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
+    const over = this.match.state === 'over';
+    this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || this.keyboard.hitPressed || this.keyboard.jumpPressed);
+    this.match.recolorKey = over && this.keyboard.guardPressed;
     this.brain.think(p2, p1, dt, this.arena);
     p1.step([this.touch, this.keyboard], dt);
     p2.step([this.brain], dt);

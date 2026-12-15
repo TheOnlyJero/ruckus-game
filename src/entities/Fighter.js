@@ -91,7 +91,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.setVelocityX(b.velocity.x + clamp(target - b.velocity.x, -rate * dt, rate * dt));
       // --- jump: coyote time + buffer, and a faster run = a higher jump ---
       this.coyote = onGround ? PLAYER.coyote : this.coyote - dt;
-      this.buffered = pressed ? PLAYER.buffer : this.buffered - dt;
+      this.buffered = pressed || (held && onGround) ? PLAYER.buffer : this.buffered - dt;      // holding jump keeps jumping: every landing jumps again at full force
       if (this.buffered > 0 && this.coyote > 0) {
         const run = clamp(Math.abs(b.velocity.x) / PLAYER.runSpeed, 0, 1);
         this.setVelocityY(-(PLAYER.jumpSpeed + PLAYER.jumpRunBonus * run) * this.stat.jump);
