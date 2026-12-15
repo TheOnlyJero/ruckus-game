@@ -12,10 +12,10 @@ It only passes messages between the two players; the fight itself runs on the ho
        npx wrangler login          # opens the browser, click Allow
        npx wrangler deploy
 
-3. It prints an address like `https://ruckus-relay.YOURNAME.workers.dev`. Open it in a browser: it should say "RUCKUS relay is running."
+3. It prints an address like `https://ruckus-game.YOURNAME.workers.dev`. Open it in a browser: it should say "RUCKUS relay is running."
 4. Put that address in `src/net/config.js` as a websocket address (https becomes wss, add /ws at the end):
 
-       export const RELAY_URL = 'wss://ruckus-relay.YOURNAME.workers.dev/ws';
+       export const RELAY_URL = 'wss://ruckus-game.YOURNAME.workers.dev/ws';
 
 5. Commit and push. Done: the GitHub Pages game now has working ONLINE.
 
