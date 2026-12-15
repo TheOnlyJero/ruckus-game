@@ -10,6 +10,5 @@ export const STAGE = {
 // Stage looks. `walls`: closed room (solid walls + ceiling) instead of open edges.
 export const STAGES = {
   chamber: { bg: 'bg_chamber', walls: true },
-  volcano: { bg: 'bg_volcano', walls: false },
 };
 export const DEFAULT_STAGE = 'chamber';

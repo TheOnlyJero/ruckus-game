@@ -4,7 +4,8 @@ import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
-const FAR = 420;   // how far the decoration reaches past the 480 wide play area, each side
+const FAR = 432;   // how far the decoration reaches past the 480 wide play area, each side (a multiple of the 24px tile)
+const INK = 0x14121a;   // cartoon outline colour
 
 /** Flat ground arena, fixed camera. The game fills the screen; the 480x270 play area sits bottom-centre. */
 export class GameScene extends Phaser.Scene {
@@ -12,7 +13,7 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     this.load.image('title', 'assets/ui/title.png');
-    for (const k of ['bg_chamber', 'bg_volcano', 'wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
+    for (const k of ['bg_chamber', 'wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
   }
 
   create() {
@@ -26,17 +27,23 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
 
-    // ground: one slab across the whole width (and beyond), sunk into the bottom of the screen
-    this.add.tileSprite(-FAR, gy - 1, GAME_WIDTH + FAR * 2, 81, 'ground_tile').setOrigin(0, 0).setDepth(-5);
+    // tile grid: seams at world x = 24k and y = 190 + 24k, so the walls, floor and background line up
+    // ground: one slab of (shaded) tiles across the whole width, sunk into the bottom of the screen
+    this.add.tileSprite(-FAR, gy, GAME_WIDTH + FAR * 2, 90, 'ground_tile').setOrigin(0, 0).setDepth(-5);
     this.addSolid(-FAR, gy, GAME_WIDTH + FAR * 2, 90);
+    const g = this.add.graphics().setDepth(-4);
+    g.fillStyle(INK).fillRect(-FAR, gy - 2, GAME_WIDTH + FAR * 2, 2);      // outline where the floor meets the room
 
-    if (st.walls) {                         // closed room: dark wall frame all around the play area
-      const wall = (x, y, w, h) => { this.add.tileSprite(x, y, w, h, 'wall_tile').setOrigin(0, 0).setDepth(-6); this.addSolid(x, y, w, h); };
+    if (st.walls) {                         // closed room: the same white tiles all around the play area
+      const wall = (x, y, w, h) => {
+        const t = this.add.tileSprite(x, y, w, h, 'wall_tile').setOrigin(0, 0).setDepth(-6);
+        t.tilePositionY = 2;                // seams land on y = 190 + 24k (-432 is a multiple of 24, 190 is 22 mod 24)
+        this.addSolid(x, y, w, h);
+      };
       wall(-FAR, -FAR, FAR, gy + FAR);                    // left
       wall(GAME_WIDTH, -FAR, FAR, gy + FAR);              // right
       wall(-FAR, -FAR, GAME_WIDTH + FAR * 2, FAR);        // ceiling
-      const g = this.add.graphics().setDepth(-4);         // lit inner edges
-      g.fillStyle(0xaab0b9).fillRect(-2, 0, 2, gy).fillRect(GAME_WIDTH, 0, 2, gy).fillRect(0, -2, GAME_WIDTH, 2);
+      g.fillRect(-2, 0, 2, gy - 2).fillRect(GAME_WIDTH, 0, 2, gy - 2).fillRect(-2, -2, GAME_WIDTH + 4, 2);   // outline on the inner edges
     }
     this.open = !st.walls;
 
