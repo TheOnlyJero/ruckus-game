@@ -72,28 +72,27 @@ sheet.save('btn.png')
 
 # ---------------- punch + guard buttons: 2 frames (up, pressed) of 33x33. Icons drawn from the references the user sent ----------------
 from PIL import ImageDraw
+FIST = ['.........#####.......',      # front-on fist, from the reference the user sent: 4 knuckles (the 3rd one tallest),
+        '.....##############..',      # 3 slits open at the bottom, the thumb side as a thin sliver on the right, the heel of the hand underneath
+        '..#################..',
+        '.##################..',
+        '.############.#####..',
+        '.############.#####..',
+        '.########.###.#####..',
+        '####.####.###.#####..',
+        '####.####.###.#####.#',
+        '####.####.###.#####.#',
+        '####.####.###.#####.#',
+        '####.####.###.####..#',
+        '.###.####.###.####..#',
+        '..##.####.###.###...#',
+        '..##.###..###.##...##',
+        '..................###',
+        '..........###########',
+        '.........############',
+        '..........#########..']
 def fist_mask():
-    """19x17 tilted fist: four knuckles stepping down to the right, three clean slits leaning '/', a thumb crease at the bottom left"""
-    W_, H_ = 19, 17
-    m = np.zeros((H_, W_), bool)
-    for k in range(4):                                       # knuckle caps: 3 wide, rounded, each 1 row lower than the one on its left
-        x0 = 3 + 4 * k; top = k
-        m[top, x0 + 1:x0 + 3] = True
-        m[top + 1:10, x0:x0 + 4] = True
-    left = [3, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 2]        # body, rows 2..16: left edge slides out toward the thumb
-    for i, y in enumerate(range(2, 17)):
-        right = 18 if y < 11 else 17 if y < 13 else 15 if y < 15 else 12
-        lx = left[i] if i < len(left) else 3
-        m[y, lx:right + 1] = True
-    m[16, :5] = False; m[15, :2] = False                         # round the bottom left
-    for k in range(3):                                       # slits: start in the gap between two knuckles, lean "/" (1 px left every 3 rows)
-        x_top = 6 + 4 * k
-        for y in range(k, 12):
-            x = x_top - max(0, y - (k + 1)) // 3
-            m[y, x] = False
-        m[k + 1, x_top + 1] = False if k < 3 else m[k + 1, x_top + 1]      # a notch between the knuckles
-    for x, y in [(0, 11), (1, 12), (2, 12), (3, 13), (4, 13), (5, 14)]: m[y, x] = False      # thumb crease
-    return m
+    return np.array([[ch == '#' for ch in row] for row in FIST])
 
 def shield_masks():
     """15x17 shield: flat top with cut corners, straight sides, pointed bottom. rim (outer) / gap / solid centre, like the reference"""
@@ -113,9 +112,9 @@ def icon_button(down, kind):
     col = LIGHT if down else W; oy = 1 if down else 0
     if kind == 'fist':
         m = fist_mask()
-        for y in range(17):
-            for x in range(19):
-                if m[y, x]: c.put(7 + x, 8 + y + oy, col)
+        for y in range(19):
+            for x in range(21):
+                if m[y, x]: c.put(6 + x, 7 + y + oy, col)
     else:
         rim, mid = shield_masks()
         for y in range(17):
