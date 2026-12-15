@@ -103,6 +103,7 @@ export class GameScene extends Phaser.Scene {
     this.match = new Match(this, this.fighters);
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
+    this.touch.setPlayers(this.two ? 2 : 1);                                  // local 2-player on a touch screen: a second set of controls at the top
     this.keyboard = new KeyboardControls(this, this.two ? 'p1' : 'solo');
     this.keyboard2 = this.two ? new KeyboardControls(this, 'p2') : null;
 
@@ -132,11 +133,11 @@ export class GameScene extends Phaser.Scene {
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
     const kb = this.keyboard2 ? [this.keyboard, this.keyboard2] : [this.keyboard];
-    this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || kb.some((k) => k.hitPressed || k.jumpPressed));
+    this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || (this.touch.p2 && (this.touch.p2.hitPressed || this.touch.p2.jumpPressed)) || kb.some((k) => k.hitPressed || k.jumpPressed));
     this.match.lobbyKey = over && kb.some((k) => k.guardPressed);
     if (this.brain) this.brain.think(p2, p1, dt, this.arena);
     p1.step([this.touch, this.keyboard], dt);
-    p2.step([this.brain || this.keyboard2], dt);
+    p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
     if (this.match.fighting && !frozen) { this.resolve(p1, p2); this.resolve(p2, p1); }
     p1.showCombo(p2.combo.count); p2.showCombo(p1.combo.count);
     this.match.update(rdt);

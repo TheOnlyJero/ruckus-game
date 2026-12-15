@@ -11,11 +11,24 @@ import { TOUCH, UI_CSS_PX } from '../config.js';
  */
 const load = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = src; });
 
-export class TouchControls {
+/** one player's controls: the stick, the three buttons and the fingers that hold them. Reads as the same plain data a keyboard or a bot gives. */
+class Pad {
   constructor() {
     this.moveX = 0; this.moveY = 0; this.jumpHeld = false; this._jumpPressed = false; this._hitPressed = false; this.guardHeld = false;
     this.stickId = null; this.buttonId = null; this.hitId = null; this.guardId = null;
-    this.origin = { x: 0, y: 0 }; this.knobAt = { x: 0, y: 0 };
+    this.origin = { x: 0, y: 0 }; this.knobAt = { x: 0, y: 0 }; this.rest = { x: 0, y: 0 };
+    this.btnPos = { x: 0, y: 0 }; this.hitPos = { x: 0, y: 0 }; this.guardPos = { x: 0, y: 0 };
+  }
+  get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }
+  get hitHeld() { return this.hitId !== null; }
+  get hitPressed() { const v = this._hitPressed; this._hitPressed = false; return v; }
+  get ids() { return [this.stickId, this.buttonId, this.hitId, this.guardId]; }
+}
+
+export class TouchControls {
+  constructor() {
+    this.pads = [new Pad()];          // pads[0] = player 1 (this object also reads as player 1); in local 2-player pads[1] = player 2, at the top of the screen
+    this.two = false;
     this.ready = false; this.onTap = null; this.shown = true;     // onTap(fx, fy): while set, a touch is just a tap on the screen (menus), fractions of the screen
 
     const c = this.canvas = document.createElement('canvas');
@@ -48,17 +61,38 @@ export class TouchControls {
     this.W = this.canvas.width = Math.round(window.innerWidth * dpr);
     this.H = this.canvas.height = Math.round(window.innerHeight * dpr);
     const s = this.s, mx = 18 * s, my = 14 * s;      // breathing room from the screen edges
-    this.rest = { x: mx + (TOUCH.stickRadius + 6) * s, y: this.H - my - TOUCH.stickRadius * s };
-    this.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: this.H - my - TOUCH.buttonRadius * s - 4 * s };
-    this.hitPos = { x: this.btnPos.x - 38 * s, y: this.btnPos.y + 5 * s };       // punch: left of jump
-    this.guardPos = { x: this.btnPos.x - 8 * s, y: this.btnPos.y - 38 * s };     // guard: above jump (hold)
-    if (this.stickId === null) { this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
+    const p = this.pads[0];
+    p.rest = { x: mx + (TOUCH.stickRadius + 6) * s, y: this.H - my - TOUCH.stickRadius * s };
+    p.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: this.H - my - TOUCH.buttonRadius * s - 4 * s };
+    p.hitPos = { x: p.btnPos.x - 38 * s, y: p.btnPos.y + 5 * s };       // punch: left of jump
+    p.guardPos = { x: p.btnPos.x - 8 * s, y: p.btnPos.y - 38 * s };     // guard: above jump (hold)
+    // player 2: the same stick; the three buttons in one row (the screen is not tall enough for a second stack) just above player 1's guard button
+    const q = this.pads[1];
+    if (q) {
+      const y2 = p.guardPos.y - TOUCH.buttonRadius * s - 4 * s - TOUCH.buttonRadius * s;
+      q.rest = { x: p.rest.x, y: Math.round(this.H * 0.4) };
+      q.btnPos = { x: p.btnPos.x, y: y2 }; q.hitPos = { x: p.btnPos.x - 38 * s, y: y2 + 5 * s }; q.guardPos = { x: p.btnPos.x - 76 * s, y: y2 };
+    }
+    for (const pd of this.pads) if (pd.stickId === null) { pd.origin = { ...pd.rest }; pd.knobAt = { ...pd.rest }; }
     this.draw();
   }
 
-  get jumpPressed() { const v = this._jumpPressed; this._jumpPressed = false; return v; }
-  get hitHeld() { return this.hitId !== null; }
-  get hitPressed() { const v = this._hitPressed; this._hitPressed = false; return v; }
+  /** 1 = your controls only, 2 = a second set at the top of the screen for the second player (local 2-player) */
+  setPlayers(n) {
+    this.releaseAll(); this.two = n === 2;
+    this.pads = this.two ? [this.pads[0], this.pads[1] || new Pad()] : [this.pads[0]];
+    this.layout();
+  }
+  get p1() { return this.pads[0]; }
+  get p2() { return this.pads[1] || null; }
+  // player 1's controls read straight off this object (the game and the menus use it that way)
+  get moveX() { return this.pads[0].moveX; }
+  get moveY() { return this.pads[0].moveY; }
+  get jumpHeld() { return this.pads[0].jumpHeld; }
+  get guardHeld() { return this.pads[0].guardHeld; }
+  get jumpPressed() { return this.pads[0].jumpPressed; }
+  get hitHeld() { return this.pads[0].hitHeld; }
+  get hitPressed() { return this.pads[0].hitPressed; }
 
   pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
 
@@ -69,47 +103,51 @@ export class TouchControls {
     if (this.onTap) { this.onTap(e.clientX / window.innerWidth, e.clientY / window.innerHeight); return; }
     const p = this.pt(e), s = this.s;
     if (p.x < this.W / 2) {
-      if (this.stickId !== null) return;
-      this.stickId = e.pointerId;
-      const r = (TOUCH.stickRadius + 2) * s;                     // floating: appears under the thumb, kept on screen
-      this.origin = { x: Math.min(Math.max(p.x, r), this.W / 2 - r), y: Math.min(Math.max(p.y, r), this.H - r) };
-      this.updateStick(p);
+      // the stick: in 2-player the top half of the screen is player 2's, the bottom half player 1's
+      const top = this.two && p.y < this.H / 2, pad = this.pads[top ? 1 : 0];
+      if (pad.stickId !== null) return;
+      pad.stickId = e.pointerId;
+      const r = (TOUCH.stickRadius + 2) * s, lo = this.two && !top ? this.H / 2 : 0, hi = this.two && top ? this.H / 2 : this.H;
+      pad.origin = { x: Math.min(Math.max(p.x, r), this.W / 2 - r), y: Math.min(Math.max(p.y, lo + r), hi - r) };      // floating: appears under the thumb, kept in its half
+      this.updateStick(pad, p);
     } else {
-      const reach = (TOUCH.buttonRadius + TOUCH.buttonGrab) * s, d2 = (b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2;
-      const list = [['jump', this.btnPos, this.buttonId], ['hit', this.hitPos, this.hitId], ['guard', this.guardPos, this.guardId]]
-        .filter(([, pos, id]) => id === null && d2(pos) <= reach * reach).sort((a, b) => d2(a[1]) - d2(b[1]));      // the nearest free button under the finger
+      const reach = (TOUCH.buttonRadius + TOUCH.buttonGrab) * s, d2 = (b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2, list = [];
+      for (const pad of this.pads) for (const [k, pos, id] of [['jump', pad.btnPos, pad.buttonId], ['hit', pad.hitPos, pad.hitId], ['guard', pad.guardPos, pad.guardId]]) if (id === null && d2(pos) <= reach * reach) list.push([k, pos, pad]);
+      list.sort((a, b) => d2(a[1]) - d2(b[1]));                                  // the nearest free button under the finger
       if (!list.length) return;
-      const k = list[0][0];
-      if (k === 'jump') { this.buttonId = e.pointerId; this.jumpHeld = true; this._jumpPressed = true; }
-      else if (k === 'hit') { this.hitId = e.pointerId; this._hitPressed = true; }
-      else { this.guardId = e.pointerId; this.guardHeld = true; }
+      const [k, , pad] = list[0];
+      if (k === 'jump') { pad.buttonId = e.pointerId; pad.jumpHeld = true; pad._jumpPressed = true; }
+      else if (k === 'hit') { pad.hitId = e.pointerId; pad._hitPressed = true; }
+      else { pad.guardId = e.pointerId; pad.guardHeld = true; }
       this.draw();
     }
   }
 
-  onMove(e) { if (e.pointerId === this.stickId) this.updateStick(this.pt(e)); }
+  onMove(e) { for (const pad of this.pads) if (e.pointerId === pad.stickId) this.updateStick(pad, this.pt(e)); }
 
-  updateStick(p) {
+  updateStick(pad, p) {
     const s = this.s, max = TOUCH.stickTravel * s;
-    let dx = p.x - this.origin.x, dy = p.y - this.origin.y;
+    let dx = p.x - pad.origin.x, dy = p.y - pad.origin.y;
     const len = Math.hypot(dx, dy);
     if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-    this.knobAt = { x: this.origin.x + dx, y: this.origin.y + dy };
+    pad.knobAt = { x: pad.origin.x + dx, y: pad.origin.y + dy };
     const n = dx / max, ny = dy / max;
-    this.moveY = Math.abs(ny) < 0.5 ? 0 : Math.sign(ny);       // stick up / down aims the attacks (up kick, sweep, dive kick)
-    this.moveX = Math.abs(n) < TOUCH.deadzone ? 0 : Math.sign(n) * Math.min(1, (Math.abs(n) - TOUCH.deadzone) / (1 - TOUCH.deadzone) * 1.25);
+    pad.moveY = Math.abs(ny) < 0.5 ? 0 : Math.sign(ny);       // stick up / down aims the attacks (up kick, sweep, dive kick)
+    pad.moveX = Math.abs(n) < TOUCH.deadzone ? 0 : Math.sign(n) * Math.min(1, (Math.abs(n) - TOUCH.deadzone) / (1 - TOUCH.deadzone) * 1.25);
     this.draw();
   }
 
   onUp(e) {
-    if (e.pointerId === this.stickId) { this.stickId = null; this.moveX = 0; this.moveY = 0; this.origin = { ...this.rest }; this.knobAt = { ...this.rest }; }
-    if (e.pointerId === this.buttonId) { this.buttonId = null; this.jumpHeld = false; }
-    if (e.pointerId === this.hitId) this.hitId = null;
-    if (e.pointerId === this.guardId) { this.guardId = null; this.guardHeld = false; }
+    for (const pad of this.pads) {
+      if (e.pointerId === pad.stickId) { pad.stickId = null; pad.moveX = 0; pad.moveY = 0; pad.origin = { ...pad.rest }; pad.knobAt = { ...pad.rest }; }
+      if (e.pointerId === pad.buttonId) { pad.buttonId = null; pad.jumpHeld = false; }
+      if (e.pointerId === pad.hitId) pad.hitId = null;
+      if (e.pointerId === pad.guardId) { pad.guardId = null; pad.guardHeld = false; }
+    }
     this.draw();
   }
 
-  releaseAll() { for (const id of [this.stickId, this.buttonId, this.hitId, this.guardId]) this.onUp({ pointerId: id }); }
+  releaseAll() { for (const pad of this.pads) for (const id of pad.ids) if (id !== null) this.onUp({ pointerId: id }); }
 
   /** draw an art image so its centre pixel (cx, cy) lands on a whole device pixel at (x, y) */
   put(img, cx, cy, x, y, alpha, sx = 0, sw = img.width) {
@@ -122,11 +160,13 @@ export class TouchControls {
     if (!this.ready) return;
     const c = this.ctx; c.imageSmoothingEnabled = false; c.clearRect(0, 0, this.W, this.H);
     if (!this.shown) return;
-    const on = this.stickId !== null;
-    this.put(this.img.base, 24, 24, this.origin.x, this.origin.y, on ? 0.9 : 0.55);
-    this.put(this.img.knob, 11, 11, this.knobAt.x, this.knobAt.y, on ? 1 : 0.75);
-    this.put(this.img.btn, 16, 16, this.btnPos.x, this.btnPos.y, this.jumpHeld ? 1 : 0.8, this.jumpHeld ? 33 : 0, 33);
-    this.put(this.img.hit, 16, 16, this.hitPos.x, this.hitPos.y, this.hitId !== null ? 1 : 0.8, this.hitId !== null ? 33 : 0, 33);
-    this.put(this.img.guard, 16, 16, this.guardPos.x, this.guardPos.y, this.guardHeld ? 1 : 0.8, this.guardHeld ? 33 : 0, 33);
+    for (const p of this.pads) {
+      const on = p.stickId !== null;
+      this.put(this.img.base, 24, 24, p.origin.x, p.origin.y, on ? 0.9 : 0.55);
+      this.put(this.img.knob, 11, 11, p.knobAt.x, p.knobAt.y, on ? 1 : 0.75);
+      this.put(this.img.btn, 16, 16, p.btnPos.x, p.btnPos.y, p.jumpHeld ? 1 : 0.8, p.jumpHeld ? 33 : 0, 33);
+      this.put(this.img.hit, 16, 16, p.hitPos.x, p.hitPos.y, p.hitId !== null ? 1 : 0.8, p.hitId !== null ? 33 : 0, 33);
+      this.put(this.img.guard, 16, 16, p.guardPos.x, p.guardPos.y, p.guardHeld ? 1 : 0.8, p.guardHeld ? 33 : 0, 33);
+    }
   }
 }
