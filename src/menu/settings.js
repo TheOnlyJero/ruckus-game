@@ -5,7 +5,7 @@ export const MAPS = [
   { id: 'desert', name: 'DESERT' },
   { id: 'scorched', name: 'SCORCHED' },
 ];
-export const BOTS = ['easy', 'normal', 'hard', 'dummy'];
+export const BOTS = ['easy', 'normal', 'hard', 'dummy', 'p2'];      // the opponent: a bot of some level, a punching bag, or 'p2' = a second human on the same keyboard (local 2-player)
 const KEY = 'ruckus_menu';
 
 export function loadSettings() {

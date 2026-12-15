@@ -1,4 +1,4 @@
-import { pose, lerpPose, smooth, crouchPose } from './Poses.js';
+import { YAW, pose, lerpPose, smooth, crouchPose } from './Poses.js';
 
 /**
  * Characters are DATA on the one shared skeleton: a skin (colours), stats (multipliers on the shared movement / combat numbers)
@@ -23,11 +23,11 @@ const K = (o) => pose(o);
 const WIDE = [[0.62, 0.12], [-0.62, 0.12]];       // wide, planted stance
 const DANCE = [
   { t: 0.00, p: K({ lean: 0.32, headLean: 0.1, leg: [[1.0, 1.8], [0.55, 1.6]], arm: [[-0.7, 0.3], [-0.4, 0.3]] }) },                                 // load up
-  { t: 0.24, p: K({ lean: -0.12, headLean: -0.2, lift: 18, leg: [[0.55, 0.6], [-0.55, 0.7]], arm: [[2.6, 0.0], [-2.6, 0.0]] }) },                // jump, arms up in a V
-  { t: 0.52, p: K({ lean: 0.24, headLean: 0.1, leg: [[0.95, 1.7], [-0.15, 1.5]], arm: [[0.4, 2.6], [-0.2, 2.5]] }) },                             // land, fists pulled in: YES
+  { t: 0.24, p: K({ headYaw: YAW.qb, lean: -0.12, headLean: -0.2, lift: 18, leg: [[0.55, 0.6], [-0.55, 0.7]], arm: [[2.6, 0.0], [-2.6, 0.0]] }) },                // jump, arms up in a V
+  { t: 0.52, p: K({ headYaw: YAW.front, lean: 0.24, headLean: 0.1, leg: [[0.95, 1.7], [-0.15, 1.5]], arm: [[0.4, 2.6], [-0.2, 2.5]] }) },                             // land, fists pulled in: YES
   { t: 0.90, p: K({ lean: -0.1, headLean: -0.1, lift: 5, leg: WIDE, arm: [[3.1, 0.0], [-0.9, -1.8]] }) },                                                  // near fist to the sky, other hand on the hip
   { t: 1.40, p: K({ lean: -0.1, headLean: -0.1, lift: 5, leg: WIDE, arm: [[0.9, 1.8], [-3.1, 0.0]] }) },                                        // other fist
-  { t: 1.85, p: K({ lean: -0.16, headLean: -0.16, lift: 3, leg: WIDE, arm: [[1.57, 1.57], [-1.57, -1.57]] }) },                                            // both arms flexed
+  { t: 1.85, p: K({ headYaw: YAW.front, lean: -0.16, headLean: -0.16, lift: 3, leg: WIDE, arm: [[1.57, 1.57], [-1.57, -1.57]] }) },                                            // both arms flexed
 ];
 const CYCLE = 2.2;
 
@@ -60,8 +60,9 @@ export const CHARACTERS = {
 };
 export const DEFAULT_CHARACTER = 'stick';
 
-/** your colour is remembered between visits */
-export function savedSkin() {
-  try { const i = SKINS.findIndex((s) => s.id === localStorage.getItem('ruckus_skin')); return i >= 0 ? i : 0; } catch (e) { return 0; }
+/** your colour is remembered between visits (slot 1 = player 1, slot 2 = the second player in local 2-player; slot 2 starts as another colour) */
+const SKIN_KEY = (slot) => (slot === 2 ? 'ruckus_skin2' : 'ruckus_skin');
+export function savedSkin(slot = 1) {
+  try { const i = SKINS.findIndex((s) => s.id === localStorage.getItem(SKIN_KEY(slot))); return i >= 0 ? i : (slot === 2 ? 1 : 0); } catch (e) { return slot === 2 ? 1 : 0; }
 }
-export function saveSkin(i) { try { localStorage.setItem('ruckus_skin', SKINS[i].id); } catch (e) { /* private mode: fine */ } }
+export function saveSkin(i, slot = 1) { try { localStorage.setItem(SKIN_KEY(slot), SKINS[i].id); } catch (e) { /* private mode: fine */ } }

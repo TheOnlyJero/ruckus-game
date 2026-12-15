@@ -26,9 +26,9 @@ const compile = (d) => {
 export const HATS = HAT_DATA.map(compile);
 export const hatById = (id) => HATS.find((h) => h.id === id) || null;
 
-const KEY = 'ruckus_hat';
-export function savedHat() { try { return hatById(localStorage.getItem(KEY)); } catch (e) { return null; } }
-export function saveHat(hat) { try { hat ? localStorage.setItem(KEY, hat.id) : localStorage.removeItem(KEY); } catch (e) { /* private mode: fine */ } }
+const HAT_KEY = (slot) => (slot === 2 ? 'ruckus_hat2' : 'ruckus_hat');      // slot 2 = the second player in local 2-player
+export function savedHat(slot = 1) { try { return hatById(localStorage.getItem(HAT_KEY(slot))); } catch (e) { return null; } }
+export function saveHat(hat, slot = 1) { try { hat ? localStorage.setItem(HAT_KEY(slot), hat.id) : localStorage.removeItem(HAT_KEY(slot)); } catch (e) { /* private mode: fine */ } }
 
 /**
  * Which view of the hat to draw for a head turn `yaw` (radians: 0 = side, PI/2 = front, PI = back; negative = turned the other way, so the view is mirrored).
@@ -48,8 +48,8 @@ export function hatView(hat, yaw) {
 export function stampHat(img, hat, cx, cy, scale, ang, pitch = 0, yaw = 0) {
   const { v, flip } = hatView(hat, yaw), side = Math.abs(Math.cos(yaw)), front = Math.abs(Math.sin(yaw));
   ang = (ang + pitch * 1.2 * side) * 1.15;                              // the hat leans a little more than the head: it reads better at this size
-  cy += Math.sin(pitch) * 4 * front * scale;                            // looking down: the hat slides forward = lower on screen
-  if (Math.abs(ang) < 0.035) ang = 0;                                   // tiny tilts would only make jagged edges
+  cy += Math.sin(pitch) * 6 * front * scale;                            // looking down: the hat slides forward = lower on screen
+  if (Math.abs(ang) < 0.012) ang = 0;                                   // tiny tilts would only make jagged edges
   const c = Math.cos(ang), s = Math.sin(ang), R = Math.ceil(v.reach * scale) + 1, W = img.width, H = img.height, d = img.data;
   for (let y = Math.max(0, Math.floor(cy - R)); y < Math.min(H, Math.ceil(cy + R)); y++) {
     for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(W, Math.ceil(cx + R)); x++) {

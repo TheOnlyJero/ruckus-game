@@ -13,25 +13,38 @@ const meta = JSON.parse(fs.readFileSync(`${CUT}/meta.json`));
 // is 10 px wide. `k` sets how big the hat is next to the head (1 = the size it has in the reference, a little over 1 = a bit oversized, like most game hats).
 // flip: the reference shows the hat facing left; the game fighter faces right. colors: palette size.
 const HATS = [
-  { id: 'cap',     name: 'BASEBALL CAP',  rarity: 'COMMON', k: 1.1,  colors: 7 },
-  { id: 'hardhat', name: 'HARD HAT',      rarity: 'COMMON', k: 1.1,  colors: 7 },
+  { id: 'cap',     name: 'BASEBALL CAP',  rarity: 'COMMON', k: 1.3,  colors: 9, rim: 0.2 },
+  { id: 'hardhat', name: 'HARD HAT',      rarity: 'COMMON', k: 1.1,  colors: 8, rim: 0.2 },
   { id: 'chef',    name: 'CHEF HAT',      rarity: 'COMMON', k: 1.05, colors: 6 },
   { id: 'cowboy',  name: 'COWBOY HAT',    rarity: 'RARE',   k: 1.1,  colors: 8 },
-  { id: 'tophat',  name: 'TOP HAT',       rarity: 'RARE',   k: 1.05, colors: 7 },
+  { id: 'tophat',  name: 'TOP HAT',       rarity: 'RARE',   k: 1.2,  colors: 9, lift: 0.18, rim: 0.3 },
   { id: 'hachi',   name: 'HACHIMAKI',     rarity: 'RARE',   k: 1.15, colors: 5, flip: true },
-  { id: 'pirate',  name: 'TRICORN',       rarity: 'RARE',   k: 1.15, colors: 8 },
-  { id: 'wizard',  name: 'WIZARD HAT',    rarity: 'EPIC',   k: 1.05, colors: 9 },
-  { id: 'viking',  name: 'VIKING HELM',   rarity: 'EPIC',   k: 1.1,  colors: 8 },
+  { id: 'pirate',  name: 'TRICORN',       rarity: 'RARE',   k: 1.2,  colors: 10, lift: 0.1, rim: 0.25 },
+  { id: 'wizard',  name: 'WIZARD HAT',    rarity: 'EPIC',   k: 1.1,  colors: 10, lift: 0.12, rim: 0.25 },
+  { id: 'viking',  name: 'VIKING HELM',   rarity: 'EPIC',   k: 1.15, colors: 9, rim: 0.3 },
   { id: 'kasa',    name: 'STRAW KASA',    rarity: 'EPIC',   k: 1.0,  colors: 8 },
-  { id: 'military', name: 'ARMY HELMET',   rarity: 'COMMON', k: 1.1,  colors: 6 },
-  { id: 'seraph',  name: 'SERAPH CROWN',  rarity: 'LEGENDARY', k: 0.9, colors: 11, keepEdge: true, lift: 0, flip: true },
+  { id: 'military', name: 'ARMY HELMET',   rarity: 'COMMON', k: 1.1,  colors: 8, rim: 0.25 },
+  { id: 'seraph',  name: 'SERAPH CROWN',  rarity: 'LEGENDARY', k: 0.95, colors: 14, keepEdge: true, lift: 0, flip: true, sat: 1.15, rim: 0.3, outline: [150, 96, 22] },
 ];
 const HEAD_R = 5, CH = 'abcdefghijklmnopqrstuvwxyz';
 const flipX = (b) => { const o = new P.Buf(b.w, b.h); for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) o.px[y * b.w + x] = b.px[y * b.w + (b.w - 1 - x)]; return o; };
 
+// tone: `lift` brightens the dark colours (a black hat on a black head would vanish) and `rim` adds a light edge on the top-left, where the light comes from
+function tone(b, lift = 0, rim = 0) {
+  const o = new P.Buf(b.w, b.h), A = (x, y) => (x < 0 || y < 0 ? 0 : b.px[y * b.w + x] >>> 24);
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+    const v = b.px[y * b.w + x]; if ((v >>> 24) < 128) continue;
+    let c = P.unpack(v).map((q) => q / 255);
+    const lum = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    if (lift) c = c.map((q) => q + lift * (1 - q) * (1 - lum) * (1 - lum));
+    if (rim && (A(x - 1, y) < 128 || A(x, y - 1) < 128 || A(x - 1, y - 1) < 128)) c = c.map((q) => q + rim * (1 - q));
+    o.px[y * b.w + x] = P.rgb(...c.map((q) => Math.max(0, Math.min(255, Math.round(q * 255)))));
+  }
+  return o;
+}
 // vibrance: push saturation up and give very dark / very pale pixels a little life (the reference art is muted at this size)
-const OUTLINE = P.rgb(30, 18, 38), LIFT = 1.5, SAT = 1.35;
-function vibrant(b) {
+const OUTLINE = P.rgb(30, 18, 38), LIFT = 1.5;
+function vibrant(b, SAT = 1.35) {
   const o = new P.Buf(b.w, b.h);
   for (let i = 0; i < b.px.length; i++) {
     const v = b.px[i]; if ((v >>> 24) < 128) continue;
@@ -58,10 +71,10 @@ function view(h, name, pal0) {
   let b = P.resize(q.buf, Math.max(4, Math.round(src.w * k)), Math.max(4, Math.round(src.h * k)), { mode: true });
   let ax = hx * k, ay = m.hc[1] * k;
   b = P.cleanup(b, { tol: 20 }); if (!h.keepEdge) b = P.smoothEdge(b);
-  b = vibrant(b);
+  b = tone(vibrant(b, h.sat), h.lift, h.rim);
   const bb = P.bounds(b);
   b = P.crop(b, bb.x, bb.y, bb.w, bb.h); ax -= bb.x; ay -= bb.y;
-  b = P.outline(b, OUTLINE); ax += 1; ay += 1;
+  b = P.outline(b, h.outline ? P.rgb(...h.outline) : OUTLINE); ax += 1; ay += 1;
   ay += h.lift === undefined ? LIFT : h.lift;
   return { b, ax, ay, palette: q.palette };
 }

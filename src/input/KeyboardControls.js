@@ -1,16 +1,27 @@
 /**
- * Keyboard for PC: arrows or A/D to move, Space / W / Up to jump, J or X to hit (hold = keep hitting), K or C to guard (hold), S / Down + hit = sweep or dive kick, I + hit = up kick. Same data shape as TouchControls.
- * Holding a direction starts as a walk and eases into a run, like pushing a stick further and further.
+ * Keyboard for PC. Same data shape as TouchControls. Holding a direction starts as a walk and eases into a run, like pushing a stick further and further.
+ * Schemes (who is using the keyboard):
+ *   solo (default)  arrows or A/D move, Space / W / Up jump, J or X hit (hold = keep hitting), K or C guard (hold), S / Down + hit = sweep or dive kick, I + hit = up kick
+ *   p1 (local 2-player, left hand)   A / D move, W jump, S down, F hit, G guard, R up kick
+ *   p2 (local 2-player, right hand)  arrows move / jump / down, K hit, L guard, O up kick
  */
+const SCHEMES = {
+  solo: { left: ['LEFT', 'A'], right: ['RIGHT', 'D'], jump: ['UP', 'W', 'SPACE'], down: ['DOWN', 'S'], up: ['I'], hit: ['J', 'X'], guard: ['K', 'C'] },
+  p1: { left: ['A'], right: ['D'], jump: ['W'], down: ['S'], up: ['R'], hit: ['F'], guard: ['G'] },
+  p2: { left: ['LEFT'], right: ['RIGHT'], jump: ['UP'], down: ['DOWN'], up: ['O'], hit: ['K'], guard: ['L'] },
+};
+export const KEY_HELP = { p1: 'WASD  F HIT  G GUARD  R UP', p2: 'ARROWS  K HIT  L GUARD  O UP' };
+
 export class KeyboardControls {
-  constructor(scene) {
-    const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = scene.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, up: K.UP, w: K.W, space: K.SPACE, hit: K.J, hit2: K.X, guard: K.K, guard2: K.C, down: K.DOWN, s: K.S, upAtk: K.I });
+  constructor(scene, scheme = 'solo') {
+    const KC = Phaser.Input.Keyboard.KeyCodes, def = SCHEMES[scheme];
+    this.k = {}; for (const [action, names] of Object.entries(def)) this.k[action] = names.map((n) => scene.input.keyboard.addKey(KC[n]));
     this.dir = 0; this.ramp = 0; this.moveX = 0;
   }
+  down(a) { return this.k[a].some((x) => x.isDown); }
+  just(a) { return this.k[a].some((x) => Phaser.Input.Keyboard.JustDown(x)); }
   update(dt) {
-    const k = this.keys;
-    const dir = ((k.right.isDown || k.d.isDown) ? 1 : 0) - ((k.left.isDown || k.a.isDown) ? 1 : 0);
+    const dir = (this.down('right') ? 1 : 0) - (this.down('left') ? 1 : 0);
     if (dir === 0) { this.ramp = 0; }
     else {
       if (dir !== this.dir) this.ramp = 0.4;
@@ -19,12 +30,12 @@ export class KeyboardControls {
     this.dir = dir;
     this.moveX = dir * this.ramp;
   }
-  get jumpHeld() { const k = this.keys; return k.up.isDown || k.w.isDown || k.space.isDown; }
-  get jumpPressed() { const k = this.keys; return [k.up, k.w, k.space].some((x) => Phaser.Input.Keyboard.JustDown(x)); }
-  /** vertical aim for attacks: S / Down = down (sweep, dive kick), I = up (up kick). W / Up stay jump. */
-  get moveY() { const k = this.keys; return ((k.down.isDown || k.s.isDown) ? 1 : 0) - (k.upAtk.isDown ? 1 : 0); }
-  get hitHeld() { const k = this.keys; return k.hit.isDown || k.hit2.isDown; }
-  get hitPressed() { const k = this.keys; return Phaser.Input.Keyboard.JustDown(k.hit) || Phaser.Input.Keyboard.JustDown(k.hit2); }
-  get guardPressed() { const k = this.keys; return Phaser.Input.Keyboard.JustDown(k.guard) || Phaser.Input.Keyboard.JustDown(k.guard2); }
-  get guardHeld() { const k = this.keys; return k.guard.isDown || k.guard2.isDown; }
+  get jumpHeld() { return this.down('jump'); }
+  get jumpPressed() { return this.just('jump'); }
+  /** vertical aim for attacks: down = down (sweep, dive kick), the up key = up kick. The jump keys stay jump. */
+  get moveY() { return (this.down('down') ? 1 : 0) - (this.down('up') ? 1 : 0); }
+  get hitHeld() { return this.down('hit'); }
+  get hitPressed() { return this.just('hit'); }
+  get guardPressed() { return this.just('guard'); }
+  get guardHeld() { return this.down('guard'); }
 }

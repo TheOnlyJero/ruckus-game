@@ -79,4 +79,14 @@ The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3
 - `src/cosmetics/hats.js` compiles them and stamps a hat onto the stickman's head every frame, following the head lean and the facing direction.
 - Pick a hat in the lobby with the HAT row or the **H** key. It is saved in localStorage (`ruckus_hat`). The bot wears a random hat 70% of the time.
 - Each hat has 5 views (side, front, back, plus in-between qf / qb) and is stamped by head tilt, `headPitch` and `headYaw` (pose keys; the head is a plain circle, so only hats show them).
+- Which view shows follows the pose (`headYaw` in `src/character/Poses.js`): idle = front (and the head nods with each breath, so the hat bobs), walking / running / jumping = qf (the default), hitting / guarding / getting hit = side, spinning kicks and the victory jump = qb.
 - Regenerate: `python3 tools/cosmetics/cut_hats.py` (cuts hats out of `tools/cosmetics/reference/*.png`), then `node tools/cosmetics/make_hats.js` (needs the codixel `core/pixel.js`; set `CODIXEL_CORE` if it isn't found automatically).
+
+## Local 2-player
+
+In the lobby, set **VS** (the opponent row) to **2 PLAYER**. Both fighters show on pads; **Tab** (or tap a fighter) switches which one the COLOR / HAT picker edits. Colours and hats are remembered per player (`ruckus_skin`/`ruckus_skin2`, `ruckus_hat`/`ruckus_hat2`).
+
+- **P1** `A D` move, `W` jump, `S` down (sweep / dive kick), `F` hit, `G` guard, `R` up kick. A phone's touch controls also drive P1.
+- **P2** arrows move / jump / down, `K` hit, `L` guard, `O` up kick.
+- On the win screen either player can rematch (hit / jump) or go back to the lobby (guard).
+- Input is in `src/input/KeyboardControls.js` (schemes `solo`, `p1`, `p2`); `?bot=p2` in the address starts a 2-player match directly.

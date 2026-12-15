@@ -90,18 +90,21 @@ export class GameScene extends Phaser.Scene {
     // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     const which = this.game.settings.bot || 'normal';
-    this.brain = which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    this.two = which === 'p2';                                          // local 2-player: a second human on the same keyboard, no brain
+    this.brain = this.two ? null : which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     this.skinIx = savedSkin();                                         // your colour (remembered); the opponent gets another one
-    this.botSkinIx = [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
+    this.botSkinIx = this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
+    if (this.two && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
     const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, hat: savedHat() });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null });
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null });
     this.player = p1; this.bot = p2; this.fighters = [p1, p2];
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
     this.match = new Match(this, this.fighters);
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
-    this.keyboard = new KeyboardControls(this);
+    this.keyboard = new KeyboardControls(this, this.two ? 'p1' : 'solo');
+    this.keyboard2 = this.two ? new KeyboardControls(this, 'p2') : null;
 
     // the screen size changed (rotation, resize): rebuild the room to the new size
     this.scale.once('resize', () => this.scene.restart());
@@ -119,7 +122,7 @@ export class GameScene extends Phaser.Scene {
     const frozen = this.freezeT > 0; this.freezeT = Math.max(0, this.freezeT - rdt);       // hit-stop: the whole fight freezes for a blink when a hit lands
     if (frozen !== this.physics.world.isPaused) frozen ? this.physics.world.pause() : this.physics.world.resume();
     const dt = frozen ? 0 : Math.min(rdt, 0.05) * this.slow;      // rdt = real time, dt = game time (slowed during slow motion)
-    this.keyboard.update(dt);
+    this.keyboard.update(dt); if (this.keyboard2) this.keyboard2.update(dt);
     if (this.clouds) this.clouds.update(dt);
     if (this.fire) {
       const f = this.fire; f.t += dt * 5.5; f.acc += dt;
@@ -128,11 +131,12 @@ export class GameScene extends Phaser.Scene {
     const [p1, p2] = this.fighters;
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
-    this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || this.keyboard.hitPressed || this.keyboard.jumpPressed);
-    this.match.lobbyKey = over && this.keyboard.guardPressed;
-    this.brain.think(p2, p1, dt, this.arena);
+    const kb = this.keyboard2 ? [this.keyboard, this.keyboard2] : [this.keyboard];
+    this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || kb.some((k) => k.hitPressed || k.jumpPressed));
+    this.match.lobbyKey = over && kb.some((k) => k.guardPressed);
+    if (this.brain) this.brain.think(p2, p1, dt, this.arena);
     p1.step([this.touch, this.keyboard], dt);
-    p2.step([this.brain], dt);
+    p2.step([this.brain || this.keyboard2], dt);
     if (this.match.fighting && !frozen) { this.resolve(p1, p2); this.resolve(p2, p1); }
     p1.showCombo(p2.combo.count); p2.showCombo(p1.combo.count);
     this.match.update(rdt);

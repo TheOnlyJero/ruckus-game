@@ -2,6 +2,8 @@
 //   lean/headLean : torso and head tilt (+ = forward)       rise : chest lift (breathing)
 //   headPitch : head looks down (+) / up (-); headYaw : head turn in radians, 0 = side view (facing forward), PI/2 = facing the camera, PI = facing away; negative = turned the other way
 //   (only hats read these two: the stickman's head is a plain circle)
+//   Which hat view each kind of move shows (headYaw): the default is qf (3/4 front: walking, running, jumping), idle faces front, anything that hits,
+//   blocks or gets hit is side, and spins / turns are qb (3/4 back).
 //   lift : extra body height (run flight)                   dx   : body shift forward
 //   leg[i] = [thigh angle, knee bend]    arm[i] = [upper arm angle, elbow bend]     i: 0 = near, 1 = far
 const TAU = Math.PI * 2;
@@ -9,8 +11,9 @@ export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 
+export const YAW = { side: 0, qf: Math.PI / 4, front: Math.PI / 2, qb: (3 * Math.PI) / 4, back: Math.PI };
 export const pose = (o) => ({
-  lean: 0, headLean: 0, headPitch: 0, headYaw: 0, rise: 0, lift: 0, dx: 0,
+  lean: 0, headLean: 0, headPitch: 0, headYaw: YAW.qf, rise: 0, lift: 0, dx: 0,
   leg: [[0, 0], [0, 0]], arm: [[0, 0], [0, 0]], ...o,
 });
 
@@ -18,7 +21,7 @@ export function lerpPose(a, b, t) {
   const l = (x, y) => x + (y - x) * t;
   const r = {};
   for (const k of ['lean', 'headLean', 'rise', 'lift', 'dx']) r[k] = l(a[k], b[k]);
-  for (const k of ['headPitch', 'headYaw']) r[k] = l(a[k] || 0, b[k] || 0);
+  for (const k of ['headPitch', 'headYaw']) r[k] = l(a[k] ?? 0, b[k] ?? 0);
   r.leg = a.leg.map((v, i) => [l(v[0], b.leg[i][0]), l(v[1], b.leg[i][1])]);
   r.arm = a.arm.map((v, i) => [l(v[0], b.arm[i][0]), l(v[1], b.arm[i][1])]);
   return r;
@@ -27,7 +30,7 @@ export function lerpPose(a, b, t) {
 /** Standing hero stance, breathing. b in 0..1 (0 = breathed out, 1 = breathed in). */
 export function idlePose(b) {
   return pose({
-    rise: 1.5 * b, dx: 0.1 * b,
+    rise: 1.5 * b, dx: 0.1 * b, headYaw: YAW.front, headPitch: 0.2 * (b - 0.5), headLean: 0.05 * (b - 0.5),      // idle faces the camera and the head nods a little with every breath, so the hat moves too
     leg: [[-0.23, 0], [0.26, 0]],
     arm: [[-0.44 - 0.04 * b, 0.58], [0.51 + 0.05 * b, -0.57]],
   });
@@ -83,8 +86,8 @@ export const simpleAir = (s) => airPose(SIMPLE, s);
 export const runAir = (s) => airPose(RUNLEAP, s);
 
 // --- fighting poses (boxing stance: fists up, knees bent, a little forward lean) ---
-export const GUARD = pose({ lean: 0.2, headLean: 0.1, dx: 0.5, leg: [[0.5, 0.8], [-0.45, 0.55]], arm: [[1.25, 1.6], [1.0, 1.9]] });
-export const HURT = pose({ lean: -0.35, headLean: -0.25, leg: [[0.3, 0.6], [-0.4, 0.4]], arm: [[2.3, 0.3], [1.9, 0.4]] });
+export const GUARD = pose({ headYaw: YAW.side, lean: 0.2, headLean: 0.1, dx: 0.5, leg: [[0.5, 0.8], [-0.45, 0.55]], arm: [[1.25, 1.6], [1.0, 1.9]] });
+export const HURT = pose({ headYaw: YAW.side, lean: -0.35, headLean: -0.25, leg: [[0.3, 0.6], [-0.4, 0.4]], arm: [[2.3, 0.3], [1.9, 0.4]] });
 
 // each attack = a windup pose and a strike pose; the animator blends current pose -> wind -> hit -> back
 export const ATTACK_POSES = {
@@ -124,3 +127,10 @@ export const HURT_POSES = {
   fold:  pose({ lean: 0.5, headLean: 0.3, leg: [[0.3, 0.9], [-0.3, 0.6]], arm: [[0.9, 1.9], [0.6, 1.9]] }),                                    // gut kick: doubled over
   snap:  pose({ lean: -0.4, headLean: -0.55, leg: [[0.2, 0.5], [-0.5, 0.4]], arm: [[2.0, 0.8], [1.6, 0.9]] }),                                  // head kick / hook: head snapped around
 };
+
+// fighting poses all show the hat from the side; the spinning kicks turn the head away (qb)
+for (const [name, m] of Object.entries(ATTACK_POSES)) {
+  const spin = name === 'roundhouse';
+  m.wind.headYaw = spin ? YAW.qf : YAW.side; m.hit.headYaw = spin ? YAW.qb : YAW.side;
+}
+for (const p of Object.values(HURT_POSES)) p.headYaw = YAW.side;
