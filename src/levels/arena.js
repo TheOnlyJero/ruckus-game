@@ -1,5 +1,5 @@
 // Flat ground arena. Gameplay area is always 480x270 (world x 0..480, ground top y=190);
-// the screen can show more than that around it, but that is only decoration.
+// the view is cropped to exactly this area.
 export const STAGE = {
   groundY: 190,
   blast: { left: -60, right: 540, top: -110, bottom: 340 },   // open stages: past these lines you lose a stock
