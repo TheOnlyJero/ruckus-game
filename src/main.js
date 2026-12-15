@@ -1,29 +1,31 @@
 import { GAME_WIDTH, GAME_HEIGHT, BG_COLOR } from './config.js';
 import { GameScene } from './scenes/GameScene.js';
 
-// Whole-number zoom in DEVICE pixels, so every game pixel is an exact block of screen pixels.
-// (Phones have 2-3 screen pixels per CSS pixel, so zoom 4 on a 3x phone = 1.33 CSS px per game pixel, still perfectly even.)
-const bestZoom = () => {
-  const dpr = window.devicePixelRatio || 1;
-  const whole = Math.max(1, Math.floor(Math.min((window.innerWidth * dpr) / GAME_WIDTH, (window.innerHeight * dpr) / GAME_HEIGHT) + 1e-6));
-  return whole / dpr;
+// The game fills the whole screen. The zoom is a whole number of DEVICE pixels (so every game pixel is an exact
+// block of screen pixels), and the game size is whatever that zoom needs to cover the screen. The 480x270 play area
+// always sits at the bottom centre; anything extra is decoration around it.
+const fit = () => {
+  const dpr = window.devicePixelRatio || 1, dw = window.innerWidth * dpr, dh = window.innerHeight * dpr;
+  const z = Math.max(1, Math.floor(Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT) + 1e-6));
+  return { zoom: z / dpr, w: Math.ceil(dw / z), h: Math.ceil(dh / z) };
 };
+const f0 = fit();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  width: f0.w,
+  height: f0.h,
   backgroundColor: BG_COLOR,
   pixelArt: true,                 // nearest-neighbour, no smoothing
   roundPixels: true,              // sprites always land on whole pixels
-  scale: { mode: Phaser.Scale.NONE, zoom: bestZoom() },
+  scale: { mode: Phaser.Scale.NONE, zoom: f0.zoom },
   input: { activePointers: 4 },   // multi-touch: up to 4 fingers at once
   physics: { default: 'arcade', arcade: { gravity: { y: 0 } } },
   scene: [GameScene],
 });
 
-const resize = () => game.scale.setZoom(bestZoom());
+const resize = () => { const f = fit(); game.scale.resize(f.w, f.h); game.scale.setZoom(f.zoom); };
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 window.RUCKUS = game; // handy for debugging in the browser console

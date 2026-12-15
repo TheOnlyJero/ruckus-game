@@ -1,53 +1,72 @@
 import { GAME_WIDTH, GAME_HEIGHT, CHARACTER, STOCKS } from '../config.js';
-import { STAGE } from '../levels/arena.js';
+import { STAGE, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { Player } from '../entities/Player.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 
-/** Smash-style arena: one fixed screen, flat jungle ground, blast zones off the edges. */
+const FAR = 420;   // how far the decoration reaches past the 480 wide play area, each side
+
+/** Flat ground arena, fixed camera. The game fills the screen; the 480x270 play area sits bottom-centre. */
 export class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   preload() {
     this.load.image('title', 'assets/ui/title.png');
-    this.load.image('bg', 'assets/world/bg_jungle.png');
-    this.load.image('arena', 'assets/world/arena_ground.png');
-    this.load.image('ferns', 'assets/world/fg_ferns.png');
+    for (const k of ['bg_chamber', 'bg_volcano', 'wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`);
   }
 
   create() {
-    this.add.image(0, 0, 'bg').setOrigin(0, 0).setDepth(-20);
+    const name = new URLSearchParams(location.search).get('stage');
+    const st = STAGES[name] || STAGES[DEFAULT_STAGE];
+    const gy = STAGE.groundY;
 
-    // no world walls: the only edges are the blast zones
+    this.add.image(GAME_WIDTH / 2, GAME_HEIGHT, st.bg).setOrigin(0.5, 1).setDepth(-20);
+
     this.physics.world.setBounds(-1000, -1000, 3000, 3000);
     this.physics.world.setBoundsCollision(false, false, false, false);
     this.platforms = this.physics.add.staticGroup();
 
-    const g = STAGE.ground;
-    this.add.image(STAGE.art.x, STAGE.art.y, 'arena').setOrigin(0, 0).setDepth(-5);
-    this.addSolid(g.x, g.y, g.w, g.h, false);
-    this.add.image(0, STAGE.fgY, 'ferns').setOrigin(0, 0).setDepth(30);     // ferns in front: the arena sits in the ground
+    // ground: one slab across the whole width (and beyond), sunk into the bottom of the screen
+    this.add.tileSprite(-FAR, gy - 1, GAME_WIDTH + FAR * 2, 81, 'ground_tile').setOrigin(0, 0).setDepth(-5);
+    this.addSolid(-FAR, gy, GAME_WIDTH + FAR * 2, 90);
+
+    if (st.walls) {                         // closed room: dark wall frame all around the play area
+      const wall = (x, y, w, h) => { this.add.tileSprite(x, y, w, h, 'wall_tile').setOrigin(0, 0).setDepth(-6); this.addSolid(x, y, w, h); };
+      wall(-FAR, -FAR, FAR, gy + FAR);                    // left
+      wall(GAME_WIDTH, -FAR, FAR, gy + FAR);              // right
+      wall(-FAR, -FAR, GAME_WIDTH + FAR * 2, FAR);        // ceiling
+      const g = this.add.graphics().setDepth(-4);         // lit inner edges
+      g.fillStyle(0xaab0b9).fillRect(-2, 0, 2, gy).fillRect(GAME_WIDTH, 0, 2, gy).fillRect(0, -2, GAME_WIDTH, 2);
+    }
+    this.open = !st.walls;
 
     this.add.image(Math.floor((GAME_WIDTH - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
 
     // --- player ---
     this.stocks = STOCKS;
-    const feet = CHARACTER.feetRow - CHARACTER.frame / 2;           // sprite centre -> feet
-    this.standY = STAGE.ground.y - feet - 1;
+    this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     this.player = new Player(this, STAGE.spawns[0].x, this.standY);
     this.physics.add.collider(this.player, this.platforms);
     this.pips = [];
     this.drawStocks();
 
-    this.touch = new TouchControls();      // own layer, own scale (see TouchControls.js)
+    this.touch = new TouchControls();      // own layer, own scale, drawn over the game
     this.keyboard = new KeyboardControls(this);
+
+    this.layout();
+    this.scale.on('resize', this.layout, this);
   }
 
-  /** an invisible collision box. oneWay: solid only from above */
-  addSolid(x, y, w, h, oneWay) {
+  /** the screen can be bigger than 480x270: keep the play area bottom-centre */
+  layout() {
+    const W = this.scale.width, H = this.scale.height;
+    this.cameras.main.setScroll(-Math.floor((W - GAME_WIDTH) / 2), GAME_HEIGHT - H);
+  }
+
+  /** an invisible collision box (solid) */
+  addSolid(x, y, w, h) {
     const r = this.add.rectangle(x, y, w, h, 0x000000, 0).setOrigin(0, 0);
     this.physics.add.existing(r, true);
-    if (oneWay) Object.assign(r.body.checkCollision, { down: false, left: false, right: false });
     this.platforms.add(r);
   }
 
