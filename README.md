@@ -70,3 +70,12 @@ The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3
 - Where sounds are triggered: hits and blocks in `GameScene.resolve` (the hit sound grows heavier with combo and damage), swings, jumps and landings in `Fighter.step`, READY / FIGHT / KO / respawn in `Match`, the win-screen sting and the buttons in `Victory`.
 - Tune a sound: edit its layers in `sounds.js`, listen in `tools/sound-lab.html`. A new sound is a new entry in `SOUNDS` plus one `sfx.play('name')` call where it happens.
 - Not done yet: music, and a volume slider (the volume is stored but only the mute is on screen).
+
+## Cosmetics: hats
+
+12 hats (cap, cowboy, hard hat, wizard, top hat, pirate, viking, chef, hachimaki, kasa, military helmet, seraph crown) with rarities (common, rare, epic, legendary).
+
+- Hats are data: `src/cosmetics/hatData.js` holds palette-indexed pixel rows. It is generated, so don't edit it by hand.
+- `src/cosmetics/hats.js` compiles them and stamps a hat onto the stickman's head every frame, following the head lean and the facing direction.
+- Pick a hat in the lobby with the HAT row or the **H** key. It is saved in localStorage (`ruckus_hat`). The bot wears a random hat 70% of the time.
+- Regenerate: `python3 tools/cosmetics/cut_hats.py` (cuts hats out of `tools/cosmetics/reference/*.png`), then `node tools/cosmetics/make_hats.js` (needs the codixel `core/pixel.js`; set `CODIXEL_CORE` if it isn't found automatically).

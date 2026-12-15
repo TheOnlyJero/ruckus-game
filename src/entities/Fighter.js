@@ -20,13 +20,13 @@ let UID = 0;
  * drive it the same way and use exactly the same moves.
  */
 export class Fighter extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y, { name = 'P1', colors, facing = 1, character = DEFAULT_CHARACTER } = {}) {
+  constructor(scene, x, y, { name = 'P1', colors, facing = 1, character = DEFAULT_CHARACTER, hat = null } = {}) {
     const F = CHARACTER.frame, key = `fighter_${++UID}`;
     const tex = scene.textures.createCanvas(key, F, F);
     super(scene, x, y, key);
     scene.add.existing(this); scene.physics.add.existing(this);
-    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.uid = UID; this.fname = name; this.colors = colors; this.texKey = key; this.tex = tex;
-    this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors });
+    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.texKey = key; this.tex = tex;
+    this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
     this.body.setSize(PLAYER.bodyW, PLAYER.bodyH).setOffset((F - PLAYER.bodyW) / 2, CHARACTER.feetRow - PLAYER.bodyH);
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);                 // leaving the blast zone costs a stock (the match decides)

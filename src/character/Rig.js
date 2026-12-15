@@ -1,3 +1,5 @@
+import { stampHat } from '../cosmetics/hats.js';
+
 // RUCKUS stickman rig. Everything is measured in DESIGN UNITS (the 64x64 design from character.py)
 // and drawn at a smaller pixel scale. Angles are measured from "straight down"; + = toward the way he faces.
 export const DESIGN = {
@@ -24,7 +26,7 @@ export function solvePose(p) {
   const n = [cos(p.lean), sin(p.lean)];           // across the torso (toward the front)
   const sh = [hip[0] + D.torso * u[0], hip[1] + D.torso * u[1] - p.rise];
   const head = [sh[0] + D.headUp * sin(p.headLean), sh[1] - D.headUp * cos(p.headLean) - p.rise * 0.2];
-  const J = { hip, shoulder: sh, head, legs: [], arms: [] };
+  const J = { hip, shoulder: sh, head, headLean: p.headLean, legs: [], arms: [] };      // headLean: a hat tilts with the head
   for (let i = 0; i < 2; i++) {
     const root = [hip[0] + n[0] * D.hipSpread[i], hip[1] + n[1] * D.hipSpread[i]];
     const th = p.leg[i][0], k = p.leg[i][1];
@@ -46,8 +48,9 @@ export function solvePose(p) {
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
 export class StickmanRenderer {
-  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS } = {}) {
+  constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS, hat = null } = {}) {
     this.colors = colors; this.cover = cover; this.thick = thick; this.headMul = headMul;
+    this.hat = hat;      // an entry of HATS (src/cosmetics/hats.js) or null
     this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
     this.cvFar = mk(); this.cvNear = mk(); this.cvHead = mk();
@@ -91,6 +94,7 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
+    if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0);      // the hat goes on last, on top of everything
     return this.out;
   }
 }

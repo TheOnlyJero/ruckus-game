@@ -6,6 +6,7 @@ import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain } from '../ai/Brain.js';
+import { HATS, savedHat } from '../cosmetics/hats.js';
 import { SKINS, savedSkin } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
@@ -92,8 +93,8 @@ export class GameScene extends Phaser.Scene {
     this.brain = which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     this.skinIx = savedSkin();                                         // your colour (remembered); the opponent gets another one
     this.botSkinIx = [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
-    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1 });
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1 });
+    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, hat: savedHat() });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
+    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, hat: Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null });
     this.player = p1; this.bot = p2; this.fighters = [p1, p2];
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
