@@ -18,7 +18,6 @@ const A = {
 export class StickmanAnimator {
   constructor(opts) {
     this.renderer = new StickmanRenderer(opts);
-    this.tent = opts.shape && opts.shape.octo ? new TentacleSet() : null;      // OCTO: tentacles instead of legs
     this.t = 0; this.phase = 0;
     this.moveW = 0;      // 0 = standing .. 1 = moving
     this.gait = 0;       // 0 = walk .. 1 = run
@@ -29,6 +28,8 @@ export class StickmanAnimator {
     this.guardW = 0; this.hurtW = 0; this.hurtPose = HURT;   // 0..1: how far the guard / hurt look is blended in
   }
 
+  /** OCTO's tentacles, or null for everyone else. Decided from the renderer's CURRENT shape every time (the lobby swaps the shape when you pick another fighter), never remembered from before */
+  get tent() { const sp = this.renderer.shape; if (!sp || !sp.octo) return null; return this._tent || (this._tent = new TentacleSet()); }
   /** OCTO's own body motion on top of the stick's: a slow weaving float when still, a forward-leaning glide when moving (the torso undulates with the tentacle wave, the arms trail behind) */
   octoBody(p, speed) {
     const t = this.t, mv = this.moveW, g = this.gait, ph = this.phase * Math.PI * 2;
