@@ -19,6 +19,7 @@ import { Bottle, FirePatch } from '../items/Molotov.js';
 import { Boomerang } from '../items/Boomerang.js';
 import { YoYo } from '../items/YoYo.js';
 import { WaterStream } from '../items/WaterStream.js';
+import { RevDoor } from '../items/RevDoor.js';
 import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 import { prefs, buzz, strength } from '../menu/prefs.js';
@@ -373,6 +374,7 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(80 + 90 * heavy, 0.0018 + 0.0065 * heavy);
       this.sfx.hit(m, { x: px, heavy, combo: att.combo.count });
       if (!this.guest && this.time.now > (this.impactCd || 0) && (vic.percent >= 110 && m.knock.mul >= 1.1 || vic.percent >= 160 || (m.fx === 'big' && att.combo.count >= 5 && vic.percent >= 70))) { this.impactCd = this.time.now + 1800; this.impactFrame(px, py, dir, false); }      // sent flying: an impact frame (not every hit)
+      if (m.crit) this.spark(px, py, [[255, 226, 96], [255, 255, 255], [63, 209, 198]], 12);
       if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {
       att.combo.blocked();
@@ -422,6 +424,17 @@ export class GameScene extends Phaser.Scene {
       this.addYoYo({ owner: f, oi: this.fighters.indexOf(f), mode, x: mode === 'down' ? f.x + dir * 12 : hp[0] + dir * 6, y: mode === 'down' ? f.body.bottom - 6 : hp[1], facing: dir, item: f.item });
       f.specialCd = 99;                                                                   // not ready again until it is back (YoYo.end)
       this.sfx.play('whoosh', { x: f.x, rate: mode === 'up' ? 1.1 : 0.9 });
+    } else if (kind === 'smelee') {                                       // the diamond sword: the blade hurts through the move's hitbox; here only the sound
+      this.sfx.play('whoosh', { x: f.x, rate: 1.5, vol: 0.9 });
+    } else if (kind === 'slift' || kind === 'dlift') {                  // thrust / carousel lift: he rises with it
+      f.setVelocityY(Math.min(f.body.velocity.y, -(kind === 'slift' ? 190 : 160) * U)); if (!(f.body.blocked.down || f.body.touching.down)) f.blastUsed = true;
+      this.sfx.play(kind === 'slift' ? 'whoosh' : 'blastJump', { x: f.x, rate: kind === 'slift' ? 1.3 : 0.9 });
+    } else if (kind === 'sjump') {                                        // the plunge: a hop first, then down on the blade
+      f.setVelocityY(-250 * U); f.setVelocityX(f.body.velocity.x * 0.3 + dir * 40 * U); this.sfx.play('jump', { x: f.x, vol: 0.9 });
+    } else if (kind === 'dslam' || kind === 'dtrap') {                  // the revolving door (src/items/RevDoor.js): it is its own thing in the world
+      const slam = kind === 'dslam';
+      this.addDoor({ owner: f, oi: this.fighters.indexOf(f), mode: slam ? 'slam' : 'trap', x: f.x + dir * (slam ? 26 : 40), y: f.body.bottom - 7, facing: dir, item: f.item });
+      f.specialCd = 99; this.sfx.play(slam ? 'whoosh' : 'land', { x: f.x, rate: slam ? 0.7 : 1.1, vol: 0.8 });
     } else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)
       this.addStream({ owner: f, oi: this.fighters.indexOf(f), facing: dir, item: f.item });
       f.specialCd = 99;
@@ -444,6 +457,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
   addYoYo(o) { const b = new YoYo(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  addDoor(o) { const b = new RevDoor(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  /** the revolving door touches a fighter. hit = { dmg, angle, mul, dir, big } */
+  doorHit(b, f, { dmg, angle, mul, dir, big = false }) {
+    const o = b.owner, res = f.receive({ src: o, id: ++this.bombId + 7000, dmg, dir, knock: { angle, mul }, reaction: big ? 'snap' : 'back' });
+    const px = Math.round(f.x), py = Math.round(f.y - 4);
+    if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(px, py, [[255, 255, 255], [159, 233, 242], [246, 220, 138]], big ? 8 : 4); this.fx(big ? 'big' : 'small', px, py, dir); this.hitStop(big ? 0.07 : 0.03); this.sfx.play('block', { x: px, rate: 0.8 }); }
+    else if (res === 'blocked') { this.fx('block', px, py, dir); this.sfx.play('block', { x: px }); }
+  }
   addStream(o) { const b = new WaterStream(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
   /** the yo-yo touches a fighter. hit = { dmg, angle, mul, small } */
   yoHit(b, f, { dmg, angle, mul, small = false }) {
@@ -563,8 +584,8 @@ export class GameScene extends Phaser.Scene {
       const item = ITEMS[ii] || null;
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
-      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3; if (mine === 5) b.aux = aux;
+      if (!b) { b = mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
+      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3; if (mine === 5) b.aux = aux; if (mine === 6) b.aux_ = aux;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });
   }

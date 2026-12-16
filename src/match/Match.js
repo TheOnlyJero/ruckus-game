@@ -42,7 +42,7 @@ export class Match {
       const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, many && cw < 118 ? 2 : 3)).setOrigin(o, 0).setDepth(60);
       const pips = [], py = many && cw < 118 ? 36 : 43;
       for (let k = 0; k < f.stocks; k++) pips.push(s.add.image(left ? x + k * 11 : x - 9 - k * 11, py, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
-      const it = f.item ? s.add.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60) : null;      // the item: lit when it is ready, dim while it grows back
+      const it = f.item ? s.add.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60).setScale(f.item.hudScale || 1) : null;      // the item: lit when it is ready, dim while it grows back
       return { name, pct, pips, it, shown: -1, shake: 0, small: many && cw < 118 };
     });
   }
@@ -178,7 +178,7 @@ export class Match {
   leave() { const t = this.s.touch; t.onTap = null; t.show(true); }
 
   /** the HUD icon follows the fighter's (new) item */
-  refreshItem(f) { const h = this.hud && this.hud[this.f.indexOf(f)]; if (h && h.it && f.item) h.it.setTexture(itemFrameTexture(this.s, f.item, 0).key); }
+  refreshItem(f) { const h = this.hud && this.hud[this.f.indexOf(f)]; if (h && h.it && f.item) h.it.setTexture(itemFrameTexture(this.s, f.item, 0).key).setScale(f.item.hudScale || 1); }
   respawn(f) {
     const i = this.f.indexOf(f), N = this.f.length, x = N === 2 ? this.W / 2 + (i === 0 ? -60 : 60) : this.W * (i + 1) / (N + 1);
     if (this.s.itemRandom && !this.s.guest) this.s.rerollItem(f);

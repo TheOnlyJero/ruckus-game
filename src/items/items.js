@@ -17,7 +17,7 @@ const compileView = (d) => {
   return { ...d, px };
 };
 // behave = which existing behaviour it uses (bomb / molotov / boomerang: how it is thrown, how it hurts); a new item that is only new art uses one of them. moves = its own move names (see bombMoves.js ITEM_MOVES)
-export const ITEMS = [...ITEM_DATA, ...EXTRA_ITEMS.map(normalizeItem)].map((d) => ({ id: d.id, name: d.name, kind: d.kind, behave: d.behave || d.id, moves: d.moves || null, backFlip: !!d.backFlip, back: d.back || null, grip: d.grip || 0, muzzle: d.muzzle || null, frames: d.hand.map(compileView), hold: d.hold }));
+export const ITEMS = [...ITEM_DATA, ...EXTRA_ITEMS.map(normalizeItem)].map((d) => ({ id: d.id, name: d.name, kind: d.kind, behave: d.behave || d.id, moves: d.moves || null, backFlip: !!d.backFlip, back: d.back || null, grip: d.grip || 0, muzzle: d.muzzle || null, rot: !!d.rot, handScale: d.handScale || 1, backScale: d.backScale || 1, hudScale: d.hudScale || 1, frames: d.hand.map(compileView), hold: d.hold }));
 export const itemById = (id) => ITEMS.find((i) => i.id === id) || null;
 
 const ITEM_KEY = (slot) => (slot === 2 ? 'ruckus_item2' : 'ruckus_item');      // slot 2 = the second player in local 2-player
@@ -33,6 +33,18 @@ export function saveItem(item, slot = 1) { try { localStorage.setItem(ITEM_KEY(s
  * flip = mirror it sideways (an item that is carried the other way round on the back, like a bottle with its neck over the shoulder).
  * Each image pixel looks up its sprite pixel (nearest), so edges stay hard.
  */
+/** a picture turned by `angle` radians about its anchor (a sword that follows the arm). Same pixel rules as stampItem: nearest pixel, no blur */
+export function stampItemRot(img, item, cx, cy, scale, frame, angle, behind = false) {
+  const v = item.frames[frame % item.frames.length], W = img.width, H = img.height, d = img.data, c = Math.cos(angle), s = Math.sin(angle);
+  const R = Math.ceil(Math.hypot(Math.max(v.ax, v.w - v.ax), Math.max(v.ay, v.h - v.ay)) * scale) + 1;
+  for (let y = Math.max(0, Math.floor(cy - R)); y < Math.min(H, Math.ceil(cy + R)); y++) for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(W, Math.ceil(cx + R)); x++) {
+    const rx = x + 0.5 - cx, ry = y + 0.5 - cy, ix = Math.floor((rx * c + ry * s) / scale + v.ax), iy = Math.floor((-rx * s + ry * c) / scale + v.ay);
+    if (ix < 0 || ix >= v.w || iy < 0 || iy >= v.h) continue;
+    const i = (iy * v.w + ix) * 4; if (v.px[i + 3] < 128) continue;
+    const o = (y * W + x) * 4; if (behind && d[o + 3] > 0) continue;
+    d[o] = v.px[i]; d[o + 1] = v.px[i + 1]; d[o + 2] = v.px[i + 2]; d[o + 3] = 255;
+  }
+}
 export function stampItem(img, item, cx, cy, scale, frame = 0, behind = false, flip = false) {
   const v = item.frames[frame % item.frames.length], W = img.width, H = img.height, d = img.data;
   for (let y = Math.max(0, Math.floor(cy - v.ay * scale)); y < Math.min(H, Math.ceil(cy + (v.h - v.ay) * scale)); y++) {

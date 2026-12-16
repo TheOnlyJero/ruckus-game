@@ -1,5 +1,5 @@
 import { stampHat } from '../cosmetics/hats.js';
-import { stampItem } from '../items/items.js';
+import { stampItem, stampItemRot } from '../items/items.js';
 import { tentaclePoints, restingTentacles } from './Tentacles.js';
 
 // RUCKUS stickman rig. Everything is measured in DESIGN UNITS (the 64x64 design from character.py)
@@ -81,8 +81,18 @@ export class StickmanRenderer {
    */
   stampItem(J) {
     const K = this.K, sc = this.S * this.headMul, it = this.item;
+    if (it.rot) {                                                    // the sword: the blade follows the forearm when held, and rests diagonally across the back otherwise
+      const sc2 = this.S * this.headMul;
+      if (this.itemHeld) { const e = J.arms[0].elbow, h = J.arms[0].hand, hd = this.map(h); stampItemRot(this.out, it, hd[0] / K, hd[1] / K, sc2, this.itemFrame, Math.atan2(h[1] - e[1], h[0] - e[0])); }
+      else {
+        let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;
+        const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, b = this.map([J.hip[0] + ux * len * 0.82 - nx * 3.2 * turn, J.hip[1] + uy * len * 0.82 - ny * 3.2 * turn]);
+        stampItemRot(this.out, it, b[0] / K, b[1] / K, sc2, this.itemFrame, Math.PI * 0.72, true);
+      }
+      return;
+    }
     if (this.itemHeld) {
-      const hd = this.map(J.arms[0].hand); stampItem(this.out, it, hd[0] / K + it.hold[0] * sc, hd[1] / K + it.hold[1] * sc, sc, this.itemFrame);
+      const hd = this.map(J.arms[0].hand); stampItem(this.out, it, hd[0] / K + it.hold[0] * sc, hd[1] / K + it.hold[1] * sc, sc * (it.handScale || 1), this.itemFrame);
       if (it.grip) {                                                  // a gripped item (the gun): his hand is drawn again on top, closed round the handle
         const F = this.out.width, o = this.out.data, c = this.colors.near, R = it.grip * sc, hx = hd[0] / K, hy = hd[1] / K;
         for (let y = Math.max(0, Math.floor(hy - R)); y < Math.min(F, Math.ceil(hy + R)); y++) for (let x = Math.max(0, Math.floor(hx - R)); x < Math.min(F, Math.ceil(hx + R)); x++) {
@@ -96,7 +106,7 @@ export class StickmanRenderer {
     const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = ((this.shape && this.shape.back) || DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
     const b = this.map([J.hip[0] + ux * up - nx * out, J.hip[1] + uy * up - ny * out]);
     const bk = it.back || [0, 0];      // an item that is long or tilted sits a little further back / higher so that it can be seen: [back, up] in sprite pixels
-    stampItem(this.out, it, Math.round(b[0] / K - bk[0] * sc * (0.4 + 0.6 * turn)), Math.round(b[1] / K - bk[1] * sc), sc, this.itemFrame, turn >= 0, it.backFlip);
+    stampItem(this.out, it, Math.round(b[0] / K - bk[0] * sc * (0.4 + 0.6 * turn)), Math.round(b[1] / K - bk[1] * sc), sc * (it.backScale || 1), this.itemFrame, turn >= 0, it.backFlip);
   }
 
   /** OCTO's tentacles: tapering curves (see Tentacles.js) */

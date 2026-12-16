@@ -83,3 +83,54 @@ export const BOMB_MOVES = {
   wgsplash: { name: 'wgsplash', ...BOMB_POSES.drop, special: 'wsplash', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 4.5 },
   bombdrop: { name: 'bombdrop', ...BOMB_POSES.drop, special: 'drop', spawnAt: BOMB_POSES.drop.t[0] + 0.04, cooldown: 3.0 },
 };
+
+// ---- the DIAMOND SWORD: melee only. The blade turns with the forearm (see Rig.stampItem), so these arm angles ARE the sword's swing. The moves have hitboxes like the punches (Fighter.hitbox): the item's own special only plays the sound / lifts him ----
+// arm angles: 0 = straight down, 1.57 = straight forward, 3.14 = straight up. keys = poses between wind and hit
+export const SWORD_POSES = {
+  slash: {
+    wind: pose({ ...S, lean: -0.22, headLean: -0.08, dx: -1.2, leg: [[0.55, 0.6], [-0.5, 0.45]], arm: [[2.75, 0.25], [0.5, 0.4]] }),               // the sword raised high behind the head
+    keys: [pose({ ...S, lean: 0.05, headLean: 0.02, dx: 0.4, leg: [[0.6, 0.55], [-0.5, 0.4]], arm: [[1.95, 0.05], [0.4, 0.4]] })],                  // through the top of the arc
+    hit: pose({ ...S, lean: 0.38, headLean: 0.12, dx: 2.4, leg: [[0.8, 0.8], [-0.7, 0.3]], arm: [[0.7, 0.0], [0.5, 0.4]] }),                          // finished low in front: the blade points down and forward
+    t: [0.14, 0.16, 0.24],
+  },
+  thrust: {
+    wind: pose({ ...S, lean: 0.1, headLean: 0.05, leg: [[0.5, 0.7], [0.25, 0.6]], arm: [[1.2, 1.2], [0.3, 0.35]] }),                                  // the sword drawn back at the hip
+    hit: pose({ ...S, lean: -0.06, headLean: -0.14, headPitch: -0.2, lift: 4, leg: [[0.5, 0.95], [0.1, 0.8]], arm: [[3.05, 0.0], [0.5, 0.35]] }),    // the sword straight up, he rises with it
+    t: [0.1, 0.2, 0.24],
+  },
+  plunge: {
+    wind: pose({ ...S, lean: 0.0, headLean: -0.1, lift: 5, leg: [[1.0, 1.9], [0.7, 1.7]], arm: [[2.9, 0.1], [2.2, 0.2]] }),                           // up in the air, the sword held high in both hands
+    hit: pose({ ...S, lean: 0.3, headLean: 0.2, lift: 3, leg: [[0.9, 1.5], [0.4, 1.2]], arm: [[0.25, 0.0], [0.45, 0.1]] }),                           // the blade straight down under him
+    t: [0.16, 0.5, 0.22],
+  },
+};
+// ---- the REVOLVING DOOR: slam = a two-handed shove (the door leaves his hands as a thrown thing), lift = held overhead and spun, trap = set down on the floor ----
+export const DOOR_POSES = {
+  slam: {
+    wind: pose({ ...S, lean: -0.14, headLean: -0.05, dx: -1.2, leg: [[0.6, 0.5], [-0.5, 0.4]], arm: [[1.0, 0.5], [0.8, 0.6]] }),
+    hit: pose({ ...S, lean: 0.3, headLean: 0.1, dx: 2.4, leg: [[0.85, 0.7], [-0.75, 0.3]], arm: [[1.58, 0.04], [1.5, 0.1]] }),
+    t: [0.2, 0.14, 0.26],
+  },
+  lift: {
+    wind: pose({ ...S, lean: 0.2, headLean: 0.05, leg: [[0.7, 1.1], [0.4, 0.9]], arm: [[1.4, 0.9], [1.2, 0.9]] }),
+    hit: pose({ ...S, lean: -0.08, headLean: -0.15, headPitch: -0.2, lift: 3, leg: [[0.6, 0.9], [0.15, 0.8]], arm: [[2.0, 0.04], [1.9, 0.04]] }),    // both arms raised, the door spinning up in front of his head
+    t: [0.14, 0.4, 0.26],
+  },
+  trap: {
+    wind: pose({ ...S, lean: 0.4, headLean: 0.12, leg: [[0.8, 1.55], [0.5, 1.35]], arm: [[0.9, 0.5], [0.7, 0.5]] }),
+    hit: pose({ ...S, lean: 0.55, headLean: 0.2, leg: [[0.9, 1.7], [0.55, 1.5]], arm: [[1.0, 0.04], [0.8, 0.1]] }),
+    t: [0.14, 0.14, 0.24],
+  },
+};
+Object.assign(BOMB_MOVES, {
+  // sword: smelee = just the sound (the blade hurts through the hitbox), slift = and he rises, sjump = he hops up first
+  swslash: { name: 'swslash', ...SWORD_POSES.slash, special: 'smelee', spawnAt: SWORD_POSES.slash.t[0] + 0.03, cooldown: 5.0, keepHeld: true, dmg: 9, hitbox: { x0: 2, x1: 46, y0: -60, y1: -6 }, knock: { angle: 0.55, mul: 1.2 }, lunge: 0, fx: 'slash', reaction: 'snap' },
+  swthrust: { name: 'swthrust', ...SWORD_POSES.thrust, special: 'slift', spawnAt: SWORD_POSES.thrust.t[0] + 0.02, cooldown: 5.0, keepHeld: true, dmg: 8, hitbox: { x0: -8, x1: 20, y0: -96, y1: -22 }, knock: { angle: 1.35, mul: 1.15 }, lunge: 0, fx: 'big', reaction: 'up' },
+  swplunge: { name: 'swplunge', ...SWORD_POSES.plunge, special: 'sjump', spawnAt: SWORD_POSES.plunge.t[0] - 0.02, cooldown: 5.0, keepHeld: true, dmg: 12, hitbox: { x0: -8, x1: 22, y0: -6, y1: 36 }, knock: { angle: -0.9, mul: 1.25 }, lunge: 0, fx: 'big', reaction: 'down', crit: true },
+  // door
+  drslam: { name: 'drslam', ...DOOR_POSES.slam, special: 'dslam', spawnAt: DOOR_POSES.slam.t[0] + DOOR_POSES.slam.t[1] * 0.5, cooldown: 99 },      // (99 = until the door is gone: RevDoor.end sets the real wait)
+  drlift: { name: 'drlift', ...DOOR_POSES.lift, special: 'dlift', spawnAt: DOOR_POSES.lift.t[0] + 0.02, cooldown: 6.0, keepHeld: true, dmg: 7, hitbox: { x0: -26, x1: 26, y0: -98, y1: -34 }, knock: { angle: 1.3, mul: 1.0 }, lunge: 0, fx: 'big', reaction: 'up' },
+  drtrap: { name: 'drtrap', ...DOOR_POSES.trap, special: 'dtrap', spawnAt: DOOR_POSES.trap.t[0] + 0.06, cooldown: 99 },
+});
+ITEM_MOVES.sword = { throw: 'swslash', up: 'swthrust', down: 'swplunge' };
+ITEM_MOVES.revdoor = { throw: 'drslam', up: 'drlift', down: 'drtrap' };
