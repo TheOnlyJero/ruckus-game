@@ -7,8 +7,8 @@ export default {
   behave: 'sword',
   moves: { throw: 'swslash', up: 'swthrust', down: 'swplunge' },
   rot: true,
-  handScale: 2,      // the 16 px picture is drawn at double size so it matches the fighter (and rotates into clean blocks)
-  backScale: 2,
+  handScale: 1.5,      // the 16 px picture is drawn at double size so it matches the fighter (and rotates into clean blocks)
+  backScale: 1.5,
   baseRot: -Math.PI / 4,
   pal: { a: '#0e3f36', b: '#082520', c: '#33ebcb', d: '#a4fdf0', e: '#2bc7ac', f: '#156355', g: '#1e8a77', h: '#493615', i: '#684e1e', j: '#281e0b', k: '#896727' },
   hand: [

@@ -131,7 +131,7 @@ export class LobbyScene extends Phaser.Scene {
   itemIconFor(item) {
     const key = `lobby_item_${item.id}`;
     if (this.textures.exists(key)) return key;
-    const v = item.frames[0], Z = 2, tex = this.textures.createCanvas(key, v.w * Z, v.h * Z), c = tex.getContext();
+    const v = item.frames[0], Z = v.h * 2 > 40 ? 1 : 2, tex = this.textures.createCanvas(key, v.w * Z, v.h * Z), c = tex.getContext();
     for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const i = (y * v.w + x) * 4; if (v.px[i + 3] < 128) continue; c.fillStyle = `rgb(${v.px[i]},${v.px[i + 1]},${v.px[i + 2]})`; c.fillRect(x * Z, y * Z, Z, Z); }
     tex.refresh(); return key;
   }
@@ -248,7 +248,7 @@ export class LobbyScene extends Phaser.Scene {
     this.hatRarity.setTexture(pixelText(this, hat ? hat.rarity : '-', hat ? RARITY_COLOR[hat.rarity] : GREY, 1, 0));
     const item = this.items[this.ed];
     this.itemLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} ITEM` : 'ITEM', GOLD, 2, 2));
-    if (item) this.itemIcon.setTexture(this.itemIconFor(item)).setVisible(true); else this.itemIcon.setVisible(false);
+    if (item) this.itemIcon.setTexture(this.itemIconFor(item)).setScale(Math.min(1, 40 / (item.frames[0].h * (item.frames[0].h * 2 > 40 ? 1 : 2)))).setVisible(true); else this.itemIcon.setVisible(false);
     this.itemNone.setVisible(!item);
     this.itemName.setTexture(pixelText(this, item ? item.name : 'NONE', WHITE, 2, 0));
     this.itemKind.setTexture(pixelText(this, item ? item.kind : '-', item ? GOLD : GREY, 1, 0));

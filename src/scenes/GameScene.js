@@ -426,14 +426,17 @@ export class GameScene extends Phaser.Scene {
       this.sfx.play('whoosh', { x: f.x, rate: mode === 'up' ? 1.1 : 0.9 });
     } else if (kind === 'smelee') {                                       // the diamond sword: the blade hurts through the move's hitbox; here only the sound
       this.sfx.play('whoosh', { x: f.x, rate: 1.5, vol: 0.9 });
+      const px = Math.round(f.x), py = Math.round(f.y);                // the slash: the manga arc sprite, three times along the swing (high -> low)
+      this.fx('slash', px + dir * 22, py - 30, dir, -40); this.time.delayedCall(60, () => this.fx('slash', px + dir * 34 + f.x - px, py - 16, dir, 10)); this.time.delayedCall(120, () => this.fx('slash', px + dir * 30 + f.x - px, py - 2, dir, 55));
     } else if (kind === 'slift' || kind === 'dlift') {                  // thrust / carousel lift: he rises with it
+      if (kind === 'slift') this.fx('slash', Math.round(f.x + dir * 6), Math.round(f.y - 34), dir, -85);
       f.setVelocityY(Math.min(f.body.velocity.y, -(kind === 'slift' ? 190 : 160) * U)); if (!(f.body.blocked.down || f.body.touching.down)) f.blastUsed = true;
       this.sfx.play(kind === 'slift' ? 'whoosh' : 'blastJump', { x: f.x, rate: kind === 'slift' ? 1.3 : 0.9 });
     } else if (kind === 'sjump') {                                        // the plunge: a hop first, then down on the blade
       f.setVelocityY(-250 * U); f.setVelocityX(f.body.velocity.x * 0.3 + dir * 40 * U); this.sfx.play('jump', { x: f.x, vol: 0.9 });
     } else if (kind === 'dslam' || kind === 'dtrap') {                  // the revolving door (src/items/RevDoor.js): it is its own thing in the world
       const slam = kind === 'dslam';
-      this.addDoor({ owner: f, oi: this.fighters.indexOf(f), mode: slam ? 'slam' : 'trap', x: f.x + dir * (slam ? 26 : 40), y: f.body.bottom - 7, facing: dir, item: f.item });
+      this.addDoor({ owner: f, oi: this.fighters.indexOf(f), mode: slam ? 'slam' : 'trap', x: f.x + dir * (slam ? 26 : 40), y: f.body.bottom, facing: dir, item: f.item });
       f.specialCd = 99; this.sfx.play(slam ? 'whoosh' : 'land', { x: f.x, rate: slam ? 0.7 : 1.1, vol: 0.8 });
     } else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)
       this.addStream({ owner: f, oi: this.fighters.indexOf(f), facing: dir, item: f.item });
@@ -591,8 +594,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** manga-style impact burst: 3 frames (grow, peak, break up) at the hit point. 'slash' points the way the punch went. */
-  fx(name, x, y, dir) {
+  fx(name, x, y, dir, ang = 0) {
     const img = this.add.image(x, y, `fx_${name}_0`).setDepth(72);
+    if (ang) img.setAngle(dir < 0 ? -ang : ang);
     if (name === 'slash') { img.setOrigin(dir > 0 ? 0.75 : 0.25, 0.5); img.setFlipX(dir < 0); }
     const seq = [[1, 70], [2, 80]];
     let t = 0; for (const [f, ms] of seq) { t += ms; this.time.delayedCall(t - ms + (f === 1 ? 50 : 0), () => img.setTexture(`fx_${name}_${f}`)); }

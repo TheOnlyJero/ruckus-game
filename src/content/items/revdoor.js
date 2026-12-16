@@ -8,6 +8,7 @@ export default {
   behave: 'revdoor',
   moves: { throw: 'drslam', up: 'drlift', down: 'drtrap' },
   hudScale: 0.26,
+  still: true,           // held and on his back it is one picture (the very door that gets thrown); only the floor trap turns it
   handScale: 0.62,       // in his hands and on his back it is drawn smaller than it is in the world: the fighter's picture is only 64 px tall
   backScale: 0.6,
   pal: { o: '#3a2410', y: '#8a5a1c', Y: '#d9a441', h: '#f6dc8a', g: '#bfe9f0', G: '#86bccb', w: '#f3fcff', s: '#4f7a88' },

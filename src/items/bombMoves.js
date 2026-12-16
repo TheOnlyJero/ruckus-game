@@ -88,18 +88,18 @@ export const BOMB_MOVES = {
 // arm angles: 0 = straight down, 1.57 = straight forward, 3.14 = straight up. keys = poses between wind and hit
 export const SWORD_POSES = {
   slash: {
-    wind: pose({ ...S, lean: -0.22, headLean: -0.08, dx: -1.2, leg: [[0.55, 0.6], [-0.5, 0.45]], arm: [[2.75, 0.25], [0.5, 0.4]] }),               // the sword raised high behind the head
-    keys: [pose({ ...S, lean: 0.05, headLean: 0.02, dx: 0.4, leg: [[0.6, 0.55], [-0.5, 0.4]], arm: [[1.95, 0.05], [0.4, 0.4]] })],                  // through the top of the arc
+    wind: pose({ ...S, lean: -0.22, headLean: -0.08, dx: -1.2, leg: [[0.55, 0.6], [-0.5, 0.45]], arm: [[2.2, 0.25], [0.5, 0.4]] }),               // the sword raised high behind the head
+    keys: [pose({ ...S, lean: 0.05, headLean: 0.02, dx: 0.4, leg: [[0.6, 0.55], [-0.5, 0.4]], arm: [[1.6, 0.05], [0.4, 0.4]] })],                  // through the top of the arc
     hit: pose({ ...S, lean: 0.38, headLean: 0.12, dx: 2.4, leg: [[0.8, 0.8], [-0.7, 0.3]], arm: [[0.7, 0.0], [0.5, 0.4]] }),                          // finished low in front: the blade points down and forward
     t: [0.14, 0.16, 0.24],
   },
   thrust: {
     wind: pose({ ...S, lean: 0.1, headLean: 0.05, leg: [[0.5, 0.7], [0.25, 0.6]], arm: [[1.2, 1.2], [0.3, 0.35]] }),                                  // the sword drawn back at the hip
-    hit: pose({ ...S, lean: -0.06, headLean: -0.14, headPitch: -0.2, lift: 4, leg: [[0.5, 0.95], [0.1, 0.8]], arm: [[3.05, 0.0], [0.5, 0.35]] }),    // the sword straight up, he rises with it
+    hit: pose({ ...S, lean: -0.06, headLean: -0.14, headPitch: -0.2, lift: 4, leg: [[0.5, 0.95], [0.1, 0.8]], arm: [[2.5, 0.0], [0.5, 0.35]] }),    // the sword up, he rises with it
     t: [0.1, 0.2, 0.24],
   },
   plunge: {
-    wind: pose({ ...S, lean: 0.0, headLean: -0.1, lift: 5, leg: [[1.0, 1.9], [0.7, 1.7]], arm: [[2.9, 0.1], [2.2, 0.2]] }),                           // up in the air, the sword held high in both hands
+    wind: pose({ ...S, lean: 0.0, headLean: -0.1, lift: 5, leg: [[1.0, 1.9], [0.7, 1.7]], arm: [[2.3, 0.1], [2.0, 0.2]] }),                           // up in the air, the sword held high in both hands
     hit: pose({ ...S, lean: 0.3, headLean: 0.2, lift: 3, leg: [[0.9, 1.5], [0.4, 1.2]], arm: [[0.25, 0.0], [0.45, 0.1]] }),                           // the blade straight down under him
     t: [0.16, 0.5, 0.22],
   },

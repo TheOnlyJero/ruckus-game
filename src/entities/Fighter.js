@@ -164,7 +164,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** what the item looks like right now: on his back when it is ready, in his hand from the start of the move until it is thrown or placed, gone while it grows back */
   itemLook() {
     const r = this.animator.renderer, m = this.move, held = !!(m && m.special && (this.moveAt < m.spawnAt || m.keepHeld));
-    r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.itemFrame = Math.floor(this.scene.time.now / 90) % 4;
+    r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.itemFrame = this.item && this.item.still ? 0 : Math.floor(this.scene.time.now / 90) % 4;
   }
 
   /** combo breaker: after 5 hits in a row, holding guard shakes off the stun, a short moment of safety and a small shove away from the corner */
