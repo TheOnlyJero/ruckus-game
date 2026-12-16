@@ -124,12 +124,12 @@ export const DOOR_POSES = {
 };
 Object.assign(BOMB_MOVES, {
   // sword: smelee = just the sound (the blade hurts through the hitbox), slift = and he rises, sjump = he hops up first
-  swslash: { name: 'swslash', ...SWORD_POSES.slash, special: 'smelee', spawnAt: SWORD_POSES.slash.t[0] + 0.03, cooldown: 5.0, keepHeld: true, dmg: 9, hitbox: { x0: 2, x1: 46, y0: -60, y1: -6 }, knock: { angle: 0.55, mul: 1.2 }, lunge: 0, fx: 'slash', reaction: 'snap' },
-  swthrust: { name: 'swthrust', ...SWORD_POSES.thrust, special: 'slift', spawnAt: SWORD_POSES.thrust.t[0] + 0.02, cooldown: 5.0, keepHeld: true, dmg: 8, hitbox: { x0: -8, x1: 20, y0: -96, y1: -22 }, knock: { angle: 1.35, mul: 1.15 }, lunge: 0, fx: 'big', reaction: 'up' },
-  swplunge: { name: 'swplunge', ...SWORD_POSES.plunge, special: 'sjump', spawnAt: SWORD_POSES.plunge.t[0] - 0.02, cooldown: 5.0, keepHeld: true, dmg: 12, hitbox: { x0: -8, x1: 22, y0: -6, y1: 36 }, knock: { angle: -0.9, mul: 1.25 }, lunge: 0, fx: 'big', reaction: 'down', crit: true },
+  swslash: { name: 'swslash', ...SWORD_POSES.slash, special: 'smelee', spawnAt: SWORD_POSES.slash.t[0] + 0.03, cooldown: 4.0, keepHeld: true, dmg: 18, hitbox: { x0: 2, x1: 46, y0: -60, y1: -6 }, knock: { angle: 0.55, mul: 1.2 }, lunge: 0, fx: 'slash', reaction: 'snap' },
+  swthrust: { name: 'swthrust', ...SWORD_POSES.thrust, special: 'slift', spawnAt: SWORD_POSES.thrust.t[0] + 0.02, cooldown: 4.0, keepHeld: true, dmg: 15, hitbox: { x0: -8, x1: 20, y0: -96, y1: -22 }, knock: { angle: 1.35, mul: 1.15 }, lunge: 0, fx: 'big', reaction: 'up' },
+  swplunge: { name: 'swplunge', ...SWORD_POSES.plunge, special: 'sjump', spawnAt: SWORD_POSES.plunge.t[0] - 0.02, cooldown: 4.0, keepHeld: true, dmg: 24, hitbox: { x0: -8, x1: 22, y0: -6, y1: 36 }, knock: { angle: -0.9, mul: 1.25 }, lunge: 0, fx: 'big', reaction: 'down', crit: true },
   // door
   drslam: { name: 'drslam', ...DOOR_POSES.slam, special: 'dslam', spawnAt: DOOR_POSES.slam.t[0] + DOOR_POSES.slam.t[1] * 0.5, cooldown: 99 },      // (99 = until the door is gone: RevDoor.end sets the real wait)
-  drlift: { name: 'drlift', ...DOOR_POSES.lift, special: 'dlift', spawnAt: DOOR_POSES.lift.t[0] + 0.02, cooldown: 10.0, keepHeld: true, dmg: 7, hitbox: { x0: -26, x1: 26, y0: -98, y1: -34 }, knock: { angle: 1.3, mul: 1.0 }, lunge: 0, fx: 'big', reaction: 'up' },
+  drlift: { name: 'drlift', ...DOOR_POSES.lift, special: 'dlift', spawnAt: DOOR_POSES.lift.t[0] + 0.02, cooldown: 8.0, keepHeld: true, dmg: 22, hitbox: { x0: -26, x1: 26, y0: -98, y1: -34 }, knock: { angle: 1.3, mul: 1.0 }, lunge: 0, fx: 'big', reaction: 'up' },
   drtrap: { name: 'drtrap', ...DOOR_POSES.trap, special: 'dtrap', spawnAt: DOOR_POSES.trap.t[0] + 0.06, cooldown: 99 },
 });
 ITEM_MOVES.sword = { throw: 'swslash', up: 'swthrust', down: 'swplunge' };

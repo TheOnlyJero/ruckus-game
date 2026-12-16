@@ -8,7 +8,7 @@ import { itemFrameTexture } from './Bomb.js';
  *   'trap' : REVOLVING FLOOR TRAP. Set down in front of him, it spins for a few seconds: anyone who walks into it is shoved away again (it will not let them through).
  * The HOST simulates it (hits, timing); the online guest only draws it where the host says. The item is ready again some seconds after it is gone (end()).
  */
-export const DOOR_H = 44, SLAM_TIME = 0.55, SLAM_LIFE = 1.7, TRAP_LIFE = 4.6, TRAP_R = 30, WAIT = 10.0;
+export const DOOR_H = 44, SLAM_TIME = 0.55, SLAM_LIFE = 1.7, TRAP_LIFE = 4.6, TRAP_R = 30, WAIT = 8.0;
 const ease = (k) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
 
 export class RevDoor {
@@ -63,18 +63,18 @@ export class RevDoor {
     this.settle(dt);
     if (this.mode === 'slam') {
       const k = this.fall(), v = 170 * (1 - 0.7 * k);
-      if (this.t < SLAM_TIME) { this.x += this.facing * v * dt; this.strike(0.3, { dmg: 6, angle: 0.45, mul: 0.9, dir: this.facing }); }
+      if (this.t < SLAM_TIME) { this.x += this.facing * v * dt; this.strike(0.3, { dmg: 16, angle: 0.45, mul: 0.9, dir: this.facing }); }
       else if (!this.landed) {                                                          // it crashes down: dust, a shake and a shockwave just in front
         this.landed = true; s.sfx.play('land', { x: this.x, vol: 1.5 }); s.cameras.main.shake(200, 0.008);
         for (const sg of [-1, 1]) s.spark(Math.round(this.x + this.facing * 24 + sg * 18), Math.round(this.y + 6), [[214, 196, 164], [255, 255, 255], [246, 220, 138]], 8);
-        this.cd = {}; for (const f of s.fighters) if (f !== o && !f.dead && Math.abs(f.x - (this.x + this.facing * 40)) < 52 && Math.abs(f.body.bottom - (this.y)) < 30) s.doorHit(this, f, { dmg: 8, angle: 1.0, mul: 1.25, dir: this.facing, big: true });
+        this.cd = {}; for (const f of s.fighters) if (f !== o && !f.dead && Math.abs(f.x - (this.x + this.facing * 40)) < 52 && Math.abs(f.body.bottom - (this.y)) < 30) s.doorHit(this, f, { dmg: 22, angle: 1.0, mul: 1.25, dir: this.facing, big: true });
       }
       if (this.t >= SLAM_LIFE || (o.dead)) { this.end(); return; }
     } else {                                                                            // trap
       for (const f of s.fighters) {
         if (f === o || f.dead || (this.cd[f.uid] || 0) > this.t) continue;
         if (Math.abs(f.x - this.x) > TRAP_R + 6 || Math.abs(f.body.bottom - (this.y)) > 46) continue;
-        this.cd[f.uid] = this.t + 0.22; s.doorHit(this, f, { dmg: 1.5, angle: 0.5, mul: 0.65, dir: Math.sign(f.x - this.x) || this.facing });
+        this.cd[f.uid] = this.t + 0.22; s.doorHit(this, f, { dmg: 7.5, angle: 0.5, mul: 0.25, dir: Math.sign(f.x - this.x) || this.facing });
       }
       if (this.t >= TRAP_LIFE || o.dead) { this.end(); return; }
     }

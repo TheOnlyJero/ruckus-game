@@ -399,7 +399,7 @@ export class GameScene extends Phaser.Scene {
     } else if (kind === 'blast') {                                        // blast jump: a small blast at the feet throws him up (and a little sideways)
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 70 * U, -JUMP_BLAST * U); f.blastUsed = true;
       this.sfx.play('blastJump', { x: f.x });
-      this.explode({ x: Math.round(f.x), y: Math.round(f.body.bottom), owner: f, kind: 'blastS', dmg: 6, radius: 24 });
+      this.explode({ x: Math.round(f.x), y: Math.round(f.body.bottom), owner: f, kind: 'blastS', dmg: 10, radius: 24 });
     } else if (kind === 'bthrow' || kind === 'bup' || kind === 'bdown') {
       const up = kind === 'bup' || aim < 0, down = kind === 'bdown';
       if (kind === 'bup') { f.setVelocityY(-330 * U); f.blastUsed = true; }               // thrown up: it also lifts the thrower a little
@@ -448,14 +448,14 @@ export class GameScene extends Phaser.Scene {
       this.splashFx(Math.round(f.x), Math.round(f.body.bottom), 18);
       for (const v of this.fighters) {                                                      // whoever is right under the jet gets pushed down and out
         if (v === f || v.dead || Math.abs(v.x - f.x) > 22 || v.body.top < f.body.bottom - 6 || v.body.top > f.body.bottom + 40) continue;
-        this.waterBurst(f, v, { dmg: 2, angle: -0.5, mul: 0.6, dir: Math.sign(v.x - f.x) || f.facing });
+        this.waterBurst(f, v, { dmg: 5, angle: -0.5, mul: 0.6, dir: Math.sign(v.x - f.x) || f.facing });
       }
     } else if (kind === 'wsplash') {                                     // flood splash: a wide wave along the floor round his feet pushes everyone near away
       this.sfx.play('bombSet', { x: f.x, rate: 1.4 });
       this.splashFx(Math.round(f.x), Math.round(f.body.bottom), 70);
       for (const v of this.fighters) {
         if (v === f || v.dead || Math.abs(v.x - f.x) > 74 || Math.abs(v.body.bottom - f.body.bottom) > 30) continue;
-        this.waterBurst(f, v, { dmg: 3, angle: 0.75, mul: 1.0, dir: Math.sign(v.x - f.x) || f.facing });
+        this.waterBurst(f, v, { dmg: 6, angle: 0.75, mul: 1.0, dir: Math.sign(v.x - f.x) || f.facing });
       }
     }
   }
@@ -491,7 +491,7 @@ export class GameScene extends Phaser.Scene {
   addBoomerang(o) { const b = new Boomerang(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
   /** the boomerang touches a fighter (once on the way out, once on the way back) */
   boomHit(b, f, pass) {
-    const o = b.owner, dir = Math.sign(b.vx) || Math.sign(f.x - b.x) || (o ? o.facing : 1), dmg = pass === 0 ? 7 : 5;
+    const o = b.owner, dir = Math.sign(b.vx) || Math.sign(f.x - b.x) || (o ? o.facing : 1), dmg = pass === 0 ? 9 : 6;
     const res = f.receive({ src: o, id: ++this.bombId + 4000, dmg, dir, knock: { angle: pass === 0 ? 0.6 : 0.9, mul: 0.8 }, reaction: 'snap' });
     if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(b.x), Math.round(b.y), [[255, 226, 96], [226, 166, 96]], 5); this.fx('small', Math.round(b.x), Math.round(b.y), dir); this.hitStop(0.04); this.sfx.play('hitSmall', { x: b.x }); }
     else if (res === 'blocked') { this.fx('block', Math.round(b.x), Math.round(b.y), dir); this.sfx.play('block', { x: b.x }); }
