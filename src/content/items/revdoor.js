@@ -9,11 +9,11 @@ export default {
   moves: { throw: 'drslam', up: 'drlift', down: 'drtrap' },
   hudScale: 0.26,
   still: true,           // held and on his back it is one picture (the very door that gets thrown); it only turns (8 frames) in the lift and as the floor trap
-  handScale: 0.62,       // in his hands and on his back it is drawn smaller than it is in the world: the fighter's picture is only 64 px tall
+  handScale: 1,
   backScale: 1,          // on his back it is the same size as the one that gets thrown
   pal: { O: '#1a0f06', o: '#3a2410', y: '#8a5a1c', Y: '#d9a441', h: '#f6dc8a', g: '#bfe9f0', G: '#86bccb', w: '#f3fcff', s: '#4f7a88' },
   hand: [
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -61,7 +61,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -109,7 +109,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -157,7 +157,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -205,7 +205,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -253,7 +253,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -301,7 +301,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',
@@ -349,7 +349,7 @@ export default {
       '.OoooooooooooooooooooooooooooO',
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     ] },
-    { ax: 15, ay: 29, rows: [
+    { ax: 15, ay: 24, rows: [
       '.OOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
       '.OohhhhhhhhhhhhhhhhhhhhhhhhhoO',
       '.OoYYYYYYYYYYYYYYYYYYYYYYYYYoO',

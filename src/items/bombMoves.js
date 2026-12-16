@@ -113,7 +113,7 @@ export const DOOR_POSES = {
   },
   lift: {
     wind: pose({ ...S, lean: 0.2, headLean: 0.05, leg: [[0.7, 1.1], [0.4, 0.9]], arm: [[1.4, 0.9], [1.2, 0.9]] }),
-    hit: pose({ ...S, lean: -0.08, headLean: -0.15, headPitch: -0.2, lift: 3, leg: [[0.6, 0.9], [0.15, 0.8]], arm: [[2.0, 0.04], [1.9, 0.04]] }),    // both arms raised, the door spinning up in front of his head
+    hit: pose({ ...S, lean: -0.08, headLean: -0.15, headPitch: -0.2, lift: 3, leg: [[0.6, 0.9], [0.15, 0.8]], arm: [[1.75, 0.04], [1.65, 0.04]] }),    // both arms raised, the door spinning up in front of his head
     t: [0.14, 0.4, 0.26],
   },
   trap: {

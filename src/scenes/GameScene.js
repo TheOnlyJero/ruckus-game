@@ -430,7 +430,7 @@ export class GameScene extends Phaser.Scene {
       this.fx('slash', px + dir * 22, py - 30, dir, -40); this.time.delayedCall(60, () => this.fx('slash', px + dir * 34 + f.x - px, py - 16, dir, 10)); this.time.delayedCall(120, () => this.fx('slash', px + dir * 30 + f.x - px, py - 2, dir, 55));
     } else if (kind === 'slift' || kind === 'dlift') {                  // thrust / carousel lift: he rises with it
       if (kind === 'slift') this.fx('slash', Math.round(f.x + dir * 6), Math.round(f.y - 34), dir, -85);
-      f.setVelocityY(Math.min(f.body.velocity.y, -(kind === 'slift' ? 190 : 160) * U)); if (!(f.body.blocked.down || f.body.touching.down)) f.blastUsed = true;
+      f.setVelocityY(Math.min(f.body.velocity.y, -(kind === 'slift' ? 190 : 340) * U)); if (!(f.body.blocked.down || f.body.touching.down)) f.blastUsed = true;
       this.sfx.play(kind === 'slift' ? 'whoosh' : 'blastJump', { x: f.x, rate: kind === 'slift' ? 1.3 : 0.9 });
     } else if (kind === 'sjump') {                                        // the plunge: a hop first, then down on the blade
       f.setVelocityY(-250 * U); f.setVelocityX(f.body.velocity.x * 0.3 + dir * 40 * U); this.sfx.play('jump', { x: f.x, vol: 0.9 });
