@@ -213,6 +213,28 @@ export class GameScene extends Phaser.Scene {
     for (const r of this.platforms.getChildren()) { const b = r.body; if (!b || x < b.left || x > b.right || b.top < y - 9) continue; if (best == null || b.top < best) best = b.top; }
     return best;
   }
+  /**
+   * IMPACT FRAME (a manga / anime hit frame): the whole screen goes black for a blink, the fighters turn into white silhouettes, and white speed lines burst out of the point of impact
+   * with one hard horizontal and one vertical streak through it. Used for a hit that sends someone flying and for every K.O. (src/net/NetSession.js sends it to the guests too).
+   * big = the K.O. that ends the match: a little longer. Respects the FLASHES setting (off = none, low = shorter).
+   */
+  impactFrame(x, y, dir = 1, big = false) {
+    const lv = strength(prefs.flash); if (lv === 0 || this.impactOn) return;
+    this.impactOn = true; const W = this.scale.width, H = this.scale.height, objs = [];
+    const add = (o) => { objs.push(o); return o; };
+    add(this.add.rectangle(0, 0, W, H, 0x000000, 1).setOrigin(0, 0).setDepth(150));
+    for (const f of this.fighters) { if (f.dead || !f.visible) continue; add(this.add.image(f.x, f.y, f.texKey).setFlipX(f.flipX).setDepth(155).setTintFill(0xffffff)); }
+    const g = add(this.add.graphics().setDepth(160)); g.fillStyle(0xffffff, 1);
+    const R = Math.hypot(W, H), rnd = (a, b) => a + Math.random() * (b - a);
+    const spike = (a, r0, r1, w) => { const c = Math.cos(a), s = Math.sin(a); g.fillTriangle(x + c * r0 - s * w, y + s * r0 + c * w, x + c * r0 + s * w, y + s * r0 - c * w, x + c * r1, y + s * r1); };
+    for (let i = 0; i < 70; i++) { const along = Math.random() < 0.65; const a = along ? (dir > 0 ? 0 : Math.PI) + rnd(-0.5, 0.5) : rnd(0, Math.PI * 2); spike(a, rnd(14, 60), rnd(R * 0.25, R * (along ? 0.9 : 0.5)), rnd(1, along ? 5 : 3)); }      // the streaks, mostly along the hit
+    for (let i = 0; i < 26; i++) spike(rnd(0, Math.PI * 2), rnd(6, 20), rnd(40, 120), rnd(1, 3));                                                                                           // the short burst round the core
+    g.fillRect(0, Math.round(y) - 1, W, 3); g.fillRect(Math.round(x) - 1, 0, 3, H);                                                                                                         // the hard cross-lines
+    g.fillCircle(x, y, big ? 34 : 24); for (let i = 0; i < 14; i++) spike(rnd(0, Math.PI * 2), 18, rnd(36, 70), rnd(2, 5));
+    const ms = (big ? 170 : 110) * (lv < 1 ? 0.7 : 1);
+    this.hitStop(ms / 1000);
+    setTimeout(() => { objs.forEach((o) => o.destroy()); this.impactOn = false; }, ms);
+  }
   /** an invisible collision box (solid) */
   addSolid(x, y, w, h) {
     const r = this.add.rectangle(x, y, w, h, 0x000000, 0).setOrigin(0, 0);
@@ -350,6 +372,7 @@ export class GameScene extends Phaser.Scene {
       vic.flash = Math.max(vic.flash, 0.05 + 0.07 * heavy);
       this.cameras.main.shake(80 + 90 * heavy, 0.0018 + 0.0065 * heavy);
       this.sfx.hit(m, { x: px, heavy, combo: att.combo.count });
+      if (!this.guest && this.time.now > (this.impactCd || 0) && (vic.percent >= 110 && m.knock.mul >= 1.1 || vic.percent >= 160 || (m.fx === 'big' && att.combo.count >= 5 && vic.percent >= 70))) { this.impactCd = this.time.now + 1800; this.impactFrame(px, py, dir, false); }      // sent flying: an impact frame (not every hit)
       if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {
       att.combo.blocked();
