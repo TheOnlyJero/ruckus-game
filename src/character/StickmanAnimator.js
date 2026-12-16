@@ -29,6 +29,15 @@ export class StickmanAnimator {
     this.guardW = 0; this.hurtW = 0; this.hurtPose = HURT;   // 0..1: how far the guard / hurt look is blended in
   }
 
+  /** OCTO's own body motion on top of the stick's: a slow weaving float when still, a forward-leaning glide when moving (the torso undulates with the tentacle wave, the arms trail behind) */
+  octoBody(p, speed) {
+    const t = this.t, mv = this.moveW, g = this.gait, ph = this.phase * Math.PI * 2;
+    const idle = { ...p, lean: 0.07 * Math.sin(t * 1.3), headLean: -0.06 * Math.sin(t * 1.3 + 0.4), headPitch: 0.1 * Math.sin(t * 2.1), rise: 1.6 + 2.4 * (0.5 + 0.5 * Math.sin(t * 2.2)), dx: 0.4 * Math.sin(t * 1.3),
+      arm: [[-0.25 + 0.3 * Math.sin(t * 2.1), 0.7 + 0.35 * Math.sin(t * 2.7)], [0.4 + 0.25 * Math.sin(t * 1.7 + 1), -0.6 + 0.3 * Math.sin(t * 2.3)]] };
+    const run = { ...p, lean: 0.22 + 0.2 * g + 0.08 * Math.sin(ph * 2), headLean: -0.1 - 0.08 * g, rise: 1 + 1.4 * Math.sin(ph * 2 + 1) * 0.5, dx: 1.5 * g, lift: 1.2 * g * (0.5 + 0.5 * Math.sin(ph * 2)),
+      arm: [[-1.0 - 0.5 * g + 0.25 * Math.sin(ph * 2), 0.5 + 0.4 * g], [-0.7 - 0.4 * g + 0.25 * Math.sin(ph * 2 + 1.5), 0.4]] };
+    return lerpPose(idle, run, mv);
+  }
   /** move = { wind, hit, keys?, t:[windup, strike, recover] } (keys = optional poses between wind and hit) with `at` seconds into it, or null. guard = true while the guard is up. hurt = a pose from HURT_POSES while in hit-stun (or false). */
   update(dt, { speed, vy, onGround, move = null, at = 0, guard = false, hurt = false, world = null }) {
     this.t += dt;
@@ -54,8 +63,10 @@ export class StickmanAnimator {
     const moving = lerpPose(walkPose(this.phase), runPose(this.phase), this.gait);
     let ground = lerpPose(idlePose(breath), moving, this.moveW);
     ground = lerpPose(ground, crouchPose, this.crouch);
+    if (this.tent) ground = this.octoBody(ground, speed);                    // OCTO does not walk like the stick: he floats, weaves and trails his arms
     const s = clamp(vy / A.vyMax, -1, 1);
-    const airP = lerpPose(simpleAir(s), runAir(s), this.airGait);
+    let airP = lerpPose(simpleAir(s), runAir(s), this.airGait);
+    if (this.tent) airP = { ...airP, lean: 0.06 + 0.1 * s, headLean: -0.05, arm: [[2.7 - 0.5 * s, 0.5 + 0.2 * Math.sin(this.t * 9)], [2.3 - 0.4 * s, 0.4]] };      // OCTO in the air: arms up and out, the tentacles stream behind
     let final = lerpPose(ground, airP, this.air);
     this.guardW = approach(this.guardW, guard ? 1 : 0, 18, dt);
     if (hurt) this.hurtPose = hurt === true ? HURT : hurt;
@@ -76,9 +87,9 @@ export class StickmanAnimator {
     }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
     if (this.tent && world) {                                      // OCTO: the body hovers on a fixed height; the legs of the pose only steer the two lashing tentacles
-      const J = solvePose({ ...final, leg: [[0, 0], [0, 0]] }), Jr = solvePose(final), dh = [J.hip[0] - Jr.hip[0], J.hip[1] - Jr.hip[1]];
+      const J = solvePose({ ...final, leg: [[0, 0], [0, 0]] });
       let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;
-      J.tent = this.tent.update(dt, { ...world, vy, hurt: this.hurtW > 0.3, moving: !!move, hip: J.hip, torso: [ux, uy], lashFoot: Jr.legs.map((l) => [l.foot[0] + dh[0], l.foot[1] + dh[1]]) });
+      J.tent = this.tent.update(dt, { ...world, vy, hurt: this.hurtW > 0.3, move, at, hip: J.hip, torso: [ux, uy] });
       return this.renderer.render(J);
     }
     return this.renderer.render(solvePose(this.tent ? { ...final, leg: [[0, 0], [0, 0]] } : final));

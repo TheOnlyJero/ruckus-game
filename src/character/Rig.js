@@ -130,6 +130,7 @@ export class StickmanRenderer {
   }
 
   render(J0) {
+    this.lastJ = J0;      // (the fighter reads the hand from it: the yo-yo's string, the gun's nozzle)
     let J = J0;
     const sp = this.shape, D = sp && sp.d ? { ...DESIGN, ...sp.d } : DESIGN, { F, K } = this;
     if (sp && sp.v) J = this.spread(J, sp);      // (the hat and the item below use the plain joints; drawing uses the spread ones)

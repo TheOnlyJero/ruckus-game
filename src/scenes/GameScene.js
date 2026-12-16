@@ -395,7 +395,8 @@ export class GameScene extends Phaser.Scene {
     } else if (kind === 'ythrow' || kind === 'yup' || kind === 'ydown') {            // the yo-yo (src/items/YoYo.js): it stays tied to him and is back in his hand when it ends
       const mode = kind === 'yup' ? 'up' : kind === 'ydown' ? 'down' : 'throw';
       if (mode === 'up') { f.setVelocityY(Math.min(f.body.velocity.y, -150 * U)); if (!(f.body.blocked.down || f.body.touching.down)) f.blastUsed = true; }      // the swing lifts him a little
-      this.addYoYo({ owner: f, oi: this.fighters.indexOf(f), mode, x: f.x + dir * 12, y: mode === 'down' ? f.body.bottom - 6 : top + 22, facing: dir, item: f.item });
+      const hp = f.handPos();      // the string starts in his hand, from the very first frame
+      this.addYoYo({ owner: f, oi: this.fighters.indexOf(f), mode, x: mode === 'down' ? f.x + dir * 12 : hp[0] + dir * 6, y: mode === 'down' ? f.body.bottom - 6 : hp[1], facing: dir, item: f.item });
       f.specialCd = 99;                                                                   // not ready again until it is back (YoYo.end)
       this.sfx.play('whoosh', { x: f.x, rate: mode === 'up' ? 1.1 : 0.9 });
     } else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)

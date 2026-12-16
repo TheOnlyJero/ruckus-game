@@ -29,5 +29,6 @@ export default {
   ],
   hold: [0, 0],
   back: [6, 4],
+  muzzle: [18, -4],              // where the water leaves: the nozzle tip, in sprite pixels from the grip (ax, ay), pointing the way he faces
   grip: 3.5,                     // optional: his hand is drawn again on top of the item within this many pixels of the hand (the gun's handle)
 };

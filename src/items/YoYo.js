@@ -10,7 +10,7 @@ import { spinTexture } from './Molotov.js';
  *   'down'  : WALK THE DOG. Rolls along the floor in front of his feet for a moment: a short ground hazard.
  * The HOST simulates it (hits, timing); the online guest only draws it where the host says (and the string to its owner, see `oi`).
  */
-export const YO_R = 6, REACH = 104, STRING = 118, GRAV = 520, SLEEP_GRAV = 150, OUT_SPEED = 430, SLEEP = 1.1, CATCH = 12, ARC_R = 34, ARC_TIME = 0.55, GRIND_TIME = 1.3, GRIND_SPEED = 62;
+export const YO_R = 6, REACH = 104, STRING = 118, GRAV = 520, SLEEP_GRAV = 150, OUT_SPEED = 430, SLEEP = 1.1, CATCH = 12, ARC_R = 34, ARC_TIME = 0.55, GRIND_TIME = 0.8, GRIND_SPEED = 190;
 const STEPS = 16;
 const MODES = ['throw', 'up', 'down'];
 
@@ -25,7 +25,7 @@ export class YoYo {
   }
   get aux() { return MODES.indexOf(this.mode) * 4 + this.phase; }                           // sent online: the mode and the phase
   who() { return this.owner || this.scene.fighters[this.oi] || null; }
-  hand(o) { return [o.x + this.facing * 5, (o.puppet ? o.y - 18 : o.body.top) + 22]; }
+  hand(o) { return o.handPos(); }      // (the string is always tied to his real hand, wherever the pose puts it)
   look() {
     const step = Math.floor(this.t * (this.phase === 1 ? 44 : 30)) % STEPS, o = this.who();
     this.sprite.setTexture(spinTexture(this.scene, this.item, 0, step, this.facing)).setPosition(Math.round(this.x), Math.round(this.y));
@@ -58,7 +58,7 @@ export class YoYo {
     if (this.x < YO_R || this.x > a.w - YO_R) { this.x = Math.max(YO_R, Math.min(a.w - YO_R, this.x)); this.vx = -this.vx * 0.3; }
   }
   /** special pressed again while it sleeps: pull it back now */
-  recall() { if (this.mode === 'throw' && this.phase === 1) { this.phase = 2; this.pt = 0; this.hits = {}; this.scene.sfx.play('whoosh', { x: this.x, rate: 1.4 }); } }
+  recall() { if ((this.mode === 'throw' && this.phase === 1) || (this.mode === 'down' && this.phase === 0)) { this.phase = 2; this.pt = 0; this.hits = {}; this.scene.sfx.play('whoosh', { x: this.x, rate: 1.4 }); } }
   touching(f, r = YO_R) { const b = f.body; return this.x > b.left - r && this.x < b.right + r && this.y > b.top - r && this.y < b.bottom + r; }
   /** hurt whoever it touches, each fighter at most once per `every` seconds */
   strike(every, hit) {
@@ -93,12 +93,17 @@ export class YoYo {
       this.x = o.x + this.facing * Math.cos(ang) * r; this.y = (o.body.top + 10) + Math.sin(ang) * r + 10;
       this.strike(0.22, { dmg: 5, angle: 1.15, mul: 0.75 });
       if (this.pt >= ARC_TIME + 0.12) { this.end(true); return; }
+    } else if (this.phase === 2) {                                                       // walk the dog, part 2: reeled back to the hand along the string, like the snapback
+      const d = Math.hypot(hx - this.x, hy - this.y) || 1, sp = Math.min(560, 200 + 900 * this.pt);
+      this.vx = (hx - this.x) / d * sp; this.vy = (hy - this.y) / d * sp; this.x += this.vx * dt; this.y += this.vy * dt;
+      this.strike(0.4, { dmg: 3, angle: 0.8, mul: 0.5, small: true });
+      if (d < CATCH || this.pt > 1.2) { this.end(true); return; }
     } else {                                                                             // walk the dog: along the floor in front of the feet
       if (this.pt === dt) this.x = o.x + this.facing * 16;
-      this.x += this.facing * GRIND_SPEED * dt; this.y = a.gy - YO_R;
-      if (this.x < YO_R || this.x > a.w - YO_R) this.pt = GRIND_TIME;
+      this.x += this.facing * GRIND_SPEED * (1 - 0.55 * Math.min(1, this.pt / GRIND_TIME)) * dt; this.y = o.body.bottom - YO_R;      // (on the floor HE stands on, a platform too)
+      if (this.x < YO_R || this.x > a.w - YO_R || Math.abs(this.x - o.x) > STRING - 8) this.pt = GRIND_TIME;
       this.strike(0.25, { dmg: 3, angle: 0.55, mul: 0.5, small: true });
-      if (this.pt >= GRIND_TIME) { this.end(true); return; }
+      if (this.pt >= GRIND_TIME) { this.phase = 2; this.pt = 0; this.hits = {}; this.cd = {}; this.scene.sfx.play('whoosh', { x: this.x, rate: 1.3 }); }      // now it comes back
     }
     this.look();
   }

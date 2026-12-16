@@ -16,7 +16,7 @@ export class WaterStream {
     this.follow(); this.tx = this.x; this.ty = this.y; this.look();
   }
   who() { return this.owner || this.scene.fighters[this.oi] || null; }
-  follow() { const o = this.who(); if (!o) return; this.facing = o.facing; this.x = o.x + o.facing * 21; this.y = (o.puppet ? o.y - 18 : o.body.top) + 20; }
+  follow() { const o = this.who(); if (!o) return; this.facing = o.facing; const m = o.muzzlePos(); this.x = m[0]; this.y = m[1]; }      // (the nozzle of the gun in his hand)
   end() {
     if (this.ending) return;
     this.ending = true; this.aux = 0;

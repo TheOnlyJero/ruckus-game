@@ -134,6 +134,19 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(b.top - 4));
   }
 
+  /** the near hand in the world (the joints of the last drawn frame; the sprite is 64 wide, centred on the fighter, mirrored when he faces left) */
+  handPos() {
+    const J = this.animator.renderer.lastJ, f = this.facing || 1;
+    if (!J) return [this.x + f * 5, this.y + 4];
+    return [this.x + (J.arms[0].hand[0] - 32) * f, this.y + (J.arms[0].hand[1] - 32)];
+  }
+  /** the nozzle of a held item that has one (the water gun): the hand + where the item sits + the nozzle's place on the sprite */
+  muzzlePos() {
+    const J = this.animator.renderer.lastJ, it = this.item, f = this.facing || 1;
+    if (!J || !it || !it.muzzle) return this.handPos();
+    const hd = J.arms[0].hand, sc = this.animator.renderer.S * this.animator.renderer.headMul;
+    return [this.x + (hd[0] + (it.hold[0] + it.muzzle[0]) * sc - 32) * f, this.y + (hd[1] + (it.hold[1] + it.muzzle[1]) * sc - 32)];
+  }
   /** where the fighter is in the world, for the tentacles (OCTO only; the others never read it) */
   worldInfo(vx, feetY) {
     if (!this.animator.tent) return null;
