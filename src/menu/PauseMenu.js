@@ -11,6 +11,7 @@ const CSS = `
 #pausemenu button:active,#editbar button:active{transform:translateY(2px);border-bottom-width:1px}
 #pausemenu button.hot{background:#ffec28;border-bottom-color:#a88a00}
 #pausemenu button.bad{background:#ff9a8a;border-bottom-color:#a04436}
+@media (max-height:430px){#pausemenu .box{width:min(96vw,560px);padding:8px 10px;display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:0}#pausemenu h2,#pausemenu p{grid-column:1/-1;margin:0 0 4px}#pausemenu h2{font-size:15px}#pausemenu button{margin:3px 0;padding:7px 4px;font-size:12px}}
 #editbar{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:30;display:none;gap:6px;font-family:monospace;color:#fff;align-items:center;background:rgba(18,10,48,.88);padding:6px 8px;border-radius:6px}
 #editbar span{font-size:11px;white-space:nowrap}
 #editbar button{width:auto;margin:0;padding:6px 10px;font-size:12px}

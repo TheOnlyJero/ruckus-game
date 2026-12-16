@@ -111,7 +111,7 @@ export class LobbyScene extends Phaser.Scene {
 
   /** the item (secondary attack) card under the colour locker: a square tile with the item's picture, < name >, and its type. NONE = nothing in hand */
   buildItemPanel() {
-    const w = 104, x = this.W - M - w, y = 30 + 126 + 6, h = Math.min(98, this.H - M - y), TILE = 48;
+    const w = 104, x = this.W - M - w, y = 30 + 126 + 6, h = Math.min(98, this.H - M - y), TILE = Math.max(24, Math.min(48, h - 47));
     this.panel(x, y, w, h);
     this.itemLbl = this.label(x + 9, y + 5, 'ITEM', GOLD);
     const tx = x + Math.round((w - TILE) / 2) + 1, ty = y + 19;
@@ -138,8 +138,8 @@ export class LobbyScene extends Phaser.Scene {
 
   /** FIGHTER < name > : which character the one being edited plays (the stick, the brute) */
   buildFighterPick() {
-    const x = M, w = THUMB_W + 8, y = 30 + 114 + 4, h = 22;
-    if (y + h > this.H - M - 90 - 2) return;      // (a very short screen: no room, the saved one is used)
+    let x = M, w = THUMB_W + 8, y = 30 + 114 + 4, h = 22;
+    if (y + h > this.H - M - 90 - 2) { x = Math.round((this.W - w) / 2); y = 'ontouchstart' in window ? 6 : 20; }
     this.panel(x, y, w, h);
     this.arrow(x + 5, y + 3, '<', () => this.setChar(-1));
     this.arrow(x + w - 21, y + 3, '>', () => this.setChar(1));

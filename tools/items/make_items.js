@@ -148,7 +148,7 @@ const ITEMS = [
     hold: [0, -3],                                     // where the body centre sits relative to the hand, in game pixels (the bomb rests on top of the fist)
   },
   {
-    id: 'molotov', name: 'MOLOTOV', kind: 'SPECIAL', backFlip: true, back: [10, 1],
+    id: 'molotov', name: 'MOLOTOV', kind: 'SPECIAL', backFlip: true, back: [6, -1],
     hand: [0, 1, 0, 2].map((f) => bottle(1, f)),
     hold: [0, -3],
   },
