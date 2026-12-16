@@ -83,11 +83,11 @@ export class StickmanRenderer {
     const K = this.K, sc = this.S * this.headMul, it = this.item;
     if (it.rot) {                                                    // the sword: the blade follows the forearm when held, and rests diagonally across the back otherwise
       const sc2 = this.S * this.headMul;
-      if (this.itemHeld) { const e = J.arms[0].elbow, h = J.arms[0].hand, hd = this.map(h); stampItemRot(this.out, it, hd[0] / K, hd[1] / K, sc2, this.itemFrame, Math.atan2(h[1] - e[1], h[0] - e[0])); }
+      if (this.itemHeld) { const e = J.arms[0].elbow, h = J.arms[0].hand, hd = this.map(h); stampItemRot(this.out, it, hd[0] / K, hd[1] / K, sc2 * (it.handScale || 1), this.itemFrame, Math.atan2(h[1] - e[1], h[0] - e[0]) - (it.baseRot || 0)); }
       else {
         let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;
         const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, b = this.map([J.hip[0] + ux * len * 0.82 - nx * 3.2 * turn, J.hip[1] + uy * len * 0.82 - ny * 3.2 * turn]);
-        stampItemRot(this.out, it, b[0] / K, b[1] / K, sc2, this.itemFrame, Math.PI * 0.72, true);
+        stampItemRot(this.out, it, b[0] / K, b[1] / K, sc2 * (it.backScale || 1), this.itemFrame, Math.PI * 0.72 - (it.baseRot || 0), true);
       }
       return;
     }

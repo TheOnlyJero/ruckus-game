@@ -1,5 +1,5 @@
-// DIAMOND SWORD (melee only, it cannot be thrown): side = a sweeping swing, up = an upward thrust that lifts him, down = a hop and a plunging crit.
-// Code: GameScene.useSpecial ('smelee', 'slift', 'sjump'). rot: the blade turns with his forearm when he swings (Rig.stampItem / stampItemRot).
+// DIAMOND SWORD: the exact vanilla Minecraft one (an easter egg). Melee only, it cannot be thrown: side = a sweeping swing, up = an upward thrust that lifts him, down = a hop and a plunging crit.
+// Code: GameScene.useSpecial ('smelee', 'slift', 'sjump'). rot: the blade turns with his forearm (Rig.stampItem / stampItemRot); baseRot = which way the blade points in the picture (up-right = -45 degrees).
 export default {
   id: 'diamondsword',
   name: 'DIAMOND SWORD',
@@ -7,18 +7,28 @@ export default {
   behave: 'sword',
   moves: { throw: 'swslash', up: 'swthrust', down: 'swplunge' },
   rot: true,
-  pal: { o: '#0b3b3f', d: '#1f9a96', c: '#3fd1c6', l: '#9ff5ea', w: '#e9fffb', b: '#6b3d1a', B: '#8f5a2a', k: '#2a1608', g: '#145f63' },
+  handScale: 2,      // the 16 px picture is drawn at double size so it matches the fighter (and rotates into clean blocks)
+  backScale: 2,
+  baseRot: -Math.PI / 4,
+  pal: { a: '#0e3f36', b: '#082520', c: '#33ebcb', d: '#a4fdf0', e: '#2bc7ac', f: '#156355', g: '#1e8a77', h: '#493615', i: '#684e1e', j: '#281e0b', k: '#896727' },
   hand: [
-    { ax: 5, ay: 4, rows: [
-      '........kkk....................',
-      '........kBk....................',
-      'kk......kBkooooooooooooooooo...',
-      'kBkkkkkkkBklllwlllwlllwlllwlol.',
-      'kbbBbBbBkBkccccccccccccccccccco',
-      'kBkkkkkkkBkdgdddgdddgdddgdddod.',
-      'kk......kBkooooooooooooooooo...',
-      '........kBk....................',
-      '........kkk....................',
+    { ax: 3, ay: 12, rows: [
+      '.............aaa',
+      '............addb',
+      '...........adedb',
+      '..........adedb.',
+      '.........adecb..',
+      '........adecb...',
+      '..aa...acecb....',
+      '..afa.acecb.....',
+      '...agbcgcb......',
+      '...aggfcb.......',
+      '....afab........',
+      '...hibaab.......',
+      '..hkj.bbab......',
+      'aaij....bb......',
+      'afb.............',
+      'bbb.............',
     ] },
   ],
   hold: [0, 0],

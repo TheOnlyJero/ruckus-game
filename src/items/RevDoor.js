@@ -8,7 +8,7 @@ import { itemFrameTexture } from './Bomb.js';
  *   'trap' : REVOLVING FLOOR TRAP. Set down in front of him, it spins for a few seconds: anyone who walks into it is shoved away again (it will not let them through).
  * The HOST simulates it (hits, timing); the online guest only draws it where the host says. The item is ready again some seconds after it is gone (end()).
  */
-export const DOOR_H = 44, SLAM_TIME = 0.55, SLAM_LIFE = 0.9, TRAP_LIFE = 2.6, TRAP_R = 30, WAIT = 6.0;
+export const DOOR_H = 44, SLAM_TIME = 0.55, SLAM_LIFE = 0.9, TRAP_LIFE = 2.6, TRAP_R = 30, WAIT = 10.0;
 const ease = (k) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
 
 export class RevDoor {
