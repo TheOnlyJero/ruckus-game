@@ -32,22 +32,24 @@ export class Match {
     }
     tex.refresh(); return key;
   }
+  /** the colour of a fighter's team in a 2v2 (blue / orange), or white */
+  teamCol(f) { return this.s.teams ? (f.team ? [255, 150, 60] : [90, 160, 255]) : WHITE; }
   buildHud() {
-    const s = this.s, W = this.W;
+    const s = this.s, W = this.W, N = this.f.length, many = N > 2, cw = (W - 16) / N, sc = many && cw < 118 ? 1 : 2;
     this.hud = this.f.map((f, i) => {
-      const left = i === 0, x = left ? 8 : W - 8, o = left ? 0 : 1;
-      const name = s.add.image(x, 6, pixelText(s, f.fname, WHITE, 2)).setOrigin(o, 0).setDepth(60);
-      const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, 3)).setOrigin(o, 0).setDepth(60);
-      const pips = [];
-      for (let k = 0; k < f.stocks; k++) pips.push(s.add.image(left ? x + k * 11 : x - 9 - k * 11, 43, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
-      const it = f.item ? s.add.image(left ? x + 1 : x - 1, 54, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60) : null;      // the item: lit when it is ready, dim while it grows back
-      return { name, pct, pips, it, shown: -1, shake: 0 };
+      const left = !many ? i === 0 : true, x = many ? Math.round(8 + i * cw) : left ? 8 : W - 8, o = left ? 0 : 1;
+      const name = s.add.image(x, 6, pixelText(s, many ? `P${i + 1}` : f.fname, this.teamCol(f), sc)).setOrigin(o, 0).setDepth(60);
+      const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, many && cw < 118 ? 2 : 3)).setOrigin(o, 0).setDepth(60);
+      const pips = [], py = many && cw < 118 ? 36 : 43;
+      for (let k = 0; k < f.stocks; k++) pips.push(s.add.image(left ? x + k * 11 : x - 9 - k * 11, py, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
+      const it = f.item ? s.add.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60) : null;      // the item: lit when it is ready, dim while it grows back
+      return { name, pct, pips, it, shown: -1, shake: 0, small: many && cw < 118 };
     });
   }
   updateHud(rdt) {
     this.f.forEach((f, i) => {
       const h = this.hud[i], p = Math.min(999, Math.round(f.percent));
-      if (p !== h.shown) { if (p > h.shown && h.shown >= 0) h.shake = 0.18; h.shown = p; h.pct.setTexture(pixelText(this.s, `${p}%`, pctColor(p), 3)); }
+      if (p !== h.shown) { if (p > h.shown && h.shown >= 0) h.shake = 0.18; h.shown = p; h.pct.setTexture(pixelText(this.s, `${p}%`, pctColor(p), h.small ? 2 : 3)); }
       h.shake = Math.max(0, h.shake - rdt);
       h.pct.y = 19 + (h.shake > 0 ? (Math.floor(h.shake * 40) % 2 ? -2 : 2) : 0);
       h.pips.forEach((pip, k) => pip.setAlpha(k < f.stocks ? 1 : 0.22));
@@ -99,7 +101,7 @@ export class Match {
   // ---------------------------------------------------------------- flow
   /** online guest: take the match state from a host snapshot. Only the win screen needs more than remembering it. */
   syncState(state, win) {
-    if (state === 'over' && this.state !== 'over') { this.winner = this.f[win] || this.f[0]; this.loser = this.f.find((o) => o !== this.winner); this.showResults(); }
+    if (state === 'over' && this.state !== 'over') { this.winner = this.f[win] || this.f[0]; this.showResults(); }
     else if (state !== 'over' && this.state !== 'over') this.state = state;
   }
   update(rdt) {
@@ -116,20 +118,16 @@ export class Match {
       }
     } else if (this.state === 'fight') {
       for (const f of this.f) {
-        if (f.dead) continue;
+        if (f.dead) {                                                           // knocked out: back after a moment, unless that was his last stock
+          if (f.stocks > 0 && f.respawnT > 0 && (f.respawnT -= rdt) <= 0) this.respawn(f);
+          continue;
+        }
         const { x, y } = f;
         // out of the arena = out. Three ways to be out: past the blast zone, a broken position (NaN / infinity, which no comparison catches), or stuck off the screen for a while
         // (knocked hard enough to be hidden past the edge, but not yet past the blast zone, and never getting back)
         const off = x < -10 || x > this.W + 10 || y < -40 || y > this.H + 10;
         f.offT = off ? (f.offT || 0) + rdt : 0;
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < -BLAST || x > this.W + BLAST || y < -BLAST - 50 || y > this.H + BLAST || f.offT > 1.5) { f.offT = 0; this.knockOut(f); break; }
-      }
-    } else if (this.state === 'ko') {
-      this.koT += rdt;
-      if (this.koT > 1.1) {
-        const f = this.koFighter, i = this.f.indexOf(f);
-        f.respawn(Math.round(this.W / 2 + (i === 0 ? -60 : 60)), 10); f.facing = i === 0 ? 1 : -1; f.setFlipX(f.facing < 0);
-        this.state = 'fight'; this.s.sfx.play('respawn', { x: f.x });
       }
     } else if (this.state === 'finish') {
       this.koT += rdt;
@@ -143,23 +141,31 @@ export class Match {
     }
   }
 
-  /** online: a rematch needs BOTH players to press it. Each side shows who is ready on the button. */
+  /** online: a rematch needs EVERY player to press it (a player who left does not count). Each side shows how many are ready on the button. */
   rematch() {
     const n = this.s.netSession;
-    if (n && !n.host) { if (!this.asked) { this.asked = true; n.client.send({ k: 'rematch' }); this.s.sfx.play('select'); this.paintReady(); } return; }      // the guest says it is ready, the host decides
-    if (n) { if (!this.hostReady) { this.hostReady = true; this.s.sfx.play('select'); this.tellReady(); } this.checkBoth(); return; }
+    if (n && !n.host) { if (!this.asked) { this.asked = true; n.client.send({ k: 'rematch' }); this.s.sfx.play('select'); this.paintReady(); } return; }      // a guest says it is ready, the host decides
+    if (n) { if (!this.hostReady) { this.hostReady = true; this.s.sfx.play('select'); this.tellReady(); } this.checkAll(); return; }
     this.go();
   }
-  guestReady() { this.guestIsReady = true; this.tellReady(); this.checkBoth(); }
-  /** host: both ready? then start */
-  checkBoth() { if (this.hostReady && this.guestIsReady) this.go(); }
-  tellReady() { const n = this.s.netSession; if (n && n.host) n.client.send({ k: 'rm', h: !!this.hostReady, g: !!this.guestIsReady }); this.paintReady(); }
-  /** guest: the host says whether it is ready */
-  setReady(h) { this.hostIsReady = !!h; this.paintReady(); }
+  /** host: guest `slot` pressed rematch */
+  guestReady(slot = 1) { (this.ready || (this.ready = new Set())).add(slot); this.tellReady(); this.checkAll(); }
+  /** host: a guest left while the win screen was up */
+  guestGone() { this.tellReady(); this.checkAll(); }
+  /** host: who has to press it: the host and every guest still playing (not a slot a bot has taken over) */
+  humans() { const n = this.s.netSession; return [...n.client.slots].filter((sl) => !this.s.slotBrains[sl]); }
+  checkAll() { const r = this.ready || new Set(); if (this.hostReady && this.humans().every((sl) => r.has(sl))) this.go(); }
+  tellReady() {
+    const n = this.s.netSession; if (!n || !n.host) { return; }
+    const r = this.ready || new Set(), hs = this.humans(); this.readyN = (this.hostReady ? 1 : 0) + hs.filter((sl) => r.has(sl)).length; this.readyOf = 1 + hs.length;
+    n.client.send({ k: 'rm', n: this.readyN, of: this.readyOf, h: !!this.hostReady }); this.paintReady();
+  }
+  /** guest: the host says how many are ready */
+  setReady(n, of, h) { this.readyN = n; this.readyOf = of; this.hostIsReady = !!h; this.paintReady(); }
   paintReady() {
     const n = this.s.netSession; if (!n || !this.vic || !this.vic.setRematchText) return;
-    const mine = n.host ? this.hostReady : this.asked, theirs = n.host ? this.guestIsReady : this.hostIsReady;
-    this.vic.setRematchText(mine && !theirs ? 'WAITING...' : !mine && theirs ? 'OPPONENT READY' : 'REMATCH');
+    const mine = n.host ? this.hostReady : this.asked, c = this.readyN || 0, of = this.readyOf || (n.loadout ? n.loadout.players.length : 2);
+    this.vic.setRematchText(mine ? (c >= of ? 'STARTING' : `WAITING ${c}/${of}`) : c > 0 ? `REMATCH ${c}/${of}` : 'REMATCH');
   }
   go() {
     const n = this.s.netSession;
@@ -171,23 +177,31 @@ export class Match {
     if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.start('LobbyScene'); }
   leave() { const t = this.s.touch; t.onTap = null; t.show(true); }
 
+  respawn(f) {
+    const i = this.f.indexOf(f), N = this.f.length, x = N === 2 ? this.W / 2 + (i === 0 ? -60 : 60) : this.W * (i + 1) / (N + 1);
+    f.respawn(Math.round(x), 10); f.facing = x < this.W / 2 ? 1 : -1; f.setFlipX(f.facing < 0);
+    this.s.sfx.play('respawn', { x: f.x });
+  }
   knockOut(f) {
     const ex = clamp(f.x, 0, this.W), ey = clamp(f.y, 0, this.H);
-    f.stocks--; f.die(); this.koFighter = f; this.koT = 0;
+    f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
-    if (f.stocks <= 0) {
-      this.state = 'finish'; this.loser = f; this.winner = this.f.find((o) => o !== f);
+    const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
+    if (sides.size <= 1) {
+      this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = alive[0] || f;
+      const s = this.s; if (s.teams) this.winLabel = this.winner.team ? 'ORANGE TEAM WINS' : 'BLUE TEAM WINS';
       this.f.forEach((o) => { o.locked = true; });
       this.slow(0.16, 1.9); this.s.hitStop(0.2);
       this.banner('K.O.!', RED, 10, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal');
     } else {
-      this.state = 'ko'; this.slow(0.35, 0.55); this.s.hitStop(0.12);
+      if (f.stocks <= 0) this.banner(`P${this.f.indexOf(f) + 1} OUT`, RED, 3, 0.9, 0.3);
+      this.slow(0.35, 0.55); this.s.hitStop(0.12);
     }
   }
 
   showResults() {
     const s = this.s; if (s.netSession) s.netSession.record = false;      // online: the win screen runs by itself on each side
-    this.state = 'over'; this.koT = 0; s.setSlow(1);
+    this.state = 'over'; this.koT = 0; s.setSlow(1); if (s.teams && !this.winLabel) this.winLabel = this.winner.team ? 'ORANGE TEAM WINS' : 'BLUE TEAM WINS';
     this.hud.forEach((h) => { h.name.setVisible(false); h.pct.setVisible(false); h.pips.forEach((p) => p.setVisible(false)); if (h.it) h.it.setVisible(false); });
     this.f.forEach((f) => f.comboLabel.setVisible(false));
     this.vic = new Victory(s, this, this.winner);

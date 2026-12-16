@@ -101,20 +101,31 @@ export class GameScene extends Phaser.Scene {
     }
     this.open = !st.walls;
 
-    this.add.image(Math.floor((W - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
+    this.titleImg = this.add.image(Math.floor((W - 35) / 2), 10, 'title').setOrigin(0, 0).setDepth(50);
 
     // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot || 'normal';
     this.two = which === 'p2';                                          // local 2-player: a second human on the same keyboard, no brain
     this.brain = this.two || this.netSession ? null : which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
-    const lo = this.netSession ? this.netSession.loadout : null;       // online: both players' colours and hats were swapped in the menu
-    this.skinIx = lo ? lo.p1.skin : savedSkin();                       // your colour (remembered); the opponent gets another one
-    this.botSkinIx = lo ? lo.p2.skin : this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
-    if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
-    const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-    const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
-    this.player = p1; this.bot = p2; this.fighters = [p1, p2];
+    const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
+    this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
+    if (lo) {
+      const n = lo.players.length;
+      this.fighters = lo.players.map((pl, i) => { const x = Math.round(W * (i + 1) / (n + 1)); return new Fighter(this, x, this.standY, { name: 'P' + (i + 1), colors: SKINS[pl.skin], facing: x < W / 2 ? 1 : -1, character: pl.character, hat: hatById(pl.hat), item: itemById(pl.item) }); });
+    } else {
+      this.skinIx = savedSkin();                       // your colour (remembered); the opponent gets another one
+      this.botSkinIx = this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
+      if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
+      const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
+      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
+      this.fighters = [p1, p2];
+    }
+    this.player = this.fighters[0]; this.bot = this.fighters[1];
+    this.fighters.forEach((f, i) => { f.slot = i; f.team = this.teams ? (i < 2 ? 0 : 1) : f.uid; });      // (alone, every fighter is his own team)
+    if (this.fighters.length > 2) this.titleImg.setVisible(false);      // (the HUD of 3 or 4 fighters uses the whole top)
+    this.slotBrains = {};                                              // online: a player who left is played by a bot from then on
+    this.tags = this.fighters.length > 2 ? this.fighters.map((f) => this.add.image(0, 0, pixelText(this, 'P' + (f.slot + 1), this.teams ? (f.team ? [255, 150, 60] : [90, 160, 255]) : [244, 246, 250], 1, 1)).setOrigin(0.5, 1).setDepth(54)) : null;
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
     this.slow = 1; this.freezeT = 0;
     this.bombs = []; this.patches = []; this.bombId = 0;                                   // bombs in the world (the host simulates them, the guest shows them)
@@ -157,6 +168,7 @@ export class GameScene extends Phaser.Scene {
     }
     const [p1, p2] = this.fighters;
     if (this.netSession) this.updateNetTag();
+    this.updateTags();
     if (this.guest) { this.updateGuest(rdt, dt); return; }
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
@@ -168,12 +180,37 @@ export class GameScene extends Phaser.Scene {
     this.bombs = this.bombs.filter((b) => { if (b.dead) b.destroy(); return !b.dead; });
     for (const p of this.patches) p.update(dt);
     this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
-    p1.step([this.touch, this.keyboard], dt);
-    p2.step(this.two ? [this.keyboard2, this.touch.p2] : this.netSession ? [this.netSession.pad] : [this.brain], dt);
-    if (this.match.fighting && !frozen) { this.resolve(p1, p2); this.resolve(p2, p1); }
-    p1.showCombo(p2.combo.count); p2.showCombo(p1.combo.count);
+    if (this.netSession) {                                              // online: the host plays slot 0, every other slot is a guest's pad (or a bot, once that guest has left)
+      this.fighters.forEach((f, i) => {
+        if (i === 0) { f.step([this.touch, this.keyboard], dt); return; }
+        const br = this.slotBrains[i]; if (br) br.think(f, this.nearestFoe(f), dt, this.arena);
+        f.step([br || this.netSession.pads[i]], dt);
+      });
+    } else {
+      p1.step([this.touch, this.keyboard], dt);
+      p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
+    }
+    if (this.match.fighting && !frozen) for (const a of this.fighters) for (const v of this.fighters) if (a !== v && a.team !== v.team) this.resolve(a, v);
+    this.showCombos();
     this.match.update(rdt);
     if (this.netSession) this.netSession.hostTick(this);
+  }
+
+  /** the nearest fighter that is not on his team and still in the game (what a bot aims at) */
+  nearestFoe(me) {
+    let best = null, bd = 1e9;
+    for (const f of this.fighters) { if (f === me || f.dead || f.team === me.team) continue; const d = Math.abs(f.x - me.x); if (d < bd) { bd = d; best = f; } }
+    return best || this.fighters.find((f) => f !== me) || me;
+  }
+  /** each fighter shows how long a combo the others are landing on him */
+  showCombos() { for (const f of this.fighters) f.showCombo(Math.max(0, ...this.fighters.filter((o) => o !== f && o.team !== f.team).map((o) => o.combo.count))); }
+  /** 'P2' tags over the heads when more than two fight (blue / orange in teams) */
+  updateTags() { if (this.tags) this.fighters.forEach((f, i) => this.tags[i].setPosition(Math.round(f.x), Math.round(f.y - 24)).setVisible(!f.dead && this.match.state !== 'over')); }
+  /** online host: a guest left. Their fighter is played by a bot from now on */
+  onSlotLeft(slot) {
+    const f = this.fighters[slot]; if (!f || this.slotBrains[slot]) return;
+    this.slotBrains[slot] = new BotBrain(0.5); this.match.banner('P' + (slot + 1) + ' LEFT', [255, 84, 56], 3, 1.2, 0.4);
+    if (this.match.state === 'over') this.match.guestGone && this.match.guestGone(slot);
   }
 
   /** online guest: send what the player is doing, show what the host sent */
@@ -192,7 +229,7 @@ export class GameScene extends Phaser.Scene {
     this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
     n.applyLatest(this);
     for (const f of this.fighters) f.step([], dt);
-    this.fighters[0].showCombo(this.fighters[1].combo.count); this.fighters[1].showCombo(this.fighters[0].combo.count);
+    this.showCombos();
     this.match.update(rdt);
   }
   /** online: show whether the match runs phone to phone (DIRECT) or through the server (RELAY) */
@@ -232,7 +269,7 @@ export class GameScene extends Phaser.Scene {
     const b = vic.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
     const m = att.move, dir = att.facing, mul = att.combo.damageMul, dmg = m.dmg * mul * att.stat.power;
-    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction });
+    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: att });
     if (res === 'none') return;
     vic.lastHitBy[att.uid] = att.moveId;
     const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round(hb.y + hb.h / 2);
@@ -322,14 +359,14 @@ export class GameScene extends Phaser.Scene {
   /** the yo-yo touches a fighter. hit = { dmg, angle, mul, small } */
   yoHit(b, f, { dmg, angle, mul, small = false }) {
     const o = b.owner, dir = Math.sign(f.x - b.x) || (o ? o.facing : 1);
-    const res = f.receive({ id: ++this.bombId + 5000, dmg, dir: b.mode === 'up' ? (o ? o.facing : dir) : dir, knock: { angle, mul }, reaction: 'snap' });
+    const res = f.receive({ src: o, id: ++this.bombId + 5000, dmg, dir: b.mode === 'up' ? (o ? o.facing : dir) : dir, knock: { angle, mul }, reaction: 'snap' });
     if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(b.x), Math.round(b.y), [[255, 226, 96], [215, 88, 73]], small ? 3 : 6); this.fx('small', Math.round(b.x), Math.round(b.y), dir); this.hitStop(small ? 0.02 : 0.05); this.sfx.play('hitSmall', { x: b.x }); }
     else if (res === 'blocked') { this.fx('block', Math.round(b.x), Math.round(b.y), dir); this.sfx.play('block', { x: b.x }); }
   }
   /** a tick of the water stream on a fighter: tiny damage, a hard steady shove */
   waterHit(b, f, dir) { this.waterBurst(b.owner, f, { dmg: 0.45, angle: 0.08, mul: 0.6, dir, quiet: true }); }
   waterBurst(o, f, { dmg, angle, mul, dir, quiet = false }) {
-    const res = f.receive({ id: ++this.bombId + 6000, dmg, dir, knock: { angle, mul }, reaction: 'snap' });
+    const res = f.receive({ src: o, id: ++this.bombId + 6000, dmg, dir, knock: { angle, mul }, reaction: 'snap' });
     if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(f.x), Math.round(f.y - 4), [[255, 255, 255], [143, 216, 255], [61, 154, 208]], quiet ? 3 : 6); if (!quiet) { this.fx('small', Math.round(f.x), Math.round(f.y - 4), dir); this.hitStop(0.04); this.sfx.play('hitSmall', { x: f.x }); } }
     else if (res === 'blocked') this.sfx.play('block', { x: f.x });
   }
@@ -342,7 +379,7 @@ export class GameScene extends Phaser.Scene {
   /** the boomerang touches a fighter (once on the way out, once on the way back) */
   boomHit(b, f, pass) {
     const o = b.owner, dir = Math.sign(b.vx) || Math.sign(f.x - b.x) || (o ? o.facing : 1), dmg = pass === 0 ? 7 : 5;
-    const res = f.receive({ id: ++this.bombId + 4000, dmg, dir, knock: { angle: pass === 0 ? 0.6 : 0.9, mul: 0.8 }, reaction: 'snap' });
+    const res = f.receive({ src: o, id: ++this.bombId + 4000, dmg, dir, knock: { angle: pass === 0 ? 0.6 : 0.9, mul: 0.8 }, reaction: 'snap' });
     if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(Math.round(b.x), Math.round(b.y), [[255, 226, 96], [226, 166, 96]], 5); this.fx('small', Math.round(b.x), Math.round(b.y), dir); this.hitStop(0.04); this.sfx.play('hitSmall', { x: b.x }); }
     else if (res === 'blocked') { this.fx('block', Math.round(b.x), Math.round(b.y), dir); this.sfx.play('block', { x: b.x }); }
   }
@@ -353,7 +390,7 @@ export class GameScene extends Phaser.Scene {
     this.shatterFx(x, y);
     if (target && !target.dead) {
       const dir = target.x === x ? target.facing * -1 : Math.sign(target.x - x) || (owner ? owner.facing : 1);
-      const res = target.receive({ id: ++this.bombId + 2000, dmg: 7, dir, knock: { angle: 0.9, mul: 0.85 }, reaction: 'snap' });
+      const res = target.receive({ src: owner, id: ++this.bombId + 2000, dmg: 7, dir, knock: { angle: 0.9, mul: 0.85 }, reaction: 'snap' });
       if (res === 'hit') { if (owner) { owner.stats.hits++; owner.stats.dealt += 7; } this.spark(target.x, target.y - 8, [[255, 226, 96], [230, 104, 30]], 6); this.hitStop(0.06); this.cameras.main.shake(100, 0.004); }
       else if (res === 'blocked') this.fx('block', Math.round(target.x - dir * 4), Math.round(target.y - 6), dir);
     }
@@ -377,7 +414,7 @@ export class GameScene extends Phaser.Scene {
   /** a fire patch's tick on a fighter standing in it: a little damage and a small hop */
   burn(f, patch) {
     const dir = Math.sign(f.x - patch.x) || f.facing * -1;
-    const res = f.receive({ id: ++this.bombId + 3000, dmg: 3, dir, knock: { angle: 1.25, mul: 0.45 }, reaction: 'snap' });
+    const res = f.receive({ src: patch.owner, id: ++this.bombId + 3000, dmg: 3, dir, knock: { angle: 1.25, mul: 0.45 }, reaction: 'snap' });
     if (res === 'hit') { if (patch.owner) { patch.owner.stats.dealt += 3; } this.spark(f.x, f.y + 4, [[255, 216, 0], [210, 81, 15]], 4); this.sfx.play('fireCrackle', { x: f.x }); }
   }
 
@@ -411,7 +448,7 @@ export class GameScene extends Phaser.Scene {
         knock = { angle: Math.max(0.3, Math.min(1.25, a)), mul: 1.15 }; reaction = 'snap';
       }
       if (!hit) continue;
-      const res = v.receive({ id: ++this.bombId + 1000, dmg: D, dir, knock, reaction });
+      const res = v.receive({ src: owner, id: ++this.bombId + 1000, dmg: D, dir, knock, reaction });
       if (res === 'none') continue;
       if (res === 'hit') { hurt++; if (owner) { owner.stats.hits++; owner.stats.dealt += D; } this.spark(v.x, v.y - 8, [[255, 226, 96], [230, 104, 30]], 6); this.fx('big', Math.round(v.x), Math.round(v.y - 6), dir); }
       else this.fx('block', Math.round(v.x - dir * 4), Math.round(v.y - 6), dir);

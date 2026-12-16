@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// RUCKUS LAN server: serves the game AND relays two players to each other. No dependencies, just Node (v16+).
+// RUCKUS LAN server: serves the game AND relays up to four players to each other. No dependencies, just Node (v16+).
 //   node server/lan.js            then open the address it prints on every device on the same Wi-Fi / network
 //   PORT=9000 node server/lan.js  to use another port
 // Why a server at all: a web page cannot listen for connections, so the two players talk through this small relay.
 // Why it also serves the game: pages on https:// (GitHub Pages) may not open plain ws:// connections, so LAN play loads the game from here.
-// The relay knows nothing about the game: it only keeps rooms (a host and one guest) and passes messages between them.
+// The relay knows nothing about the game: it only keeps rooms (a host and up to three guests) and passes messages between them.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), PORT = +process.env.PORT || 8080;
@@ -59,30 +59,37 @@ server.on('upgrade', (req, socket) => {
   client(new Sock(socket));
 });
 
-// ---------------------------------------------------------------- rooms: one host + one guest each
-const rooms = new Map();                       // code -> { code, name, host, guest }
+// ---------------------------------------------------------------- rooms: one host + up to 3 guests each (slot 0 = the host, guests are slots 1..max-1)
+const rooms = new Map();                       // code -> { code, name, max, slots: [host, guest1, ...] }
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const newCode = () => { for (;;) { let c = ''; for (let i = 0; i < 4; i++) c += CODE[Math.floor(Math.random() * CODE.length)]; if (!rooms.has(c)) return c; } };
+const count = (r) => r.slots.filter(Boolean).length;
 function client(sock) {
-  let room = null, role = null;
+  let room = null, slot = -1;
   const leave = () => {
     if (!room) return;
-    const other = role === 'host' ? room.guest : room.host;
-    if (other) other.send({ t: 'peer-left' });
-    rooms.delete(room.code); log(`room ${room.code} closed`); room = null;
+    const r = room;
+    if (slot === 0) { for (const g of r.slots) if (g && g !== sock) g.send({ t: 'peer-left', slot: 0 }); rooms.delete(r.code); log(`room ${r.code} closed`); }      // the host left: the room is gone
+    else { r.slots[slot] = null; if (r.slots[0]) r.slots[0].send({ t: 'peer-left', slot }); log(`room ${r.code}: slot ${slot} left`); }
+    room = null; slot = -1;
   };
   sock.onmessage = (m) => {
     if (m.t === 'host') {
-      leave(); room = { code: newCode(), name: String(m.name || 'PLAYER').slice(0, 14), host: sock, guest: null }; role = 'host'; rooms.set(room.code, room);
-      sock.send({ t: 'hosted', code: room.code }); log(`room ${room.code} opened by ${room.name}`);
+      leave(); const max = Math.max(2, Math.min(4, Math.round(+m.max) || 2));
+      room = { code: newCode(), name: String(m.name || 'PLAYER').slice(0, 14), max, slots: [sock, ...Array(max - 1).fill(null)] }; slot = 0; rooms.set(room.code, room);
+      sock.send({ t: 'hosted', code: room.code, max }); log(`room ${room.code} opened by ${room.name} for ${max}`);
     } else if (m.t === 'list') {
-      sock.send({ t: 'rooms', rooms: [...rooms.values()].filter((r) => !r.guest).map((r) => ({ code: r.code, name: r.name })) });
+      sock.send({ t: 'rooms', rooms: [...rooms.values()].filter((r) => count(r) < r.max).map((r) => ({ code: r.code, name: r.name, count: count(r), max: r.max })) });
     } else if (m.t === 'join') {
       const r = rooms.get(String(m.code || '').toUpperCase());
-      if (!r || r.guest) return sock.send({ t: 'error', why: r ? 'ROOM IS FULL' : 'NO SUCH ROOM' });
-      leave(); room = r; role = 'guest'; r.guest = sock; sock.send({ t: 'joined', code: r.code }); r.host.send({ t: 'guest' }); log(`room ${r.code}: guest joined`);
+      if (!r || count(r) >= r.max) return sock.send({ t: 'error', why: r ? 'ROOM IS FULL' : 'NO SUCH ROOM' });
+      leave(); room = r; slot = r.slots.findIndex((x, i) => i > 0 && !x); r.slots[slot] = sock;
+      sock.send({ t: 'joined', code: r.code, slot, max: r.max }); r.slots[0].send({ t: 'guest', slot, count: count(r) }); log(`room ${r.code}: slot ${slot} joined`);
     } else if (m.t === 'msg' && room) {
-      const other = role === 'host' ? room.guest : room.host; if (other) other.send({ t: 'msg', d: m.d });
+      if (slot === 0) {                                                   // the host talks to one guest (to: 2), some (to: [1, 3]) or all of them
+        const to = m.to == null ? room.slots.map((_, i) => i).filter((i) => i > 0) : [].concat(m.to);
+        for (const i of to) if (room.slots[i]) room.slots[i].send({ t: 'msg', d: m.d, from: 0 });
+      } else if (room.slots[0]) room.slots[0].send({ t: 'msg', d: m.d, from: slot });      // a guest only talks to the host
     } else if (m.t === 'leave') leave();
   };
   sock.onclose = leave;
@@ -94,5 +101,5 @@ server.listen(PORT, '0.0.0.0', () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
   for (const ip of ips) console.log(`   http://${ip}:${PORT}`);
   if (!ips.length) console.log(`   http://localhost:${PORT}   (no network address found)`);
-  console.log('\nOne player picks VS > ONLINE > HOST, the other picks JOIN. Ctrl+C stops the server.\n');
+  console.log('\nOne player picks VS > ONLINE > HOST (and how many players), the others pick JOIN. Ctrl+C stops the server.\n');
 });

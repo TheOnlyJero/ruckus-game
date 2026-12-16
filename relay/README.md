@@ -1,7 +1,7 @@
 # RUCKUS online relay (Cloudflare Workers, free plan)
 
-This is what lets two phones find each other: **HOST** on one, **JOIN** on the other, and the games on the same Wi-Fi show up in the list.
-It only passes messages between the two players; the fight itself runs on the host's device.
+This is what lets phones find each other: **HOST** a room for 2, 3 or 4 players on one, **JOIN** on the others, and the games on the same Wi-Fi show up in the list.
+It only passes messages between the players; the fight itself runs on the host's device.
 
 ## Deploy it once (about 5 minutes, no credit card)
 
@@ -24,3 +24,13 @@ It only passes messages between the two players; the fight itself runs on the ho
 - The relay only introduces the two phones. Once matched, the game tries a direct phone-to-phone link (WebRTC): on the same Wi-Fi that uses no relay messages at all. A small tag at the bottom left of the match says DIRECT or RELAY. If the direct link can't open (some Wi-Fi networks block phones from seeing each other), the match runs through the relay instead, with less traffic.
 - Free plan limits: 100,000 requests a day (WebSocket messages count 1 for every 20 messages). Going over never charges you; the relay just stops answering until midnight UTC.
 - To try it locally: `npx wrangler dev` then open the game with `?relay=ws://127.0.0.1:8787/ws`.
+
+## Updating the relay (needed once for 3 and 4 player rooms)
+The first version of the relay only paired 2 players. Rooms for 3 or 4 need this newer `worker.js`. You already have a deployed worker, so just deploy over it (same name, same address; nothing in `src/net/config.js` changes):
+
+    cd relay
+    npx wrangler login      # only if it asks
+    npx wrangler deploy
+
+If you skip this, the game still works for 2 players and says "RELAY IS OLD: 2 PLAYERS ONLY" when someone tries to host a bigger room.
+The LAN server (`node server/lan.js`) has the new protocol built in.

@@ -5,8 +5,8 @@ import { MOVES } from '../combat/moves.js';
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 
 /**
- * One online match, for both ends. The HOST runs the whole fight exactly like a local game (the guest is just another pad, a RemotePad)
- * and sends the guest what it needs to draw it: a snapshot of both fighters every frame, plus the one-off events (sounds, hit sparks,
+ * One online match, for every player (2 to 4: the host plus up to 3 guests). The HOST runs the whole fight exactly like a local game (the guest is just another pad, a RemotePad)
+ * and sends the guest what it needs to draw it: a snapshot of every fighter every frame, plus the one-off events (sounds, hit sparks,
  * banners, shakes) as they happen. The GUEST runs no fight at all: it sends its stick and buttons, and shows what it receives.
  *
  * Messages (the `d` of NetClient.send):
@@ -15,9 +15,10 @@ const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100
  * Lives on game.net so it survives the scene restarting between rematches.
  */
 export class NetSession {
-  constructor(game, client, role, { stage, loadout }) {
-    this.game = game; this.client = client; this.role = role; this.stage = stage; this.loadout = loadout;      // loadout: { p1: { skin, hat }, p2: { skin, hat } }
-    this.pad = new RemotePad(); this.latest = null; this.seq = 0; this.appliedSeq = -1; this.scene = null; this.depth = 0; this.record = true; this.left = false;
+  constructor(game, client, role, { stage, loadout, me = 0 }) {
+    this.game = game; this.client = client; this.role = role; this.stage = stage; this.loadout = loadout; this.me = me;      // loadout: { players: [{ skin, hat, item, character }, ...], mode: 'ffa' | 'teams' }; me = my slot (0 = the host)
+    this.pads = {}; for (let i = 1; i < loadout.players.length; i++) this.pads[i] = new RemotePad();      // host: one pad per guest
+    this.latest = null; this.seq = 0; this.appliedSeq = -1; this.scene = null; this.depth = 0; this.record = true; this.left = false;
     this.sendT = 0; this.lastIn = ''; this.evq = []; this.snapT = 0; this.lastSnap = ''; this.idleT = 0;
     this.viaRelay = location.protocol !== 'http:' || new URLSearchParams(location.search).has('relay');      // the hosted relay has a daily message allowance, so send less when going through it
     client.handler = (m) => this.onMsg(m);
@@ -27,15 +28,16 @@ export class NetSession {
   get slow() { return this.viaRelay && !this.client.direct; }
 
   onMsg(m) {
+    if (m.t === 'peer-left' && this.host) { if (this.scene && this.scene.onSlotLeft) this.scene.onSlotLeft(m.slot); return; }      // a guest left: a bot takes over (the match goes on)
     if (m.t === 'peer-left' || m.t === 'closed') { this.left = true; if (this.scene && this.scene.onNetLeft) this.scene.onNetLeft(); return; }
     if (m.t !== 'msg') return;
     const d = m.d;
     if (this.host) {
-      if (d.k === 'in') this.pad.apply(d);
-      else if (d.k === 'rematch' && this.scene && this.scene.match) this.scene.match.guestReady();
+      if (d.k === 'in') { if (this.pads[m.from]) this.pads[m.from].apply(d); }
+      else if (d.k === 'rematch' && this.scene && this.scene.match) this.scene.match.guestReady(m.from);
     } else if (d.k === 's') { if (!this.latest || d.n > this.latest.n) this.latest = d; if (d.e && this.scene) d.e.forEach((e) => this.scene.netEvent(e)); }
     else if (d.k === 'ev') { if (this.scene) this.scene.netEvent(d.e); }
-    else if (d.k === 'rm') { if (this.scene && this.scene.match) this.scene.match.setReady(d.h, d.g); }
+    else if (d.k === 'rm') { if (this.scene && this.scene.match) this.scene.match.setReady(d.n, d.of, d.h); }
     else if (d.k === 'restart') { if (this.scene) this.scene.netRestart(); }
     else if (d.k === 'lobby') { if (this.scene) this.scene.netToLobby(); }
   }

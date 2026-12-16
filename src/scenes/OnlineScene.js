@@ -7,12 +7,15 @@ import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { NetClient } from '../net/NetClient.js';
 import { NetSession } from '../net/NetSession.js';
+import { portrait } from '../ui/Portrait.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52], RED = [255, 110, 90];
 const INK = 0x14121a, PANEL = 0x120a30, T = 24;
 
 /**
- * ONLINE: host a game or join a nearby one (same Wi-Fi). Talks to the hosted relay (relay/, set in src/net/config.js), or to server/lan.js when the game was opened from it.
+ * ONLINE: host a room for 2, 3 or 4 players (free-for-all, or 2v2 teams with 4) or join an open one. Everyone waits in the ROOM, where each player shows up with a picture of
+ * his colour, hat, item and fighter as he joins; when the room is full the host gets a START button.
+ * (Older notes follow.) Host a game or join a nearby one (same Wi-Fi). Talks to the hosted relay (relay/, set in src/net/config.js), or to server/lan.js when the game was opened from it.
  * Host: makes a room and waits. Guest: sees the open rooms and taps one. When the guest has joined, both swap their colour and hat,
  * the host sends the map, and both start the match (see src/net/NetSession.js).
  * Keys: H host, J join, 1-4 pick a room, Esc / Backspace back.
@@ -37,7 +40,7 @@ export class OnlineScene extends Phaser.Scene {
     this.add.image(10, 7, pixelText(this, 'RUCKUS', GOLD, 3, 2)).setOrigin(0, 0).setDepth(62);
     this.add.image(88, 12, pixelText(this, 'ONLINE', GREY, 2, 0)).setOrigin(0, 0).setDepth(62);
 
-    this.group = []; this.hits = []; this.rooms = []; this.state = 'connecting';
+    this.group = []; this.hits = []; this.rooms = []; this.state = 'connecting'; this.max = 2; this.mode = 'ffa'; this.roster = []; this.mySlot = 0; this.popped = new Set();
     this.client = new NetClient(); this.client.handler = (m) => this.onMsg(m);
     this.show('connecting');
     this.client.connect().then(() => this.show('menu')).catch((e) => this.show('error', e.message));
@@ -70,29 +73,64 @@ export class OnlineScene extends Phaser.Scene {
       lines.forEach((l, i) => this.text(p.cx, p.y + 36 + i * 12, l, GREY, 1, 0));
       this.button(p.cx, p.y + 72, 100, 20, 'BACK', back);
     } else if (state === 'menu') {
-      const p = this.panel(240, 100); this.text(p.cx, p.y + 8, info || 'PLAY WITH A FRIEND', info ? RED : WHITE, 1, 0);
-      this.button(p.cx, p.y + 24, 200, 26, 'HOST A GAME', () => this.host(), true);
+      const p = this.panel(240, 100); this.text(p.cx, p.y + 8, info || 'PLAY WITH FRIENDS', info ? RED : WHITE, 1, 0);
+      this.button(p.cx, p.y + 24, 200, 26, 'HOST A GAME', () => this.setup(), true);
       this.button(p.cx, p.y + 58, 200, 26, 'JOIN A GAME', () => this.join());
       this.button(88, this.H - FLOOR_H + 14, 70, 18, 'BACK', back);
-    } else if (state === 'hosting') {
-      const p = this.panel(260, 110); this.text(p.cx, p.y + 10, 'WAITING FOR A PLAYER', WHITE, 2);
-      this.text(p.cx, p.y + 32, 'ROOM', GREY, 1, 0); this.text(p.cx, p.y + 44, this.code || '....', GOLD, 4);
-      this.text(p.cx, p.y + 72, 'THEY TAP  JOIN A GAME', GREY, 1, 0);
-      this.button(p.cx, p.y + 86, 100, 18, 'CANCEL', () => { this.client.ctl({ t: 'leave' }); this.show('menu'); });
-    } else if (state === 'joining') {
-      const rows = Math.min(4, this.rooms.length), p = this.panel(280, 60 + Math.max(1, rows) * 28);
+    } else if (state === 'setup') {
+      const p = this.panel(280, 140); this.text(p.cx, p.y + 8, 'HOW MANY PLAYERS?', WHITE, 2);
+      [2, 3, 4].forEach((n, i) => this.button(p.cx - 78 + i * 78, p.y + 28, 68, 26, `${n}`, () => { this.max = n; if (n < 4) this.mode = 'ffa'; this.sfx.play('select'); this.show('setup'); }, this.max === n));
+      this.button(p.cx, p.y + 66, 220, 20, this.max < 4 ? 'FREE FOR ALL' : this.mode === 'teams' ? '2 VS 2 TEAMS' : 'FREE FOR ALL', () => { if (this.max === 4) { this.mode = this.mode === 'teams' ? 'ffa' : 'teams'; this.sfx.play('select'); this.show('setup'); } });
+      this.text(p.cx, p.y + 90, this.max === 4 ? 'TAP TO SWITCH FFA / TEAMS' : 'TEAMS NEED 4 PLAYERS', GREY, 1, 0);
+      this.button(p.cx - 52, p.y + 104, 96, 22, 'CREATE', () => this.host(), true);
+      this.button(p.cx + 52, p.y + 104, 96, 22, 'BACK', () => this.show('menu'));
+    } else if (state === 'room') this.drawRoom();
+    else if (state === 'joining') {
+      const rows = Math.min(4, this.rooms.length), p = this.panel(290, 60 + Math.max(1, rows) * 28);
       this.text(p.cx, p.y + 8, 'OPEN GAMES', WHITE, 2);
       if (!rows) this.text(p.cx, p.y + 34, 'NONE YET... ASK THEM TO HOST', GREY, 1, 0);
-      this.rooms.slice(0, 4).forEach((r, i) => this.button(p.cx, p.y + 26 + i * 28, 240, 22, `${i + 1} ${r.name} ${r.code}${r.near ? ' NEAR' : ''}`, () => this.client.ctl({ t: 'join', code: r.code }), i === 0));
+      this.rooms.slice(0, 4).forEach((r, i) => this.button(p.cx, p.y + 26 + i * 28, 250, 22, `${i + 1} ${r.name} ${r.count ?? 1}/${r.max ?? 2} ${r.code}${r.near ? ' NEAR' : ''}`, () => this.client.ctl({ t: 'join', code: r.code }), i === 0));
       this.button(p.cx, p.y + 34 + Math.max(1, rows) * 28 - 4 + 0, 100, 18, 'BACK', () => { this.stopPoll(); this.show('menu'); });
     } else if (state === 'starting') { const p = this.panel(240, 60); this.text(p.cx, p.y + 22, info || 'STARTING...', GOLD, 2); }
   }
 
+  /** the waiting room: a card for every seat. A new player pops in with his picture. The host starts the match once every seat is taken. */
+  drawRoom() {
+    const N = this.max, host = this.mySlot === 0, full = this.roster.filter(Boolean).length === N, CW = 62, GAP = 8;
+    const w = Math.max(250, N * CW + (N - 1) * GAP + 36), p = this.panel(w, 168);
+    this.text(p.cx, p.y + 7, `ROOM ${this.code || ''}`, GOLD, 2);
+    this.text(p.cx, p.y + 25, `${this.roster.filter(Boolean).length}/${N} PLAYERS  ${this.mode === 'teams' ? '2 VS 2 TEAMS' : N > 2 ? 'FREE FOR ALL' : 'ONE VS ONE'}`, GREY, 1, 0);
+    const x0 = p.cx - Math.round((N * CW + (N - 1) * GAP) / 2);
+    for (let i = 0; i < N; i++) {
+      const cx = x0 + i * (CW + GAP), y = p.y + 38, pl = this.roster[i], team = this.mode === 'teams' ? (i < 2 ? 0x5aa0ff : 0xff963c) : 0xcdb9ff;
+      this.add_(this.add.rectangle(cx, y, CW, 84, 0x1c1248, 1).setOrigin(0, 0).setDepth(61)); this.add_(this.add.rectangle(cx, y, CW, 3, team, 1).setOrigin(0, 0).setDepth(62));
+      if (pl) {
+        const key = `room_p${i}_${pl.skin}_${pl.hat}_${pl.item}_${pl.character}`, img = this.add_(this.add.image(cx + CW / 2, y + 44, portrait(this, key, pl)).setDepth(63));
+        if (!this.popped.has(key)) { this.popped.add(key); img.setScale(0.2).setAlpha(0.2); this.tweens.add({ targets: img, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' }); this.sfx.play('select'); }
+        this.text(cx + CW / 2, y + 70, i === 0 ? 'P1 HOST' : `P${i + 1}`, i === this.mySlot ? GOLD : WHITE, 1, 0);
+      } else {
+        this.text(cx + CW / 2, y + 36, '?', GREY, 3, 0); this.text(cx + CW / 2, y + 70, 'WAITING', GREY, 1, 0);
+      }
+    }
+    const by = p.y + 130;
+    if (host) {
+      this.button(p.cx - 52, by, 96, 24, full ? 'START' : `${this.roster.filter(Boolean).length}/${N}`, () => this.startMatch(), full);
+      this.button(p.cx + 52, by, 96, 24, 'CANCEL', () => { this.client.ctl({ t: 'leave' }); this.show('menu'); });
+    } else {
+      this.text(p.cx, by + 2, full ? 'WAITING FOR THE HOST TO START' : 'WAITING FOR PLAYERS...', GREY, 1, 0);
+      this.button(p.cx, by + 14, 96, 18, 'LEAVE', () => { this.client.ctl({ t: 'leave' }); this.show('menu'); });
+    }
+  }
+
   // ------------------------------------------------------------------ actions
+  setup() { this.sfx.play('select'); this.max = this.max || 2; this.show('setup'); }
+  /** what I look like to the others */
+  mine() { return { skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }; }
   host() {
     this.sfx.play('select');
-    this.client.ctl({ t: 'host', name: SKINS[savedSkin(1)].name });
-    this.show('hosting');
+    this.mySlot = 0; this.roster = Array(this.max).fill(null); this.roster[0] = this.mine(); this.popped = new Set();
+    this.client.ctl({ t: 'host', name: SKINS[savedSkin(1)].name, max: this.max });
+    this.show('starting', 'MAKING THE ROOM...');
   }
   join() {
     this.sfx.play('select'); this.rooms = []; this.show('joining');
@@ -105,35 +143,66 @@ export class OnlineScene extends Phaser.Scene {
 
   itemId() { const i = savedItem(1); return i ? i.id : null; }
   hatId() { const h = savedHat(1); return h ? h.id : null; }
+  /** a join message from a guest: take his look, never the same colour as somebody already in the room */
+  take(slot, d) {
+    let skin = Number.isInteger(d.skin) && d.skin >= 0 && d.skin < SKINS.length ? d.skin : 0;
+    const used = new Set(this.roster.filter(Boolean).map((r) => r.skin));
+    for (let k = 0; used.has(skin) && k < SKINS.length; k++) skin = (skin + 1) % SKINS.length;
+    this.roster[slot] = { skin, hat: typeof d.hat === 'string' ? d.hat : null, item: typeof d.item === 'string' ? d.item : null, character: CHARACTERS[d.character] ? d.character : 'stick' };
+  }
+  /** host: tell everybody who is in the room */
+  tellRoster() { this.client.send({ k: 'roster', max: this.max, mode: this.mode, players: this.roster }); }
+  startMatch() {
+    if (this.roster.filter(Boolean).length < this.max) return;
+    const msg = { k: 'start', stage: this.game.settings.stage, mode: this.mode, players: this.roster };
+    this.client.send(msg);
+    this.begin('host', msg.stage, { players: this.roster, mode: this.mode }, 0);
+  }
   onMsg(m) {
-    if (m.t === 'hosted') { this.code = m.code; if (this.state === 'hosting') this.show('hosting'); }
+    if (m.t === 'hosted') {
+      if (this.max > 2 && m.max === undefined) { this.client.ctl({ t: 'leave' }); this.show('menu', 'RELAY IS OLD: 2 PLAYERS ONLY'); return; }      // an old relay would make a room for two and wait for ever
+      this.code = m.code; this.show('room');
+    }
     else if (m.t === 'rooms') { this.rooms = m.rooms; if (this.state === 'joining') this.show('joining'); }
     else if (m.t === 'error') { this.stopPoll(); this.show('menu', m.why); }
-    else if (m.t === 'guest') { this.show('starting', 'PLAYER JOINED'); this.client.startDirect(true); }
-    else if (m.t === 'joined') { this.stopPoll(); this.show('starting', 'JOINED ' + m.code); this.client.startDirect(false); this.client.send({ k: 'hello', skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }); }
-    else if (m.t === 'peer-left') this.show('menu', 'THE OTHER PLAYER LEFT');
+    else if (m.t === 'guest') { this.client.startDirect(m.slot, true); }      // (his look follows in his hello)
+    else if (m.t === 'joined') {
+      this.stopPoll(); this.mySlot = m.slot ?? 1; this.max = m.max ?? 2; this.code = m.code; this.mode = 'ffa'; this.roster = Array(this.max).fill(null); this.popped = new Set();
+      this.client.startDirect(0, false); this.client.send({ k: 'hello', ...this.mine() }); this.show('starting', 'JOINING ' + m.code);
+    }
+    else if (m.t === 'peer-left') {
+      if (this.mySlot === 0) { this.roster[m.slot] = null; this.tellRoster(); if (this.state === 'room') this.show('room'); }      // host: a seat is free again
+      else this.show('menu', 'THE HOST LEFT');
+    }
     else if (m.t === 'closed') this.show('error', 'CONNECTION LOST');
     else if (m.t === 'msg') {
       const d = m.d;
-      if (d.k === 'hello') {                                                       // host: the guest told us their look; pick the map and go
-        const loadout = { p1: { skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }, p2: { skin: d.skin, hat: d.hat, item: d.item ?? null, character: CHARACTERS[d.character] ? d.character : 'stick' } };
-        this.client.send({ k: 'start', stage: this.game.settings.stage, loadout });
-        this.begin('host', this.game.settings.stage, loadout);
-      } else if (d.k === 'start') this.begin('guest', d.stage, d.loadout);
+      if (d.k === 'hello' && this.mySlot === 0) { this.take(m.from, d); this.tellRoster(); this.show('room'); }
+      else if (d.k === 'roster') {
+        this.max = d.max; this.mode = d.mode; this.roster = d.players;
+        this.show('room');
+      } else if (d.k === 'start') this.begin('guest', d.stage, { players: d.players, mode: d.mode }, this.mySlot);
     }
   }
-  /** both ends: switch to the fixed arena and start the match */
-  begin(role, stage, loadout) {
+  /** every player: switch to the fixed arena and start the match */
+  begin(role, stage, loadout, me) {
     this.stopPoll(); this.sfx.play('select');
-    this.game.net = new NetSession(this.game, this.client, role, { stage, loadout });
+    this.game.net = new NetSession(this.game, this.client, role, { stage, loadout, me });
     this.game.fixedArena = true; this.scale.off('resize', this.onResize); this.game.refit();
     this.scene.start('GameScene');
   }
 
   update() {
     const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
-    if (J(k.esc) || J(k.back)) { if (this.state === 'menu' || this.state === 'error' || this.state === 'connecting') this.leave(); else if (this.state === 'hosting') { this.client.ctl({ t: 'leave' }); this.show('menu'); } else if (this.state === 'joining') { this.stopPoll(); this.show('menu'); } }
-    if (this.state === 'menu') { if (J(k.h) || J(k.enter)) this.host(); else if (J(k.j)) this.join(); }
+    if (J(k.esc) || J(k.back)) {
+      if (this.state === 'menu' || this.state === 'error' || this.state === 'connecting') this.leave();
+      else if (this.state === 'room' || this.state === 'starting') { this.client.ctl({ t: 'leave' }); this.show('menu'); }
+      else if (this.state === 'setup') this.show('menu');
+      else if (this.state === 'joining') { this.stopPoll(); this.show('menu'); }
+    }
+    if (this.state === 'menu') { if (J(k.h) || J(k.enter)) this.setup(); else if (J(k.j)) this.join(); }
+    else if (this.state === 'setup') { if (J(k.enter)) this.host(); [k.n2, k.n3, k.n4].forEach((key, i) => { if (J(key)) { this.max = i + 2; if (this.max < 4) this.mode = 'ffa'; this.show('setup'); } }); }
+    else if (this.state === 'room' && this.mySlot === 0 && J(k.enter)) this.startMatch();
     if (this.state === 'joining') [k.n1, k.n2, k.n3, k.n4].forEach((key, i) => { if (J(key) && this.rooms[i]) this.client.ctl({ t: 'join', code: this.rooms[i].code }); });
   }
 }

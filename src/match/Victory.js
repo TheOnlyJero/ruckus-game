@@ -81,7 +81,7 @@ export class Victory {
       add(scene.add.image(ringX, by + BH / 2, 'vic_ring').setDepth(D + 21)),
       add(scene.add.image(ringX, by + BH / 2 + 1, pixelText(scene, '1', WHITE, 7, 2)).setDepth(D + 22)),
       add(scene.add.image(bx + 30 + 80, by + 14, pixelText(scene, 'CHAMPION', WHITE, 3, 2)).setDepth(D + 22)),
-      add(scene.add.image(bx + 30 + 80, by + 31, pixelText(scene, `${winner.fname} WINS`, [255, 226, 96], 2, 0)).setDepth(D + 22)),
+      add(scene.add.image(bx + 30 + 80, by + 31, pixelText(scene, (match.winLabel || `${winner.fname} WINS`), [255, 226, 96], 2, 0)).setDepth(D + 22)),
     ];
     this.banner.forEach((o, i) => { o.setAlpha(0); scene.tweens.add({ targets: o, alpha: 1, scale: { from: 1.7, to: 1 }, delay: 350 + i * 40, duration: 220, ease: 'Quad.easeOut' }); });
 

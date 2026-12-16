@@ -35,7 +35,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.coyote = 0; this.buffered = 0; this.facing = facing; this.setFlipX(facing < 0);
     this.combo = new Combo(this.character.moveset); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
     this.percent = 0; this.stun = 0; this.invuln = 0; this.flash = 0; this.hurtPose = HURT_POSES.back; this.lastHitBy = {};
-    this.locked = false; this.dead = false; this.stocks = 3;
+    this.locked = false; this.dead = false; this.stocks = 3; this.team = UID;      // (a fighter is his own team; the match puts the 2v2 teams together)
     this.specialCd = 0; this.specialBuf = 0; this.blastUsed = false; this.spawned = true; this.itemReady = true;      // the item (a special move with a cooldown): itemReady = the bomb is on his back
     this.stats = { hits: 0, dealt: 0, maxCombo: 0 };
     this.comboLabel = scene.add.image(x, y, pixelText(scene, '2xHITS', [255, 226, 96])).setOrigin(0.5, 1).setDepth(55).setVisible(false); this.shownCombo = 0;
@@ -157,6 +157,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** a hit connects. hit = { id, dmg, dir (+1 / -1: the way the attacker faces), knock: { angle, mul }, reaction }. Returns 'hit', 'blocked' or 'none' (cannot be hurt right now). */
   receive(hit) {
     if (this.dead || this.invuln > 0) return 'none';
+    if (hit.src && hit.src !== this && hit.src.team === this.team) return 'none';      // teams: no friendly fire
     const facingAttacker = this.facing === -hit.dir;
     if (this.guarding && facingAttacker && this.stun <= 0) {                     // a guard only works against what you are facing
       this.setVelocityX(hit.dir * 70 * UNITS);

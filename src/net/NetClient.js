@@ -3,8 +3,10 @@
  * It also tries to open a direct phone-to-phone link (WebRTC) once two players are matched: the websocket is then only the introduction and
  * the fall-back, and the match itself runs over the direct link (same Wi-Fi = no internet round trip, and no relay messages used).
  * It only carries messages; what they mean is up to NetSession. Set `client.handler = (m) => ...` to receive:
- *   { t: 'hosted', code }  { t: 'rooms', rooms: [{ code, name }] }  { t: 'joined', code }  { t: 'guest' }  { t: 'error', why }
- *   { t: 'peer-left' }  { t: 'msg', d }   (d = whatever the other player sent with send())
+ *   { t: 'hosted', code, max }  { t: 'rooms', rooms: [{ code, name, count, max, near }] }  { t: 'joined', code, slot, max }  { t: 'guest', slot, count }  { t: 'error', why }
+ *   { t: 'peer-left', slot }  { t: 'msg', d, from }   (d = whatever the other player sent with send(); from = the slot of the sender, 0 = the host)
+ * A room has up to 4 players: slot 0 is the HOST (it runs the match), slots 1-3 are guests. A guest talks to the host only; the host talks to one guest (send(d, slot)) or to all (send(d)).
+ * Every guest gets its own direct link to the host (a `peer` per slot); a guest whose link does not open stays on the server while the others go direct.
  */
 import { RELAY_URL } from './config.js';
 
@@ -19,7 +21,10 @@ function serverUrl() {
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };      // only needed to find each other across different networks
 
 export class NetClient {
-  constructor() { this.ws = null; this.handler = null; this.open = false; this.pc = null; this.fast = null; this.rel = null; this.direct = false; this.queue = []; }
+  constructor() { this.ws = null; this.handler = null; this.open = false; this.peers = {}; this.slots = new Set(); }
+
+  /** true when every link of this player is a direct one (the host: every guest's) */
+  get direct() { const l = Object.keys(this.peers).map((k) => this.peers[k]); return l.length > 0 && l.length >= (this.isHost ? this.slots.size : 1) && l.every((p) => p.direct); }
 
   /** resolves when connected, rejects with a short reason */
   connect(timeoutMs = 6000) {
@@ -33,8 +38,13 @@ export class NetClient {
       ws.onerror = () => { clearTimeout(timer); reject(new Error('COULD NOT CONNECT')); };
       ws.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-        if (m.t === 'msg' && m.d && m.d.k === 'rtc') { this.onRtc(m.d); return; }                 // the introduction for the direct link
-        if ((m.t === 'peer-left' || m.t === 'closed') ) this.stopDirect();
+        if (m.t === 'msg' && m.d && m.d.k === 'rtc') { this.onRtc(m.d, m.from ?? 0); return; }                 // the introduction for a direct link
+        if (m.t === 'hosted') { this.isHost = true; this.slots = new Set(); }
+        if (m.t === 'joined') { this.isHost = false; this.slot = m.slot ?? 1; }
+        if (m.t === 'guest') { m.slot = m.slot ?? 1; this.slots.add(m.slot); }                                  // (an older relay sends no slot: a room of 2 has only slot 1)
+        if (m.t === 'peer-left') { m.slot = m.slot ?? 0; this.slots.delete(m.slot); this.stopDirect(m.slot); }
+        if (m.t === 'closed') this.stopDirect();
+        if (m.t === 'msg' && m.from === undefined) m.from = this.isHost ? 1 : 0;
         if (this.handler) this.handler(m);
       };
       ws.onclose = () => { clearInterval(this.beat); this.stopDirect(); const was = this.open; this.open = false; if (was && this.handler) this.handler({ t: 'closed' }); };
@@ -42,53 +52,65 @@ export class NetClient {
   }
   /** a server command: host, list, join, leave */
   ctl(o) { if (this.open) this.ws.send(JSON.stringify(o)); }
-  /** a message for the other player: over the direct link when there is one, else through the server.
-   *  Controls and plain snapshots can be lost (the next one replaces them); everything else is delivered in order. */
-  send(d) {
-    if (this.direct) {
-      const ch = d.k === 'in' || (d.k === 's' && !d.e) ? this.fast : this.rel;
-      if (ch && ch.readyState === 'open') { try { ch.send(JSON.stringify(d)); return; } catch (e) { /* fall through to the server */ } }
-    }
-    if (this.open) this.ws.send(JSON.stringify({ t: 'msg', d }));
+  /** a message for the other players: the host sends to one guest (slot) or to every guest; a guest sends to the host.
+   *  Over a direct link when there is one, else through the server. Controls and plain snapshots can be lost (the next one replaces them); everything else is delivered in order. */
+  send(d, to) {
+    const lossy = d.k === 'in' || (d.k === 's' && !d.e);
+    const via = (slot) => {                                           // true when it went over the direct link
+      const p = this.peers[slot];
+      if (!p || !p.direct) return false;
+      const ch = lossy ? p.fast : p.rel;
+      if (ch && ch.readyState === 'open') { try { ch.send(JSON.stringify(d)); return true; } catch (e) { /* fall through to the server */ } }
+      return false;
+    };
+    if (!this.isHost) { if (!via(0) && this.open) this.ws.send(JSON.stringify({ t: 'msg', d })); return; }
+    const all = to == null ? [...this.slots] : [].concat(to), rest = all.filter((sl) => !via(sl));
+    if (rest.length && this.open) this.ws.send(JSON.stringify(rest.length === this.slots.size && to == null ? { t: 'msg', d } : { t: 'msg', d, to: rest }));
   }
   close() { clearInterval(this.beat); this.stopDirect(); this.handler = null; this.open = false; try { this.ws && this.ws.close(); } catch (e) { /* closed */ } }
 
-  // ------------------------------------------------------------------ the direct link
-  /** the host calls this with true when a guest arrives, the guest with false when it has joined (it also starts by itself on the first offer) */
-  startDirect(isHost) {
-    if (this.pc || typeof RTCPeerConnection === 'undefined') return;
+  // ------------------------------------------------------------------ the direct links (one per other player)
+  /** the host calls this with a guest's slot when it arrives, a guest calls it with 0 (it also starts by itself on the first offer) */
+  startDirect(slot, isHost = slot !== 0) {
+    if (this.peers[slot] || typeof RTCPeerConnection === 'undefined') return;
     let pc; try { pc = new RTCPeerConnection(ICE); } catch (e) { return; }
-    this.pc = pc; this.queue = [];
-    const signal = (o) => { if (this.open) this.ws.send(JSON.stringify({ t: 'msg', d: { k: 'rtc', ...o } })); };
-    const check = () => { this.direct = !!(this.fast && this.rel && this.fast.readyState === 'open' && this.rel.readyState === 'open'); };
+    const peer = this.peers[slot] = { pc, fast: null, rel: null, direct: false, queue: [], timer: null };
+    const signal = (o) => { if (this.open) this.ws.send(JSON.stringify(isHost ? { t: 'msg', d: { k: 'rtc', ...o }, to: slot } : { t: 'msg', d: { k: 'rtc', ...o } })); };
+    peer.signal = signal;
+    const check = () => { peer.direct = !!(peer.fast && peer.rel && peer.fast.readyState === 'open' && peer.rel.readyState === 'open'); };
     const wire = (ch) => {
-      ch.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (err) { return; } if (this.handler) this.handler({ t: 'msg', d }); };
+      ch.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (err) { return; } if (this.handler) this.handler({ t: 'msg', d, from: slot }); };
       ch.onopen = check; ch.onclose = check;
     };
     pc.onicecandidate = (e) => { if (e.candidate) signal({ c: e.candidate.toJSON() }); };
     if (isHost) {
-      this.fast = pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 }); this.rel = pc.createDataChannel('rel');
-      wire(this.fast); wire(this.rel);
+      peer.fast = pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 }); peer.rel = pc.createDataChannel('rel');
+      wire(peer.fast); wire(peer.rel);
       pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => signal({ sdp: pc.localDescription.toJSON() })).catch(() => {});
     } else {
-      pc.ondatachannel = (e) => { if (e.channel.label === 'fast') this.fast = e.channel; else this.rel = e.channel; wire(e.channel); check(); };
+      pc.ondatachannel = (e) => { if (e.channel.label === 'fast') peer.fast = e.channel; else peer.rel = e.channel; wire(e.channel); check(); };
     }
-    this.directTimer = setTimeout(() => { if (!this.direct) this.stopDirect(); }, 10000);      // no luck (blocked Wi-Fi, strict NAT): stay on the server
+    peer.timer = setTimeout(() => { if (!peer.direct) this.stopDirect(slot); }, 10000);      // no luck (blocked Wi-Fi, strict NAT): stay on the server
   }
-  onRtc(d) {
-    if (!this.pc) this.startDirect(false);
-    const pc = this.pc; if (!pc) return;
+  onRtc(d, from) {
+    if (!this.peers[from]) this.startDirect(from, false);
+    const peer = this.peers[from]; if (!peer) return;
+    const pc = peer.pc;
     if (d.sdp) {
       pc.setRemoteDescription(d.sdp)
-        .then(() => (d.sdp.type === 'offer' ? pc.createAnswer().then((a) => pc.setLocalDescription(a)).then(() => this.ws.send(JSON.stringify({ t: 'msg', d: { k: 'rtc', sdp: pc.localDescription.toJSON() } }))) : null))
-        .then(() => { for (const c of this.queue) pc.addIceCandidate(c).catch(() => {}); this.queue = []; })
+        .then(() => (d.sdp.type === 'offer' ? pc.createAnswer().then((a) => pc.setLocalDescription(a)).then(() => peer.signal({ sdp: pc.localDescription.toJSON() })) : null))
+        .then(() => { for (const c of peer.queue) pc.addIceCandidate(c).catch(() => {}); peer.queue = []; })
         .catch(() => {});
-    } else if (d.c) { if (pc.remoteDescription) pc.addIceCandidate(d.c).catch(() => {}); else this.queue.push(d.c); }
+    } else if (d.c) { if (pc.remoteDescription) pc.addIceCandidate(d.c).catch(() => {}); else peer.queue.push(d.c); }
   }
-  stopDirect() {
-    clearTimeout(this.directTimer); this.direct = false;
-    for (const c of [this.fast, this.rel]) { try { c && c.close(); } catch (e) { /* closed */ } }
-    try { this.pc && this.pc.close(); } catch (e) { /* closed */ }
-    this.pc = this.fast = this.rel = null; this.queue = [];
+  /** close one link (slot) or all of them */
+  stopDirect(slot) {
+    for (const k of slot === undefined ? Object.keys(this.peers) : [slot]) {
+      const p = this.peers[k]; if (!p) continue;
+      clearTimeout(p.timer); p.direct = false;
+      for (const c of [p.fast, p.rel]) { try { c && c.close(); } catch (e) { /* closed */ } }
+      try { p.pc && p.pc.close(); } catch (e) { /* closed */ }
+      delete this.peers[k];
+    }
   }
 }
