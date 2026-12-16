@@ -81,7 +81,7 @@ const BUILT_IN = {
   brute: {
     id: 'brute', name: 'BRUTE',
     skins: SKINS,
-    stats: { speed: 0.86, jump: 0.9, weight: 1.55, power: 1.4 },
+    stats: { speed: 0.86, jump: 0.9, weight: 1.25, power: 1.3 },
     victory: bruteVictory,
     size: 1.12,          // body, reach and drawing scale
     attack: 1.35,        // every swing takes this much longer (windup and recovery)
