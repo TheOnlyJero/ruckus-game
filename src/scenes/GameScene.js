@@ -21,6 +21,7 @@ import { YoYo } from '../items/YoYo.js';
 import { WaterStream } from '../items/WaterStream.js';
 import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
+import { prefs, buzz, strength } from '../menu/prefs.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
@@ -143,10 +144,68 @@ export class GameScene extends Phaser.Scene {
     this.keyboard2 = this.two ? new KeyboardControls(this, 'p2') : null;
 
     if (this.netSession) { this.netTag = this.add.image(4, this.scale.height - 4, pixelText(this, 'RELAY', [255, 200, 90], 2, 1)).setOrigin(0, 1).setDepth(70).setAlpha(0.8); this.tagShown = 'RELAY'; }
+    this.setupQol();
     if (this.netSession) { this.netSession.scene = this; if (this.netSession.host) this.netSession.attachHost(this); }
     // the screen size changed (rotation, resize): rebuild the room to the new size. (Online the arena has a fixed size, so there is nothing to rebuild.)
     if (!this.netSession) { this.onResize = () => this.scene.restart(); this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize)); }
   }
+
+  /** quality of life: settings gates, the YOU arrow, the combo hint, training readout, ping, vibration, pause menu (all local to this device) */
+  setupQol() {
+    const cam = this.cameras.main, shake = cam.shake.bind(cam);
+    cam.shake = (dur, i, ...r) => { const k = strength(prefs.shake); if (k > 0) shake(dur, i * k, ...r); };       // (wrapped BEFORE the online recorder, so the host still sends the full event and each phone applies its own setting)
+    const flash = this.match.flash.bind(this.match);
+    this.match.flash = (a, ...r) => { const k = strength(prefs.flash); if (k > 0) flash(a * k, ...r); };
+    this.meIx = this.netSession ? Math.max(0, this.netSession.me || 0) : 0;
+    this.itemRandom = prefs.itemMode === 'random';
+    this.seenPct = 0; this.seenDead = false; this.pingT = 0; this.ping = -1; this.kc = false;
+    const many = this.fighters.length > 2;
+    this.youImg = many ? this.add.image(0, 0, pixelText(this, 'YOU', [255, 236, 40], 1, 1)).setOrigin(0.5, 1).setDepth(72) : null;
+    this.hintImg = this.add.image(0, 0, pixelText(this, 'HOLD GUARD!', [255, 236, 40], 2, 1)).setOrigin(0.5, 1).setDepth(75).setVisible(false);
+    this.training = !this.netSession && !this.two && this.game.settings.bot === 'dummy';
+    if (this.training) {                                               // the punching bag: endless stocks, a readout of the combo and the damage
+      this.fighters.forEach((f) => { f.stocks = 99; });
+      this.trainImg = this.add.image(this.scale.width / 2, 6, pixelText(this, 'TRAINING', [255, 236, 40], 2, 1)).setOrigin(0.5, 0).setDepth(70).setAlpha(0.85);
+      this.readImg = this.add.image(this.scale.width / 2, 24, pixelText(this, 'HITS 0   BEST 0', [244, 246, 250], 2, 1)).setOrigin(0.5, 0).setDepth(70); this.readKey = ''; this.bestCombo = 0; this.cmb = 0; this.cmbT = 0;
+    }
+    const pm = this.game.pauseMenu; if (pm) { pm.attach(this); this.events.once('shutdown', () => pm.detach()); }
+  }
+  /** called every frame for the extras above */
+  qolTick(rdt) {
+    const me = this.fighters[this.meIx]; if (!me) return;
+    if (me.percent > this.seenPct + 0.01) buzz(me.chain >= 3 ? 40 : 22);        // a hit you take
+    this.seenPct = me.percent;
+    if (me.dead && !this.seenDead) buzz(160); this.seenDead = me.dead;           // a K.O.
+    if (this.youImg) this.youImg.setPosition(Math.round(me.x), Math.round(me.y - 34 + Math.sin(this.time.now / 160) * 2)).setVisible(!me.dead && this.match.state !== 'over');
+    const stuck = !me.dead && me.stun > 0 && (me.chain || 0) >= 4 && this.match.state !== 'over';
+    this.hintImg.setVisible(stuck).setPosition(Math.round(me.x), Math.round(me.y - 40));
+    if (this.training) {
+      const foe = this.fighters.find((f) => f !== me); let c = me.combo.count; for (const f of this.fighters) if (f !== me) c = Math.max(c, f.chain || 0);
+      if (c > 0) { this.cmb = c; this.cmbT = 1.4; } else if ((this.cmbT -= rdt) <= 0) this.cmb = 0;
+      this.bestCombo = Math.max(this.bestCombo, this.cmb);
+      const key = `HITS ${this.cmb}   BEST ${this.bestCombo}   DAMAGE ${Math.round(foe ? foe.percent : 0)}%`; if (key !== this.readKey) { this.readKey = key; this.readImg.setTexture(pixelText(this, key, [244, 246, 250], 2, 1)); }
+      if (foe && foe.percent > 250) foe.percent = 0;
+    }
+    if (!this.kc && this.match.state === 'finish') this.killcam();
+    if (this.guest) { this.pingT -= rdt; if (this.pingT <= 0) { this.pingT = 2; this.netSession.client.send({ k: 'ping', t: Math.round(performance.now()) }); } }
+  }
+  /** the last K.O.: a short punch-in on where it happened, back to normal before the results */
+  killcam() {
+    this.kc = true; if (strength(prefs.shake) === 0) return;
+    const f = this.match.loser || this.fighters.find((o) => o.dead); if (!f) return;
+    const c = this.cameras.main, W = this.scale.width, H = this.scale.height, x = Math.max(60, Math.min(W - 60, f.x)), y = Math.max(50, Math.min(H - 50, f.y));
+    c.pan(x, y, 220, 'Sine.easeOut'); c.zoomTo(1.45, 220);
+    setTimeout(() => { if (this.sys && this.sys.isActive() && this.cameras.main === c) { c.pan(W / 2, H / 2, 260, 'Sine.easeInOut'); c.zoomTo(1, 260); } }, 1300);
+  }
+  /** the pause menu: offline it stops the game; online the match keeps running behind it */
+  pauseGame(on) { if (this.netSession) return; if (on && this.sys.isActive()) this.scene.pause(); else if (!on && this.sys.isPaused()) this.scene.resume(); }
+  /** QUIT in the pause menu */
+  quitMatch() {
+    if (this.netSession) { this.match.restarting = true; this.match.leave(); if (this.netSession.host) this.netSession.client.send({ k: 'lobby' }); this.setSlow(1); this.netSession.end(); this.scene.start('LobbyScene'); return; }
+    this.match.restarting = true; this.match.leave(); this.setSlow(1); if (this.sys.isPaused()) this.scene.resume(); this.scene.start('LobbyScene');
+  }
+  /** a fresh random item (ITEM EACH LIFE) */
+  rerollItem(f) { const it = ITEMS[Math.floor(Math.random() * ITEMS.length)]; if (!it) return; f.item = it; f.specialCd = 0; this.match.refreshItem(f); }
 
   /** an invisible collision box (solid) */
   addSolid(x, y, w, h) {
@@ -191,7 +250,7 @@ export class GameScene extends Phaser.Scene {
       p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
     }
     if (this.match.fighting && !frozen) for (const a of this.fighters) for (const v of this.fighters) if (a !== v && a.team !== v.team) this.resolve(a, v);
-    this.showCombos();
+    this.showCombos(); this.qolTick(rdt);
     this.match.update(rdt);
     if (this.netSession) this.netSession.hostTick(this);
   }
@@ -229,13 +288,13 @@ export class GameScene extends Phaser.Scene {
     this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
     n.applyLatest(this);
     for (const f of this.fighters) f.step([], dt);
-    this.showCombos();
+    this.showCombos(); this.qolTick(rdt);
     this.match.update(rdt);
   }
   /** online: show whether the match runs phone to phone (DIRECT) or through the server (RELAY) */
   updateNetTag() {
-    const d = this.netSession.client.direct ? 'DIRECT' : 'RELAY';
-    if (d !== this.tagShown) { this.tagShown = d; this.netTag.setTexture(pixelText(this, d, d === 'DIRECT' ? [120, 255, 140] : [255, 200, 90], 2, 1)); }
+    const base = this.netSession.client.direct ? 'DIRECT' : 'RELAY', ms = this.ping >= 0 ? Math.round(this.ping / 10) * 10 : -1, d = ms >= 0 ? `${base} ${ms}MS` : base;
+    if (d !== this.tagShown) { this.tagShown = d; this.netTag.setTexture(pixelText(this, d, ms > 200 ? [255, 90, 70] : base === 'DIRECT' ? [120, 255, 140] : [255, 200, 90], 2, 1)); }
   }
   /** a host event arrived (sound, spark, banner...) */
   netEvent(e) { this.netSession.playEvent(this, e); }

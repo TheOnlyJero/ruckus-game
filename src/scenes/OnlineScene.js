@@ -1,3 +1,4 @@
+import { prefs, savePrefs } from '../menu/prefs.js';
 import { FLOOR_H } from '../levels/arena.js';
 import { pixelText } from '../ui/PixelText.js';
 import { savedSkin, SKINS, savedCharacter, CHARACTERS } from '../character/characters.js';
@@ -40,7 +41,7 @@ export class OnlineScene extends Phaser.Scene {
     this.add.image(10, 7, pixelText(this, 'RUCKUS', GOLD, 3, 2)).setOrigin(0, 0).setDepth(62);
     this.add.image(88, 12, pixelText(this, 'ONLINE', GREY, 2, 0)).setOrigin(0, 0).setDepth(62);
 
-    this.group = []; this.hits = []; this.rooms = []; this.state = 'connecting'; this.max = 2; this.mode = 'ffa'; this.roster = []; this.mySlot = 0; this.popped = new Set();
+    this.group = []; this.hits = []; this.rooms = []; this.state = 'connecting'; this.max = prefs.room.max; this.mode = prefs.room.mode; this.roster = []; this.mySlot = 0; this.popped = new Set();
     this.client = new NetClient(); this.client.handler = (m) => this.onMsg(m);
     this.show('connecting');
     this.client.connect().then(() => this.show('menu')).catch((e) => this.show('error', e.message));
@@ -126,7 +127,7 @@ export class OnlineScene extends Phaser.Scene {
   setup() { this.sfx.play('select'); this.max = this.max || 2; this.show('setup'); }
   /** what I look like to the others */
   mine() { return { skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }; }
-  host() {
+  host() { prefs.room = { max: this.max, mode: this.mode }; savePrefs();
     this.sfx.play('select');
     this.mySlot = 0; this.roster = Array(this.max).fill(null); this.roster[0] = this.mine(); this.popped = new Set();
     this.client.ctl({ t: 'host', name: SKINS[savedSkin(1)].name, max: this.max });

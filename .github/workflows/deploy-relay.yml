@@ -1,0 +1,19 @@
+# Deploys the online relay (relay/worker.js) to Cloudflare whenever it changes on main, or when you press "Run workflow" in the Actions tab (works from a phone).
+# One-time setup: repo Settings > Secrets and variables > Actions > add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. See relay/README.md.
+name: Deploy relay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['relay/**']
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: relay
+          command: deploy

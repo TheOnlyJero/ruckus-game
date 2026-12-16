@@ -1,6 +1,7 @@
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
 import { MOVES, MOVESETS, moveByName } from '../combat/moves.js';
+import { ITEMS } from '../items/items.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
@@ -184,6 +185,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   applySnap(a) {
     const [x, y, vx, vy, facing, ground, mv, at, guard, hurt, pc, sk, dead, fl, iv, cc, lk, st] = a;
     this.tgt = { x, y }; this.vx = vx; this.vy = vy; this.facing = facing; this.ground = !!ground; this.mvName = mv; this.moveAt = at; this.guarding = !!guard; this.hurtKeyNow = hurt;
+    this.chain = a[19] | 0; this.chainT = this.chain ? 0.5 : 0; const ii = a[20]; if (ii !== undefined && ii >= 0 && ITEMS[ii] && this.item !== ITEMS[ii]) { this.item = ITEMS[ii]; if (this.scene.match) this.scene.match.refreshItem(this); }
     this.itemReady = a[18] !== 0; this.percent = pc; this.stocks = sk; this.flash = fl ? 0.05 : 0; this.invuln = iv; this.combo.count = cc; this.locked = !!lk; this.stats = { hits: st[0], dealt: st[1], maxCombo: st[2] };
     if (dead && !this.dead) { this.dead = true; this.setVisible(false); this.comboLabel.setVisible(false); this.shownCombo = 0; }
     else if (!dead && this.dead) { this.dead = false; this.setVisible(true); this.setPosition(x, y); }

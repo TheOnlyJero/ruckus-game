@@ -23,6 +23,13 @@ export class NetSession {
     this.viaRelay = location.protocol !== 'http:' || new URLSearchParams(location.search).has('relay');      // the hosted relay has a daily message allowance, so send less when going through it
     client.handler = (m) => this.onMsg(m);
   }
+  /** a player comes back into a match where a bot took his place: he gets his fighter back */
+  rejoin(slot) {
+    const sc = this.scene; if (!sc || !sc.slotBrains || !sc.slotBrains[slot] || sc.match.state === 'over') return;
+    delete sc.slotBrains[slot]; this.pads[slot] = new RemotePad();
+    this.client.send({ k: 'start', stage: this.stage, mode: this.loadout.mode, players: this.loadout.players }, slot);
+    sc.match.banner('P' + (slot + 1) + ' BACK', [120, 255, 140], 3, 1.2, 0.4);
+  }
   get host() { return this.role === 'host'; }
   /** true while messages go through the hosted relay (a direct link or the LAN server can take the full rate) */
   get slow() { return this.viaRelay && !this.client.direct; }
@@ -30,13 +37,17 @@ export class NetSession {
   onMsg(m) {
     if (m.t === 'peer-left' && this.host) { if (this.scene && this.scene.onSlotLeft) this.scene.onSlotLeft(m.slot); return; }      // a guest left: a bot takes over (the match goes on)
     if (m.t === 'peer-left' || m.t === 'closed') { this.left = true; if (this.scene && this.scene.onNetLeft) this.scene.onNetLeft(); return; }
+    if (m.t === 'guest' && this.host) { this.client.startDirect(m.slot, true); return; }      // someone (re)joined mid-match: link to him too
     if (m.t !== 'msg') return;
     const d = m.d;
     if (this.host) {
-      if (d.k === 'in') { if (this.pads[m.from]) this.pads[m.from].apply(d); }
+      if (d.k === 'ping') this.client.send({ k: 'pong', t: d.t }, m.from);
+      else if (d.k === 'hello') this.rejoin(m.from);
+      else if (d.k === 'in') { if (this.pads[m.from]) this.pads[m.from].apply(d); }
       else if (d.k === 'rematch' && this.scene && this.scene.match) this.scene.match.guestReady(m.from);
     } else if (d.k === 's') { if (!this.latest || d.n > this.latest.n) this.latest = d; if (d.e && this.scene) d.e.forEach((e) => this.scene.netEvent(e)); }
     else if (d.k === 'ev') { if (this.scene) this.scene.netEvent(d.e); }
+    else if (d.k === 'pong') { if (this.scene) this.scene.ping = Math.max(0, Math.round(performance.now() - d.t)); }
     else if (d.k === 'rm') { if (this.scene && this.scene.match) this.scene.match.setReady(d.n, d.of, d.h); }
     else if (d.k === 'restart') { if (this.scene) this.scene.netRestart(); }
     else if (d.k === 'lobby') { if (this.scene) this.scene.netToLobby(); }
@@ -72,7 +83,7 @@ export class NetSession {
     const fs = scene.fighters.map((f) => [
       r1(f.x), r1(f.y), Math.round(f.body.velocity.x), Math.round(f.body.velocity.y), f.facing, (f.body.blocked.down || f.body.touching.down) ? 1 : 0,
       f.move ? f.move.name : 0, r2(f.moveAt), f.guarding ? 1 : 0, f.stun > 0 ? f.hurtKey || 'back' : 0, r1(f.percent), f.stocks, f.dead ? 1 : 0,
-      f.flash > 0 ? 1 : 0, r2(f.invuln), f.combo.count, f.locked ? 1 : 0, [f.stats.hits, Math.round(f.stats.dealt), f.stats.maxCombo], f.itemReady ? 1 : 0,
+      f.flash > 0 ? 1 : 0, r2(f.invuln), f.combo.count, f.locked ? 1 : 0, [f.stats.hits, Math.round(f.stats.dealt), f.stats.maxCombo], f.itemReady ? 1 : 0, f.chainT > 0 ? f.chain || 0 : 0, ITEMS.indexOf(f.item),
     ]);
     const bs = scene.bombs.map((b) => [b.id, r1(b.x), r1(b.y), b.kind === 'mine' ? 1 : b.kind === 'bottle' ? 2 : b.kind === 'boomerang' ? 3 : b.kind === 'yoyo' ? 4 : b.kind === 'stream' ? 5 : 0, b.facing, Math.max(0, ITEMS.indexOf(b.item)), b.owner ? scene.fighters.indexOf(b.owner) : -1, b.aux || 0]), ps = scene.patches.map((p) => [p.id, p.x]);
     const m = scene.match, win = m.winner ? scene.fighters.indexOf(m.winner) : -1;

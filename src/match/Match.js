@@ -177,8 +177,11 @@ export class Match {
     if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.start('LobbyScene'); }
   leave() { const t = this.s.touch; t.onTap = null; t.show(true); }
 
+  /** the HUD icon follows the fighter's (new) item */
+  refreshItem(f) { const h = this.hud && this.hud[this.f.indexOf(f)]; if (h && h.it && f.item) h.it.setTexture(itemFrameTexture(this.s, f.item, 0).key); }
   respawn(f) {
     const i = this.f.indexOf(f), N = this.f.length, x = N === 2 ? this.W / 2 + (i === 0 ? -60 : 60) : this.W * (i + 1) / (N + 1);
+    if (this.s.itemRandom && !this.s.guest) this.s.rerollItem(f);
     f.respawn(Math.round(x), 10); f.facing = x < this.W / 2 ? 1 : -1; f.setFlipX(f.facing < 0);
     this.s.sfx.play('respawn', { x: f.x });
   }

@@ -1,4 +1,5 @@
 import { TOUCH, UI_CSS_PX } from '../config.js';
+import { prefs, savePrefs } from '../menu/prefs.js';
 
 /**
  * On-screen controls on their OWN layer: a transparent canvas laid over the game.
@@ -58,7 +59,7 @@ export class TouchControls {
     const dpr = window.devicePixelRatio || 1;
     this.dpr = dpr;
     const base = Math.max(2, Math.round(UI_CSS_PX * dpr));
-    this.s = this.two ? Math.max(2, base * 0.7) : base;           // device px per art px (30% smaller in 2-player: there are two sets on the screen; a fraction is fine, the art is drawn without smoothing)
+    this.s = this.two ? Math.max(2, base * 0.7) : base * (prefs.size || 1);           // device px per art px (30% smaller in 2-player: there are two sets on the screen; a fraction is fine, the art is drawn without smoothing)
     // CSS size = the real visible window (100vh is taller than the window on phones with a browser bar, which stretched the controls)
     this.canvas.style.width = window.innerWidth + 'px'; this.canvas.style.height = window.innerHeight + 'px';
     this.W = this.canvas.width = Math.round(window.innerWidth * dpr);
@@ -82,6 +83,14 @@ export class TouchControls {
       q.btnPos = { x: this.W - mx - (TOUCH.buttonRadius + 6) * s, y: p.btnPos.y };
       q.hitPos = { x: q.btnPos.x - 38 * s, y: q.btnPos.y + 5 * s }; q.guardPos = { x: q.btnPos.x - 8 * s, y: q.btnPos.y - 38 * s }; q.specialPos = { x: q.btnPos.x - 46 * s, y: q.btnPos.y - 33 * s };
       q.zone = { x0: Math.round(this.W * 0.5), x1: Math.round(this.W * 0.74) };
+    }
+    if (!this.two) {                                           // your own layout: left-handed mirrors everything; moved buttons are remembered as fractions of the screen
+      const W = this.W, H = this.H, o = prefs.offs || {};
+      this.def = {};
+      const mirror = (v) => ({ x: W - v.x, y: v.y });
+      if (prefs.left) { p.rest = mirror(p.rest); p.btnPos = mirror(p.btnPos); p.hitPos = mirror(p.hitPos); p.guardPos = mirror(p.guardPos); p.specialPos = mirror(p.specialPos); p.zone = { x0: Math.round(W / 2), x1: W }; }
+      const mv = (k, v) => { this.def[k] = { ...v }; const f = o[k]; return f ? { x: v.x + f.x * W, y: v.y + f.y * H } : v; };
+      p.rest = mv('stick', p.rest); p.btnPos = mv('jump', p.btnPos); p.hitPos = mv('hit', p.hitPos); p.guardPos = mv('guard', p.guardPos); p.specialPos = mv('special', p.specialPos);
     }
     for (const pd of this.pads) if (pd.stickId === null) { pd.origin = { ...pd.rest }; pd.knobAt = { ...pd.rest }; }
     this.draw();
@@ -111,7 +120,24 @@ export class TouchControls {
   /** hide / show the on-screen controls (they stay able to catch taps) */
   show(v) { this.shown = v; this.draw(); }
 
+  /** the button editor (pause menu > EDIT BUTTONS): drag the stick and the four buttons where your thumbs like them. Saved when you let go. */
+  setEdit(v) { this.edit = v; this.dragKey = null; this.releaseAll(); this.draw(); }
+  editDown(e) {
+    const p = this.pt(e), pad = this.pads[0], s = this.s;
+    const items = [['stick', pad.rest], ['jump', pad.btnPos], ['hit', pad.hitPos], ['guard', pad.guardPos], ['special', pad.specialPos]];
+    let best = null, bd = (TOUCH.buttonRadius + 14) ** 2 * s * s;
+    for (const [k, v] of items) { const d = (p.x - v.x) ** 2 + (p.y - v.y) ** 2; if (d < bd) { bd = d; best = k; } }
+    this.dragKey = best; if (best) { this.dragFrom = p; this.dragStart = { ...(prefs.offs[best] || { x: 0, y: 0 }) }; }
+  }
+  editMove(e) {
+    if (!this.dragKey) return;
+    const p = this.pt(e), o = prefs.offs[this.dragKey] = { x: this.dragStart.x + (p.x - this.dragFrom.x) / this.W, y: this.dragStart.y + (p.y - this.dragFrom.y) / this.H };
+    o.x = Math.max(-0.9, Math.min(0.9, o.x)); o.y = Math.max(-0.9, Math.min(0.9, o.y)); this.layout();
+  }
+  resetLayout() { prefs.offs = {}; savePrefs(); this.layout(); }
+
   onDown(e) {
+    if (this.edit) { this.editDown(e); return; }
     if (this.onTap) {                                        // a tap on the screen (menus): as a fraction of the GAME's canvas, which is smaller than the window when the arena has bars
       const g = document.querySelector('#game canvas'), r = g ? g.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
       this.onTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); return;
@@ -138,10 +164,11 @@ export class TouchControls {
       return true;
     };
     if (this.two) { if (!pressNearest()) { const pad = this.pads.find((pd) => p.x >= pd.zone.x0 && p.x < pd.zone.x1); if (pad) startStick(pad); } return; }
-    if (p.x < this.W / 2) startStick(this.pads[0]); else pressNearest();
+    const pad0 = this.pads[0];
+    if (p.x >= pad0.zone.x0 && p.x < pad0.zone.x1) startStick(pad0); else pressNearest();
   }
 
-  onMove(e) { for (const pad of this.pads) if (e.pointerId === pad.stickId) this.updateStick(pad, this.pt(e)); }
+  onMove(e) { if (this.edit) { this.editMove(e); return; } for (const pad of this.pads) if (e.pointerId === pad.stickId) this.updateStick(pad, this.pt(e)); }
 
   updateStick(pad, p) {
     const s = this.s, max = TOUCH.stickTravel * s;
@@ -156,6 +183,7 @@ export class TouchControls {
   }
 
   onUp(e) {
+    if (this.edit) { if (this.dragKey) { this.dragKey = null; savePrefs(); } return; }
     for (const pad of this.pads) {
       if (e.pointerId === pad.stickId) { pad.stickId = null; pad.moveX = 0; pad.moveY = 0; pad.origin = { ...pad.rest }; pad.knobAt = { ...pad.rest }; }
       if (e.pointerId === pad.buttonId) { pad.buttonId = null; pad.jumpHeld = false; }
@@ -178,7 +206,7 @@ export class TouchControls {
   draw() {
     if (!this.ready) return;
     const c = this.ctx; c.imageSmoothingEnabled = false; c.clearRect(0, 0, this.W, this.H);
-    if (!this.shown) return;
+    if (!this.shown && !this.edit) return;
     for (const p of this.pads) {
       const on = p.stickId !== null;
       this.put(this.img.base, 24, 24, p.origin.x, p.origin.y, on ? 0.9 : 0.55);
@@ -187,6 +215,11 @@ export class TouchControls {
       this.put(this.img.hit, 16, 16, p.hitPos.x, p.hitPos.y, p.hitId !== null ? 1 : 0.8, p.hitId !== null ? 33 : 0, 33);
       this.put(this.img.guard, 16, 16, p.guardPos.x, p.guardPos.y, p.guardHeld ? 1 : 0.8, p.guardHeld ? 33 : 0, 33);
       this.put(this.img.special, 16, 16, p.specialPos.x, p.specialPos.y, p.specialId !== null ? 1 : 0.8, p.specialId !== null ? 33 : 0, 33);
+    }
+    if (this.edit) {                                                     // editing: a ring round everything that can be moved, the one in your fingers is bright
+      const pad = this.pads[0], r = (TOUCH.buttonRadius + 4) * this.s;
+      c.globalAlpha = 1; c.lineWidth = Math.max(2, this.s);
+      for (const [k, v] of [['stick', pad.rest], ['jump', pad.btnPos], ['hit', pad.hitPos], ['guard', pad.guardPos], ['special', pad.specialPos]]) { c.strokeStyle = this.dragKey === k ? '#ffe45a' : '#ffffff'; c.beginPath(); c.arc(v.x, v.y, k === 'stick' ? r * 1.5 : r, 0, Math.PI * 2); c.stroke(); }
     }
   }
 }

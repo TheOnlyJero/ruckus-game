@@ -1,3 +1,4 @@
+import { PauseMenu } from './menu/PauseMenu.js';
 import { GAME_WIDTH, GAME_HEIGHT, BG_COLOR } from './config.js';
 import { GameScene } from './scenes/GameScene.js';
 import { LobbyScene } from './scenes/LobbyScene.js';
@@ -57,6 +58,7 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(apply, 200));
 document.addEventListener('fullscreenchange', resizeSoon); document.addEventListener('webkitfullscreenchange', resizeSoon);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+game.pauseMenu = new PauseMenu(game);
 window.RUCKUS = game; // handy for debugging in the browser console
 game.refit = apply;   // re-measure the arena (used when an online match starts or ends)
 

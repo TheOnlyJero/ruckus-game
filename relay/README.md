@@ -25,7 +25,7 @@ It only passes messages between the players; the fight itself runs on the host's
 - Free plan limits: 100,000 requests a day (WebSocket messages count 1 for every 20 messages). Going over never charges you; the relay just stops answering until midnight UTC.
 - To try it locally: `npx wrangler dev` then open the game with `?relay=ws://127.0.0.1:8787/ws`.
 
-## Updating the relay (needed once for 3 and 4 player rooms)
+## Updating the relay on a computer (needed once for 3 and 4 player rooms)
 The first version of the relay only paired 2 players. Rooms for 3 or 4 need this newer `worker.js`. You already have a deployed worker, so just deploy over it (same name, same address; nothing in `src/net/config.js` changes):
 
     cd relay
@@ -34,3 +34,12 @@ The first version of the relay only paired 2 players. Rooms for 3 or 4 need this
 
 If you skip this, the game still works for 2 players and says "RELAY IS OLD: 2 PLAYERS ONLY" when someone tries to host a bigger room.
 The LAN server (`node server/lan.js`) has the new protocol built in.
+
+## Updating the relay from a phone (no computer, no npx)
+The repo has a GitHub Action (`.github/workflows/deploy-relay.yml`) that runs `wrangler deploy` for you. One-time setup, all in the phone browser:
+1. Cloudflare dashboard > your profile > **API Tokens** > Create Token > template **Edit Cloudflare Workers** > copy the token.
+2. Cloudflare dashboard > **Workers & Pages**: your **Account ID** is shown in the right-hand column (or in the page address).
+3. GitHub repo > **Settings > Secrets and variables > Actions > New repository secret**: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+4. GitHub repo > **Actions > Deploy relay > Run workflow**. From then on it also runs by itself whenever `relay/` changes on `main`.
+
+Quick alternative with no GitHub secrets: Cloudflare dashboard > Workers & Pages > `ruckus-game` > **Edit code**, paste `relay/worker.js`, **Deploy**.
