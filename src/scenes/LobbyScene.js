@@ -1,3 +1,4 @@
+import { TentacleSet } from '../character/Tentacles.js';
 import { FLOOR_H } from '../levels/arena.js';
 import { buildDesert } from '../levels/desert.js';
 import { buildScorched } from '../levels/scorched.js';
@@ -234,7 +235,7 @@ export class LobbyScene extends Phaser.Scene {
     this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
-      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.S = this.S * ch.size;
+      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.tent = ch.shape && ch.shape.octo ? (h.anim.tent || new TentacleSet()) : null;      // (OCTO's float and tentacles only for OCTO) h.anim.renderer.S = this.S * ch.size;
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
       h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size - 1)) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
