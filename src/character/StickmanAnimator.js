@@ -1,6 +1,7 @@
 import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose, smooth, approach, clamp, GUARD, HURT } from './Poses.js';
 import { solvePose, StickmanRenderer } from './Rig.js';
 import { UNITS } from '../config.js';
+import { TentacleSet } from './Tentacles.js';
 
 const A = {
   walkMax: 52 * UNITS, runMin: 84 * UNITS,         // px/s: below walkMax pure walk, above runMin pure run, blended between
@@ -17,6 +18,7 @@ const A = {
 export class StickmanAnimator {
   constructor(opts) {
     this.renderer = new StickmanRenderer(opts);
+    this.tent = opts.shape && opts.shape.octo ? new TentacleSet() : null;      // OCTO: tentacles instead of legs
     this.t = 0; this.phase = 0;
     this.moveW = 0;      // 0 = standing .. 1 = moving
     this.gait = 0;       // 0 = walk .. 1 = run
@@ -28,7 +30,7 @@ export class StickmanAnimator {
   }
 
   /** move = { wind, hit, keys?, t:[windup, strike, recover] } (keys = optional poses between wind and hit) with `at` seconds into it, or null. guard = true while the guard is up. hurt = a pose from HURT_POSES while in hit-stun (or false). */
-  update(dt, { speed, vy, onGround, move = null, at = 0, guard = false, hurt = false }) {
+  update(dt, { speed, vy, onGround, move = null, at = 0, guard = false, hurt = false, world = null }) {
     this.t += dt;
     // landing detection: remember how fast we were falling
     if (!onGround) this.vyBefore = vy;
@@ -73,6 +75,12 @@ export class StickmanAnimator {
       else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
     }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
-    return this.renderer.render(solvePose(final));
+    if (this.tent && world) {                                      // OCTO: the body hovers on a fixed height; the legs of the pose only steer the two lashing tentacles
+      const J = solvePose({ ...final, leg: [[0, 0], [0, 0]] }), Jr = solvePose(final), dh = [J.hip[0] - Jr.hip[0], J.hip[1] - Jr.hip[1]];
+      let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;
+      J.tent = this.tent.update(dt, { ...world, vy, hurt: this.hurtW > 0.3, moving: !!move, hip: J.hip, torso: [ux, uy], lashFoot: Jr.legs.map((l) => [l.foot[0] + dh[0], l.foot[1] + dh[1]]) });
+      return this.renderer.render(J);
+    }
+    return this.renderer.render(solvePose(this.tent ? { ...final, leg: [[0, 0], [0, 0]] } : final));
   }
 }

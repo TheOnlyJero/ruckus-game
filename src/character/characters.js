@@ -88,6 +88,15 @@ const BUILT_IN = {
     moveset: 'brute',    // its own moves: MOVESETS.brute in src/combat/moves.js
     shape: { d: { torsoW: 6, neckW: 3.6, headR: 4.4, legW: [6, 5.4], armW: [6.0, 5.2] }, v: [27, 8], delt: 4.6, fist: 3.6, back: 6, leg: 2.6 },
   },
+  // OCTO: the default head and torso, two arms, and six tentacles instead of legs. They step over the floor, curl in the air and lash in attacks (src/character/Tentacles.js). Long reach, a little light.
+  octo: {
+    id: 'octo', name: 'OCTO',
+    skins: SKINS,
+    stats: { speed: 1.04, jump: 1, weight: 0.86, power: 0.92 },
+    victory: stickVictory,
+    moveset: 'octo',
+    shape: { octo: true, d: { armW: [3.4, 3.0] } },
+  },
 };
 
 

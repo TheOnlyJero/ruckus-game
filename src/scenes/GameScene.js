@@ -207,6 +207,12 @@ export class GameScene extends Phaser.Scene {
   /** a fresh random item (ITEM EACH LIFE) */
   rerollItem(f) { const it = ITEMS[Math.floor(Math.random() * ITEMS.length)]; if (!it) return; f.item = it; f.specialCd = 0; this.match.refreshItem(f); }
 
+  /** the height of the floor under world x for something standing at height y (null = nothing there: an edge or a gap). OCTO's tentacles use it */
+  floorAt(x, y) {
+    let best = null;
+    for (const r of this.platforms.getChildren()) { const b = r.body; if (!b || x < b.left || x > b.right || b.top < y - 9) continue; if (best == null || b.top < best) best = b.top; }
+    return best;
+  }
   /** an invisible collision box (solid) */
   addSolid(x, y, w, h) {
     const r = this.add.rectangle(x, y, w, h, 0x000000, 0).setOrigin(0, 0);

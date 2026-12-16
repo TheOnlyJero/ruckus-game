@@ -1,5 +1,6 @@
 import { stampHat } from '../cosmetics/hats.js';
 import { stampItem } from '../items/items.js';
+import { tentaclePoints, restingTentacles } from './Tentacles.js';
 
 // RUCKUS stickman rig. Everything is measured in DESIGN UNITS (the 64x64 design from character.py)
 // and drawn at a smaller pixel scale. Angles are measured from "straight down"; + = toward the way he faces.
@@ -98,6 +99,13 @@ export class StickmanRenderer {
     stampItem(this.out, it, Math.round(b[0] / K - bk[0] * sc * (0.4 + 0.6 * turn)), Math.round(b[1] / K - bk[1] * sc), sc, this.itemFrame, turn >= 0, it.backFlip);
   }
 
+  /** OCTO's tentacles: tapering curves (see Tentacles.js) */
+  tentacles(ctx, list) {
+    for (const tn of list) {
+      const pts = tentaclePoints(tn);
+      for (let i = 0; i < pts.length - 1; i++) this.stroke(ctx, [pts[i], pts[i + 1]], (pts[i][2] + pts[i + 1][2]) / 2);
+    }
+  }
   disc(ctx, pt, r) { const m = this.map(pt); ctx.beginPath(); ctx.arc(m[0], m[1], r * this.thick * this.S * this.K, 0, Math.PI * 2); ctx.fill(); }
   /** the V: a trapezoid across the torso, wide at the shoulders, narrow at the waist. Seen from the side it is thin, seen from the front it is wide */
   vTorso(ctx, J) {
@@ -127,13 +135,14 @@ export class StickmanRenderer {
     if (sp && sp.v) J = this.spread(J, sp);      // (the hat and the item below use the plain joints; drawing uses the spread ones)
     for (const cx of [this.cxFar, this.cxNear, this.cxHead]) { cx.clearRect(0, 0, F * K, F * K); cx.strokeStyle = cx.fillStyle = '#fff'; }
     // far layer (grey): far leg, far arm
-    this.stroke(this.cxFar, [J.legs[1].root, J.legs[1].knee, J.legs[1].foot], D.legW[1]);
+    const octo = !!(sp && sp.octo), tents = octo ? (J0.tent || restingTentacles(J0)) : null;
+    if (octo) this.tentacles(this.cxFar, tents.filter((t) => t.row === 'far')); else this.stroke(this.cxFar, [J.legs[1].root, J.legs[1].knee, J.legs[1].foot], D.legW[1]);
     this.stroke(this.cxFar, [J.arms[1].root, J.arms[1].elbow, J.arms[1].hand], D.armW[1]);
     if (sp && sp.delt) this.disc(this.cxFar, J.arms[1].root, sp.delt * 0.9);
     if (sp && sp.fist) this.disc(this.cxFar, J.arms[1].hand, sp.fist * 0.9);
     // near layer (black): near leg, torso, near arm, neck, head
     const n = this.cxNear;
-    this.stroke(n, [J.legs[0].root, J.legs[0].knee, J.legs[0].foot], D.legW[0]);
+    if (octo) this.tentacles(n, tents.filter((t) => t.row === 'near')); else this.stroke(n, [J.legs[0].root, J.legs[0].knee, J.legs[0].foot], D.legW[0]);
     this.stroke(n, [J.hip, J.shoulder], D.torsoW);
     if (sp && sp.v) this.vTorso(n, J);
     this.stroke(n, [J.arms[0].root, J.arms[0].elbow, J.arms[0].hand], D.armW[0]);

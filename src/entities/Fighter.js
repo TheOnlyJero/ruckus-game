@@ -127,13 +127,19 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
     // --- look ---
     this.itemLook();
-    const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false });
+    const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false, world: this.worldInfo(b.velocity.x, b.bottom) });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);      // blinks while it cannot be hurt
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(b.top - 4));
   }
 
+  /** where the fighter is in the world, for the tentacles (OCTO only; the others never read it) */
+  worldInfo(vx, feetY) {
+    if (!this.animator.tent) return null;
+    const sc = this.scene;
+    return { wx: this.x, facing: this.facing, vx, onGround: this.puppet ? this.ground : (this.body.blocked.down || this.body.touching.down), feetY, floorAt: (x) => (sc.floorAt ? sc.floorAt(x, feetY) : feetY) };
+  }
   /** the item's special starts. Stick up (or the jump button in the air) = blast jump (once per time in the air), down = drop it at the feet (or lob it down from the air), otherwise throw it */
   startSpecial(moveY, held, onGround) {
     const up = moveY < -0.5 || (!onGround && held), down = moveY > 0.5;
@@ -198,7 +204,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (Math.abs(dx) + Math.abs(dy) > 80) this.setPosition(this.tgt.x, this.tgt.y);                       // a respawn or a big jump: no gliding
     else { const k = Math.min(1, dt * 32 + 0.05); this.setPosition(this.x + dx * k, this.y + dy * k); }
     this.setFlipX(this.facing < 0);
-    const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? moveByName(this.mvName) : null, at: this.moveAt, guard: this.guarding, hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
+    const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? moveByName(this.mvName) : null, at: this.moveAt, guard: this.guarding, world: this.worldInfo(this.vx, this.y + 29), hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);

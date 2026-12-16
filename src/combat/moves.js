@@ -29,6 +29,19 @@ Object.assign(MOVES, {
   charge:   { name: 'charge',   ...ATTACK_POSES.charge,   t: [0.14, 0.34, 0.26], dmg: 12, hitbox: { x0: -2, x1: 24, y0: -54, y1: -6 },  knock: { angle: 0.5,  mul: 1.45 }, lunge: 190 * U, fx: 'big',   reaction: 'back', armor: true },
   bodyslam: { name: 'bodyslam', ...ATTACK_POSES.bodyslam, t: [0.08, 0.60, 0.20], dmg: 14, hitbox: { x0: -12, x1: 22, y0: -12, y1: 26 }, knock: { angle: -0.8, mul: 1.3 },  lunge: 0,         fx: 'big',   reaction: 'down', dive: true, landSlam: true },
 });
+// --- OCTO's moves: the stick's poses, but every kick is a tentacle lash (the two front tentacles follow the pose's "legs"), so the reach is much longer and the hits a little lighter.
+// reel: a tentacle wraps round a foe far away and pulls him in (the knock angle points back at OCTO), the combo starts from there.
+Object.assign(MOVES, {
+  o_jab:   { ...MOVES.jab,   name: 'o_jab',   hitbox: { x0: 3, x1: 28, y0: -41, y1: -22 } },
+  o_cross: { ...MOVES.cross, name: 'o_cross', hitbox: { x0: 3, x1: 32, y0: -41, y1: -22 } },
+  o_lash:  { ...MOVES.front, name: 'o_lash',  dmg: 7,  t: [0.09, 0.08, 0.17], hitbox: { x0: 6, x1: 52, y0: -34, y1: -10 }, lunge: 10 * U },
+  o_whip:  { ...MOVES.roundhouse, name: 'o_whip', dmg: 10, t: [0.13, 0.09, 0.22], hitbox: { x0: 4, x1: 62, y0: -52, y1: -20 }, knock: { angle: 0.5, mul: 1.2 }, lunge: 12 * U },
+  o_up:    { ...MOVES.upkick, name: 'o_up',    dmg: 9,  hitbox: { x0: -14, x1: 28, y0: -84, y1: -26 } },
+  o_low:   { ...MOVES.sweep,  name: 'o_low',   dmg: 6,  hitbox: { x0: 4, x1: 56, y0: -14, y1: 0 }, lunge: 10 * U },
+  o_air:   { ...MOVES.airkick, name: 'o_air',  dmg: 6,  hitbox: { x0: 4, x1: 46, y0: -44, y1: -8 } },
+  o_dive:  { ...MOVES.dive,   name: 'o_dive',  dmg: 8 },
+  reel:    { ...MOVES.front,  name: 'reel',    dmg: 2,  t: [0.14, 0.10, 0.30], hitbox: { x0: 8, x1: 82, y0: -34, y1: -6 }, knock: { angle: 2.7, mul: 0.8 }, lunge: 0, fx: 'small', reaction: 'fold' },
+});
 /** which move the stick direction / the situation picks, per character: the stick has kicks, the brute smashes */
 export const MOVESETS = {
   // sweep = stick down on the ground, upkick = stick up, dive = in the air + down, airkick = in the air, dash = running + hit (or null).
@@ -37,6 +50,8 @@ export const MOVESETS = {
            chain: [['jab', 'cross', 'front'], ['jab', 'cross', 'front', 'hook', 'roundhouse'], ['cross', 'hook', 'roundhouse', 'uppercut']], finisher: 'uppercut' },
   brute: { sweep: MOVES.slam, upkick: MOVES.tiger, dive: MOVES.bodyslam, airkick: MOVES.airkick, dash: MOVES.charge,
            chain: [['bpunch', 'overhead'], ['bpunch', 'overhead', 'haymaker'], ['bpunch', 'overhead', 'haymaker']], finisher: 'haymaker' },
+  octo:  { sweep: MOVES.o_low, upkick: MOVES.o_up, dive: MOVES.o_dive, airkick: MOVES.o_air, dash: MOVES.reel,
+           chain: [['o_jab', 'o_cross', 'o_lash'], ['o_jab', 'o_cross', 'o_lash', 'hook'], ['o_cross', 'o_lash', 'o_whip']], finisher: 'o_whip' },
 };
 /** any move by name (the punches and kicks, and the items' specials): the online guest sees moves by name */
 export const moveByName = (n) => MOVES[n] || BOMB_MOVES[n] || null;
