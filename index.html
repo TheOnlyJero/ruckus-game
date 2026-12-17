@@ -15,6 +15,13 @@
 <body>
   <div id="game"></div>
   <div id="rotate"><div class="phone"></div><p>ROTATE YOUR PHONE</p></div>
+  <script>
+    // iPhone: no pinch or double-tap zoom, no text selection and no copy / look up menu, however fast you tap (typing boxes, if any, are left alone)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+    ['selectstart', 'contextmenu', 'dblclick'].forEach(function (t) {
+      document.addEventListener(t, function (e) { var el = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target; if (el && el.closest && el.closest('input, textarea, [contenteditable]')) return; e.preventDefault(); });
+    });
+  </script>
   <script src="vendor/phaser.min.js"></script>
   <script src="vendor/pixel.js"></script>
   <script type="module" src="src/main.js"></script>

@@ -36,7 +36,7 @@ export class TouchControls {
 
     const c = this.canvas = document.createElement('canvas');
     c.id = 'ui';
-    c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;image-rendering:pixelated;z-index:10;-webkit-user-select:none;user-select:none';
+    c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;image-rendering:pixelated;z-index:10;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none';
     document.body.appendChild(c);
     this.ctx = c.getContext('2d');
 
@@ -49,6 +49,7 @@ export class TouchControls {
     c.addEventListener('pointerup', (e) => this.onUp(e));
     c.addEventListener('pointercancel', (e) => this.onUp(e));
     c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });      // iPhone: a fast tap on the controls must not select anything or zoom
     window.addEventListener('resize', () => this.layout());
     window.addEventListener('orientationchange', () => setTimeout(() => this.layout(), 200));
     window.addEventListener('blur', () => this.releaseAll());
