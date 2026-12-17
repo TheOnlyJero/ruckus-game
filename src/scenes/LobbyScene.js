@@ -323,15 +323,15 @@ export class LobbyScene extends Phaser.Scene {
     const cols = rw - 18 >= 4 * 52 + 3 * gap ? 4 : 3, tile = Math.min(64, Math.floor((rw - 18 - gap * (cols - 1)) / cols)), gx = rx + Math.round((rw - (cols * tile + (cols - 1) * gap)) / 2);
     o.cols = cols; o.tiles = [];
     for (let i = 0; i < n; i++) {
-      const tx = gx + (i % cols) * (tile + gap), ty = py + 24 + Math.floor(i / cols) * (tile + gap + 11), item = i === 0 ? null : ITEMS[i - 1];
+      const tx = gx + (i % cols) * (tile + gap), ty = py + 24 + Math.floor(i / cols) * (tile + gap + 14), item = i === 0 ? null : ITEMS[i - 1];
       this.ovRect(tx - 2, ty - 2, tile + 4, tile + 4, INK, 1, 82); this.ovRect(tx, ty, tile, tile, 0x3a3566, 1, 83);
       this.ovRect(tx, ty + tile - 12, tile, 12, 0x2a2548, 1, 83); this.ovRect(tx, ty, tile, 2, 0x5a52a0, 1, 83);
       if (item) { const v = item.frames[0], Z = v.h * 2 > tile - 8 ? 1 : 2, im = this.ovAdd(this.add.image(tx + tile / 2, ty + tile / 2 + 1, this.itemIconFor(item)), 84); im.setScale(Math.min(1, (tile - 8) / (v.h * Z), (tile - 8) / (v.w * Z))); }
       else this.ovText(tx + tile / 2, ty + tile / 2, '-', GREY, 3, 0, 0.5, 0.5);
       let nm = item ? item.name : 'NONE'; if (nm.length * 4 - 1 > tile + gap) nm = nm.split(' ')[0];       // too wide for its tile: the first word
-      this.ovText(tx + tile / 2, ty + tile + 4, nm, WHITE, 1, 0, 0.5, 0);
+      this.ovText(tx + tile / 2, ty + tile + 9, nm, WHITE, 1, 0, 0.5, 0);      // (below the white selection box, which reaches 5 px under the tile)
       o.tiles.push({ tx, ty, tile });
-      o.hits.push({ x: tx - 3, y: ty - 3, w: tile + 6, h: tile + 16, fn: () => this.ovPick(i) });
+      o.hits.push({ x: tx - 3, y: ty - 3, w: tile + 6, h: tile + 18, fn: () => this.ovPick(i) });
     }
     o.ring = this.ovAdd(this.add.rectangle(0, 0, tile + 8, tile + 8).setOrigin(0, 0).setStrokeStyle(2, 0xffffff), 86);
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });      // last, so the buttons above win: a tap on the dark does nothing
