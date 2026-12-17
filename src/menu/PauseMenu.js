@@ -48,6 +48,7 @@ const CSS = `
 const SIZES = [0.8, 0.9, 1, 1.15, 1.3];
 const cycle = (list, v, d = 1) => list[(list.indexOf(v) + d + list.length) % list.length];
 const LEVEL = { full: 'FULL', low: 'LOW', off: 'OFF' };
+const VOLUMES = [0.25, 0.5, 0.75, 1];
 const TABS = ['CONTROLS', 'SOUND & FX', 'MATCH'];
 
 /**
@@ -130,6 +131,8 @@ export class PauseMenu {
       else row('MOVE BUTTONS', 'DRAG THEM WHERE YOUR THUMBS LIKE', 'IN A MATCH', () => {}, { dis: true });
     } else if (this.tab === 1) {
       row('SOUND', 'ALL THE GAME SOUNDS (M KEY ON PC)', sfx && sfx.muted ? 'OFF' : 'ON', () => { if (sfx) sfx.setMuted(!sfx.muted); this.render(); }, { on: !(sfx && sfx.muted) });
+      const vol = sfx && typeof sfx.volume === 'number' ? sfx.volume : 0.7;
+      row('VOLUME', 'HOW LOUD THE SOUNDS ARE', `${Math.round(vol * 100)}%`, () => { if (sfx) sfx.setVolume(VOLUMES.find((x) => x > vol + 0.01) || VOLUMES[0]); this.render(); });
       row('VIBRATION', 'BUZZ WHEN YOU GET HIT', prefs.haptics ? 'ON' : 'OFF', () => { prefs.haptics = !prefs.haptics; savePrefs(); if (prefs.haptics && navigator.vibrate) navigator.vibrate(30); this.render(); }, { on: prefs.haptics });
       row('SCREEN SHAKE', 'HOW MUCH THE SCREEN SHAKES', LEVEL[prefs.shake], () => { prefs.shake = cycle(['full', 'low', 'off'], prefs.shake); savePrefs(); this.render(); });
       row('FLASHES', 'BRIGHT FLASHES ON BIG HITS', LEVEL[prefs.flash], () => { prefs.flash = cycle(['full', 'low', 'off'], prefs.flash); savePrefs(); this.render(); });

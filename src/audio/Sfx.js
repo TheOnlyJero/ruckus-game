@@ -96,6 +96,12 @@ export class Sfx {
     this.paintButton();
     if (!m) { this.unlock(); this.play('color'); }
   }
+  /** the master volume, 0 to 1 (the settings screen steps it); plays a short sound so you hear the new level */
+  setVolume(v) {
+    this.volume = clamp(v, 0, 1); this.save();
+    if (this.master && !this.muted) this.master.gain.value = this.volume;
+    if (!this.muted) { this.unlock(); this.play('color'); }
+  }
   save() { try { localStorage.setItem(PREFS, JSON.stringify({ muted: this.muted, volume: this.volume })); } catch (e) { /* ignore */ } }
 
   buildButton() {
