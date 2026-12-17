@@ -6,6 +6,7 @@ import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { SKINS, CHARACTER_LIST, CHARACTERS, savedCharacter, saveCharacter, savedSkin, saveSkin } from '../character/characters.js';
 import { HATS, RARITY_COLOR, savedHat, saveHat } from '../cosmetics/hats.js';
 import { ITEMS, savedItem, saveItem } from '../items/items.js';
+import { ITEM_INFO, NO_ITEM_INFO, UNKNOWN_ITEM_INFO, safeText, wrapText } from '../items/itemInfo.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings } from '../menu/settings.js';
@@ -37,7 +38,7 @@ export class LobbyScene extends Phaser.Scene {
     this.onResize = () => (this.going ? this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') : this.scene.restart());
     this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, char: K.C, tab: K.TAB, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
+    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, char: K.C, tab: K.TAB, esc: K.ESC, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
     this.cameras.main.setScroll(0, 0);
 
     const W = this.W = this.scale.width, H = this.H = this.scale.height, gy = H - FLOOR_H;
@@ -123,7 +124,7 @@ export class LobbyScene extends Phaser.Scene {
     this.itemNone = this.label(tx + TILE / 2, ty + TILE / 2, '-', GREY, 3, 0, 0.5, 0.5);
     this.arrow(x + 7, ty + TILE / 2 - 8, '<', () => this.setItem(-1));
     this.arrow(x + w - 23, ty + TILE / 2 - 8, '>', () => this.setItem(1));
-    this.hit(tx, ty, TILE, TILE, () => this.setItem(1));                                                      // tapping the tile goes to the next item
+    this.hit(tx, ty, TILE, TILE, () => this.openItems());                                                      // tapping the tile opens the item list (the < > arrows still go one by one)
     this.itemName = this.label(x + w / 2, ty + TILE + 9, 'NONE', WHITE, 2, 0, 0.5, 0.5);
     this.itemKind = this.label(x + w / 2, ty + TILE + 21, '', GREY, 1, 0, 0.5, 0.5);
   }
@@ -279,6 +280,106 @@ export class LobbyScene extends Phaser.Scene {
     const e = this.ed, i = ITEMS.indexOf(this.items[e]), n = ITEMS.length + 1, j = (i + 1 + d + n) % n;       // 0 = no item, 1.. = the items
     this.items[e] = j === 0 ? null : ITEMS[j - 1]; saveItem(this.items[e], e + 1); this.refresh(); this.drawActor(0); this.sfx.play('color');
   }
+  // ------------------------------------------------------------------ the item list (tap the item picture in the lobby)
+  /** equip `item` (null = nothing in hand) for the fighter being edited */
+  equip(item) { const e = this.ed; this.items[e] = item; saveItem(item, e + 1); this.refresh(); this.drawActor(0); this.sfx.play('color'); }
+  /** the item's picture at `Z` times its size, made once */
+  bigIcon(item, Z) {
+    const key = `lobby_item_${item.id}_z${Z}`;
+    if (this.textures.exists(key)) return key;
+    const v = item.frames[0], tex = this.textures.createCanvas(key, v.w * Z, v.h * Z), c = tex.getContext();
+    for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const i = (y * v.w + x) * 4; if (v.px[i + 3] < 128) continue; c.fillStyle = `rgb(${v.px[i]},${v.px[i + 1]},${v.px[i + 2]})`; c.fillRect(x * Z, y * Z, Z, Z); }
+    tex.refresh(); return key;
+  }
+  openItems() {
+    if (this.ov || this.going) return;
+    this.ov = { objs: [], dyn: [], hits: [], sel: ITEMS.indexOf(this.items[this.ed]) + 1 };      // sel: 0 = NONE, 1.. = the items (the one in hand is always the selected one)
+    this.buildItemList(); this.sfx.play('color');
+  }
+  closeItems() { if (!this.ov) return; for (const o of [...this.ov.objs, ...this.ov.dyn]) o.destroy(); this.ov = null; this.sfx.play('color'); }
+  ovAdd(o, depth, dyn = false) { o.setDepth(depth); (dyn ? this.ov.dyn : this.ov.objs).push(o); return o; }
+  ovRect(x, y, w, h, col, a = 1, depth = 82, dyn = false) { return this.ovAdd(this.add.rectangle(x, y, w, h, col, a).setOrigin(0, 0), depth, dyn); }
+  ovText(x, y, str, col = WHITE, scale = 1, shadow = 0, ox = 0, oy = 0, dyn = false) { return this.ovAdd(this.add.image(x, y, pixelText(this, safeText(str), col, scale, shadow)).setOrigin(ox, oy), 85, dyn); }
+  ovPanel(x, y, w, h) { this.ovRect(x, y, w, h, PANEL, 0.96, 82); this.ovRect(x, y, 3, h, 0xffe45a, 1, 83); }
+  ovButton(x, y, w, h, str, fn) {
+    this.ovRect(x, y + 2, w, h, 0x6a58b0, 1, 82); this.ovRect(x, y, w, h, 0xcdb9ff, 1, 83); this.ovText(x + w / 2, y + h / 2 + 1, str, DARK, 2, 0, 0.5, 0.5);
+    this.ov.hits.push({ x: x - 3, y: y - 3, w: w + 6, h: h + 8, fn });
+  }
+
+  /** the whole list: a big picture and the quick description of the item you are on (left), every item as a tile (right) */
+  buildItemList() {
+    const W = this.W, H = this.H, o = this.ov, py = 30, ph = H - py - M;
+    this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
+    this.ovText(M, 7, this.two ? `P${this.ed + 1} ITEMS` : 'ITEMS', GOLD, 3, 2);
+    this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
+    if (!('ontouchstart' in window)) this.ovText(W - M - 68, 12, 'I OR ESC CLOSE', GREY, 1, 0, 1, 0);
+    // left: the detail card
+    o.DW = Math.min(230, Math.max(190, Math.round(W * 0.4))); o.py = py; o.ph = ph;
+    this.ovPanel(M, py, o.DW, ph);
+    // right: the tiles. 4 across when they fit at a good size, else 3
+    const rx = M + o.DW + 8, rw = W - M - rx, gap = 6, n = ITEMS.length + 1;
+    this.ovPanel(rx, py, rw, ph);
+    this.ovText(rx + 9, py + 5, 'PICK ONE', GOLD, 2, 2);
+    const cols = rw - 18 >= 4 * 52 + 3 * gap ? 4 : 3, tile = Math.min(64, Math.floor((rw - 18 - gap * (cols - 1)) / cols)), gx = rx + Math.round((rw - (cols * tile + (cols - 1) * gap)) / 2);
+    o.cols = cols; o.tiles = [];
+    for (let i = 0; i < n; i++) {
+      const tx = gx + (i % cols) * (tile + gap), ty = py + 24 + Math.floor(i / cols) * (tile + gap + 11), item = i === 0 ? null : ITEMS[i - 1];
+      this.ovRect(tx - 2, ty - 2, tile + 4, tile + 4, INK, 1, 82); this.ovRect(tx, ty, tile, tile, 0x3a3566, 1, 83);
+      this.ovRect(tx, ty + tile - 12, tile, 12, 0x2a2548, 1, 83); this.ovRect(tx, ty, tile, 2, 0x5a52a0, 1, 83);
+      if (item) { const v = item.frames[0], Z = v.h * 2 > tile - 8 ? 1 : 2, im = this.ovAdd(this.add.image(tx + tile / 2, ty + tile / 2 + 1, this.itemIconFor(item)), 84); im.setScale(Math.min(1, (tile - 8) / (v.h * Z), (tile - 8) / (v.w * Z))); }
+      else this.ovText(tx + tile / 2, ty + tile / 2, '-', GREY, 3, 0, 0.5, 0.5);
+      let nm = item ? item.name : 'NONE'; if (nm.length * 4 - 1 > tile + gap) nm = nm.split(' ')[0];       // too wide for its tile: the first word
+      this.ovText(tx + tile / 2, ty + tile + 4, nm, WHITE, 1, 0, 0.5, 0);
+      o.tiles.push({ tx, ty, tile });
+      o.hits.push({ x: tx - 3, y: ty - 3, w: tile + 6, h: tile + 16, fn: () => this.ovPick(i) });
+    }
+    o.ring = this.ovAdd(this.add.rectangle(0, 0, tile + 8, tile + 8).setOrigin(0, 0).setStrokeStyle(2, 0xffffff), 86);
+    o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });      // last, so the buttons above win: a tap on the dark does nothing
+    this.ovDetail();
+  }
+  /** the picture, name and quick description of the selected item (made again each time the selection moves) */
+  ovDetail() {
+    const o = this.ov, item = o.sel === 0 ? null : ITEMS[o.sel - 1], info = item ? ITEM_INFO[item.id] || UNKNOWN_ITEM_INFO : NO_ITEM_INFO;
+    for (const d of o.dyn) d.destroy(); o.dyn = [];
+    const t = o.tiles[o.sel]; o.ring.setPosition(t.tx - 4, t.ty - 4);
+    const x = M, DW = o.DW, nameStr = item ? item.name : 'NONE', sc = nameStr.length * 12 - 3 <= DW - 20 ? 3 : 2;
+    this.ovText(x + 9, o.py + 6, nameStr, WHITE, sc, 2, 0, 0, true);
+    // the words first (their height decides how big the picture can be)
+    const maxC = Math.floor((DW - 18 + 1) / 4), intro = wrapText(info.text, maxC), moves = [['SIDE', info.side], ['UP', info.up], ['DOWN', info.down]].filter((m) => m[1]).map((m) => [m[0], wrapText(m[1], maxC - 7)]);
+    const textH = intro.length * 8 + (moves.length ? 5 : 0) + moves.reduce((a, m) => a + m[1].length * 8 + 2, 0);
+    const top = o.py + 6 + 5 * sc + 8, SH = Math.max(40, Math.min(112, o.py + o.ph - 8 - textH - 6 - top));
+    // the picture on a little stage, like the item tile in the lobby
+    const sx = x + 8, sw = DW - 16;
+    this.ovRect(sx - 2, top - 2, sw + 4, SH + 4, INK, 1, 83, true); this.ovRect(sx, top, sw, SH, 0x3a3566, 1, 84, true);
+    this.ovRect(sx, top + SH - 14, sw, 14, 0x2a2548, 1, 84, true); this.ovRect(sx, top, sw, 2, 0x5a52a0, 1, 84, true);
+    if (item) {
+      const v = item.frames[0], Z = Math.max(1, Math.min(5, Math.floor((SH - 14) / v.h), Math.floor((sw - 16) / v.w)));
+      this.ovAdd(this.add.image(sx + sw / 2, top + SH / 2 - 2, this.bigIcon(item, Z)), 85, true);
+    } else this.ovText(sx + sw / 2, top + SH / 2, '-', GREY, 5, 0, 0.5, 0.5, true);
+    // the quick description under it
+    let y = top + SH + 8;
+    for (const l of intro) { this.ovText(x + 9, y, l, WHITE, 1, 0, 0, 0, true); y += 8; }
+    if (moves.length) y += 5;
+    for (const [lab, lines] of moves) {
+      this.ovText(x + 9, y, lab, GOLD, 1, 0, 0, 0, true);
+      for (const l of lines) { this.ovText(x + 9 + 28, y, l, GREY, 1, 0, 0, 0, true); y += 8; }
+      y += 2;
+    }
+  }
+  ovPick(i) {
+    const o = this.ov; if (!o) return;
+    if (i === o.sel) { this.closeItems(); return; }       // tapping the one you already hold closes the list
+    o.sel = i; this.equip(i === 0 ? null : ITEMS[i - 1]); this.ovDetail();
+  }
+  itemsKeys(J, k) {
+    const L = J(k.left) | J(k.a), R = J(k.right) | J(k.d), U = J(k.up) | J(k.w), D = J(k.down) | J(k.s), C = J(k.item) | J(k.esc) | J(k.enter) | J(k.j) | J(k.x) | J(k.space);
+    J(k.tab); J(k.bot); J(k.hat); J(k.char);                      // (read and dropped, so they do not fire when the list closes)
+    if (C) { this.closeItems(); return; }
+    const n = ITEMS.length + 1, cols = this.ov.cols, s = this.ov.sel;
+    const to = R ? s + 1 : L ? s - 1 : D ? s + cols : U ? s - cols : s;
+    if (to !== s && to >= 0 && to < n) this.ovPick(to);
+  }
+
   go() {
     if (this.going) return; this.going = true; this.sfx.play('select');
     const f = this.add.rectangle(0, 0, this.W, this.H, 0xffffff, 0).setOrigin(0, 0).setDepth(100);
@@ -286,6 +387,7 @@ export class LobbyScene extends Phaser.Scene {
   }
   tap(x, y) {
     if (this.going) return;
+    if (this.ov) { const o = this.ov.hits.find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); if (o) o.fn(); return; }      // the item list is open: only it listens
     const h = this.hits.find((o) => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h);
     if (h) h.fn();
   }
@@ -300,6 +402,7 @@ export class LobbyScene extends Phaser.Scene {
     if (this.acc >= 1 / 30) { this.drawActor(this.acc); this.acc = 0; }
     if (this.going) return;
     const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
+    if (this.ov) { this.itemsKeys(J, k); return; }
     if (J(k.left) || J(k.a)) this.setMap(-1);
     if (J(k.right) || J(k.d)) this.setMap(1);
     if (J(k.up) || J(k.w)) this.setSkin(this.skins[this.ed] - 1);
@@ -307,7 +410,7 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.tab)) this.pick(1 - this.ed);
     if (J(k.bot)) this.setBot(1);
     if (J(k.hat)) this.setHat(1);
-    if (J(k.item)) this.setItem(1);
+    if (J(k.item)) this.openItems();
     if (J(k.char)) this.setChar(1);
     if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.go();
   }

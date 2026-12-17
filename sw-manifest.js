@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "68defb7a62",
+ "version": "b069d6a81d",
  "files": [
   "index.html",
   "style.css",
@@ -45,6 +45,7 @@ self.PRECACHE = {
   "src/items/bombMoves.js",
   "src/items/explosions.js",
   "src/items/itemData.js",
+  "src/items/itemInfo.js",
   "src/items/items.js",
   "src/items/molotovFx.js",
   "src/levels/arena.js",
