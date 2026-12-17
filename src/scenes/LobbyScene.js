@@ -73,6 +73,10 @@ export class LobbyScene extends Phaser.Scene {
   buildHeader() {
     this.label(M, 7, 'RUCKUS', GOLD, 3);
     this.label(M + 78, 12, 'LOBBY', GREY, 2, 0);
+    const bw = 72, bx = this.W - M - bw, by = 5;                // SETTINGS: the same settings screen as in the pause menu
+    this.add.rectangle(bx, by + 2, bw, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62);
+    this.label(bx + bw / 2, by + 8, 'SETTINGS', DARK, 2, 0, 0.5, 0.5).setDepth(63);
+    this.hit(bx - 3, by - 3, bw + 6, 22, () => { const pm = this.game.pauseMenu; if (pm) pm.openSettings(); });
     if (!('ontouchstart' in window)) this.label(Math.round(this.W / 2), 10, this.two ? '< > MAP   W S COLOR   H HAT   I ITEM   TAB P1/P2   B VS   ENTER PLAY' : '< > MAP   W S COLOR   H HAT   I ITEM   B VS   ENTER PLAY', GREY, 1, 0, 0.5);   // PC only
   }
 
@@ -402,6 +406,8 @@ export class LobbyScene extends Phaser.Scene {
     if (this.acc >= 1 / 30) { this.drawActor(this.acc); this.acc = 0; }
     if (this.going) return;
     const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
+    const pm = this.game.pauseMenu;
+    if (pm && pm.isOpen) { for (const key of Object.values(k)) J(key); return; }      // the settings are open on top: the lobby keys wait (read and dropped, so they do not fire afterwards)
     if (this.ov) { this.itemsKeys(J, k); return; }
     if (J(k.left) || J(k.a)) this.setMap(-1);
     if (J(k.right) || J(k.d)) this.setMap(1);
@@ -411,6 +417,7 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.bot)) this.setBot(1);
     if (J(k.hat)) this.setHat(1);
     if (J(k.item)) this.openItems();
+    J(k.esc);                                                       // (the settings button opens the settings; Esc is only read here so it does not wait around for the item list)
     if (J(k.char)) this.setChar(1);
     if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.go();
   }
