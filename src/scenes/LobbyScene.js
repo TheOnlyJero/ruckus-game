@@ -119,7 +119,7 @@ export class LobbyScene extends Phaser.Scene {
 
   /** the item (secondary attack) card under the colour locker: a square tile with the item's picture, < name >, and its type. NONE = nothing in hand */
   buildItemPanel() {
-    const w = 104, x = this.W - M - w, y = 30 + 108 + 5, h = Math.min(98, this.H - M - y - 60), TILE = Math.max(24, Math.min(48, h - 47));
+    const w = 104, x = this.W - M - w, y = 30 + 108 + 5, h = Math.min(98, this.H - M - y - 80), TILE = Math.max(24, Math.min(48, h - 47));
     this.itemBottom = y + h; this.panel(x, y, w, h);
     this.itemLbl = this.label(x + 9, y + 5, 'ITEM', GOLD);
     const tx = x + Math.round((w - TILE) / 2) + 1, ty = y + 19;
@@ -149,11 +149,12 @@ export class LobbyScene extends Phaser.Scene {
   }
   /** the CUSTOM slot under the traits: the colour and shape of your slashes (cosmetic only). Tap it to open the custom screen */
   buildCustomPanel() {
-    const w = 104, x = this.W - M - w, y = this.itemBottom + 5 + 36 + 3, h = 16;
+    const w = 104, x = this.W - M - w, y = this.itemBottom + 5 + 36 + 3, h = 36;
     this.panel(x, y, w, h);
-    this.customLbl = this.label(x + 9, y + 4, 'CUSTOM', GOLD, 1, 2);
-    this.customDot = this.add.graphics().setDepth(63); this.customName = this.label(x + 52, y + 8, 'AUTO', WHITE, 1, 0, 0, 0.5);
-    this.cx0 = x + 44; this.cy0 = y + 4;
+    this.customLbl = this.label(x + 9, y + 5, 'CUSTOM', GOLD);
+    this.customGlyph = this.add.graphics().setDepth(63);
+    this.customName = this.label(x + 24, y + 26, 'AUTO', WHITE, 1, 0, 0, 0.5); this.hatShort = this.label(x + 62, y + 26, 'NONE', WHITE, 1, 0, 0, 0.5);
+    this.cgx = x + 9; this.cgy = y + 19; this.cHatX = x + 62;
     this.hit(x, y, w, h, () => this.openTraits('custom'));
   }
   /** a little shield at (x, y) */
@@ -294,9 +295,11 @@ export class LobbyScene extends Phaser.Scene {
     this.itemKind.setTexture(pixelText(this, item ? item.kind : '-', item ? GOLD : GREY, 1, 0));
     const tr = this.traits[this.ed], hex = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
     this.traitLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} TRAITS` : 'TRAITS', GOLD, 2, 2));
-    { const ac = traitCategory('arcColor'), opt = ac.options.find((o) => o.id === tr.arcColor) || ac.options[0], st = traitCategory('arcStyle').options.find((o) => o.id === tr.arcStyle) || traitCategory('arcStyle').options[0];
-      this.customDot.clear(); this.customDot.fillStyle(INK, 1); this.customDot.fillRect(this.cx0 - 1, this.cy0 - 1, 8, 10); this.customDot.fillStyle(hex(opt.col), 1); this.customDot.fillRect(this.cx0, this.cy0, 6, 8);
-      this.customName.setTexture(pixelText(this, st.name, WHITE, 1, 0)); }
+    { const ac = traitCategory('arcColor'), opt = ac.options.find((o) => o.id === tr.arcColor) || ac.options[0], g = this.customGlyph, hat = this.hats[this.ed];
+      g.clear(); g.fillStyle(INK, 1); g.fillRect(this.cgx - 1, this.cgy - 1, 13, 10); g.fillStyle(hex(opt.col), 1); g.fillRect(this.cgx, this.cgy, 11, 8); g.fillStyle(0xffffff, 0.5); g.fillRect(this.cgx + 2, this.cgy + 2, 3, 2);
+      g.fillStyle(INK, 1); g.fillRect(this.cHatX - 1, this.cgy - 1, 13, 10); g.fillStyle(hat ? hex(RARITY_COLOR[hat.rarity]) : 0x3a3566, 1); g.fillRect(this.cHatX, this.cgy, 11, 8); g.fillStyle(INK, 1); g.fillRect(this.cHatX + 2, this.cgy + 4, 7, 2); g.fillRect(this.cHatX + 3, this.cgy + 1, 5, 3);
+      this.customName.setTexture(pixelText(this, opt.name, tr.arcColor && tr.arcColor !== 'auto' ? opt.col : WHITE, 1, 0));
+      this.hatShort.setTexture(pixelText(this, hat ? hat.name.split(' ')[0].slice(0, 6) : 'NONE', hat ? RARITY_COLOR[hat.rarity] : WHITE, 1, 0)); this.hatShort.x = this.cHatX + 15; }
     for (const [cat, nameImg, glyph, gx, draw] of [['shield', this.traitName, this.traitGlyph, this.gx, this.drawShield], ['style', this.styleName, this.styleGlyph, this.sgx, this.drawFist]]) {
       const opt = traitCategory(cat).options.find((o) => o.id === tr[cat]) || traitCategory(cat).options[0], col = opt.col;
       nameImg.setTexture(pixelText(this, opt.name, tr[cat] === 'normal' ? WHITE : col, 1, 0)); draw.call(this, glyph, gx, this.gy, hex(col));
@@ -432,7 +435,7 @@ export class LobbyScene extends Phaser.Scene {
   // ------------------------------------------------------------------ the traits screen (tap TRAITS): categories on the left, the options of the chosen one on the right
   openTraits(group = 'traits') {
     if (this.ov || this.going) return;
-    this.ov = { kind: 'traits', group, cats: TRAIT_CATEGORIES.filter((c) => !!c.cosmetic === (group === 'custom')), objs: [], dyn: [], hits: [], cardHits: [], cat: 0 };      // (the traits screen and the custom screen are the same screen over two lists of slots)
+    this.ov = { kind: 'traits', group, cats: group === 'custom' ? [...TRAIT_CATEGORIES.filter((c) => c.cosmetic), this.hatCategory()] : TRAIT_CATEGORIES.filter((c) => !c.cosmetic), objs: [], dyn: [], hits: [], cardHits: [], cat: 0 };      // (the traits screen and the custom screen are the same screen over two lists of slots)
     this.buildTraitScreen(); this.sfx.play('color');
   }
   buildTraitScreen() {
@@ -451,9 +454,9 @@ export class LobbyScene extends Phaser.Scene {
   }
   traitDetail() {
     const o = this.ov; for (const d of o.dyn) d.destroy(); o.dyn = []; o.cardHits = [];
-    const cats = o.cats, cur = cats[o.cat], mine = this.traits[this.ed];
+    const cats = o.cats, cur = cats[o.cat];
     cats.forEach((c, i) => {      // the category buttons: the chosen one is lit, each shows what you have in it
-      const y = o.py + 22 + i * 30, on = i === o.cat, opt = c.options.find((q) => q.id === mine[c.id]);
+      const y = o.py + 22 + i * 30, on = i === o.cat, opt = c.options.find((q) => q.id === this.slotVal(c.id));
       this.ovRect(M + 6, y, o.LW - 12, 26, on ? 0x5a52a0 : 0x2a2548, 1, 83, true); if (on) this.ovRect(M + 6, y, 3, 26, 0xffe45a, 1, 84, true);
       this.ovText(M + 14, y + 4, c.name, WHITE, 2, 0, 0, 0, true); this.ovText(M + 14, y + 17, opt ? opt.name : '', on ? (opt ? opt.col : WHITE) : GREY, 1, 0, 0, 0, true);
     });
@@ -461,17 +464,22 @@ export class LobbyScene extends Phaser.Scene {
     this.ovText(x, o.py + 5, cur.name, GOLD, 2, 2, 0, 0, true); this.ovText(x + cur.name.length * 12 + 8, o.py + 9, cur.blurb, GREY, 1, 0, 0, 0, true);
     const top = o.py + 24, room = o.py + o.ph - 6 - top, rows = Math.ceil(n / cols), ch = Math.floor((room - gap * (rows - 1)) / rows);
     cur.options.forEach((op, i) => {      // the options as cards (two columns when there are many)
-      const on = mine[cur.id] === op.id, lines = wrapText(op.text, maxC), tips = op.tips || [], cx = x + (i % cols) * (cw + gap), y = top + Math.floor(i / cols) * (ch + gap), col = op.col || WHITE;
+      const on = this.slotVal(cur.id) === op.id, lines = wrapText(op.text, maxC), tips = op.tips || [], cx = x + (i % cols) * (cw + gap), y = top + Math.floor(i / cols) * (ch + gap), col = op.col || WHITE;
       this.ovRect(cx - 2, y - 2, cw + 4, ch + 4, on ? 0xffffff : INK, 1, 83, true); this.ovRect(cx, y, cw, ch, on ? 0x4a4488 : 0x3a3566, 1, 84, true); this.ovRect(cx, y, 3, ch, (col[0] << 16) | (col[1] << 8) | col[2], 1, 85, true);
-      this.ovText(cx + 8, y + 4, op.name, on ? col : WHITE, 2, 0, 0, 0, true);
+      this.ovText(cx + 8, y + 4, op.name, on ? col : WHITE, op.name.length * 12 > cw - 14 ? 1 : 2, 0, 0, 0, true);
       if (on) this.ovText(cx + cw - 6, y + 6, 'EQUIPPED', GOLD, 1, 0, 1, 0, true);
       let ty = y + 18; for (const l of lines) { this.ovText(cx + 8, ty, l, WHITE, 1, 0, 0, 0, true); ty += 8; }
       ty += 3; for (const t of tips) { if (ty + 8 > y + ch - 1) break; this.ovText(cx + 8, ty, '- ' + t, GREY, 1, 0, 0, 0, true); ty += 8; }
       o.cardHits.push({ x: cx - 3, y: y - 3, w: cw + 6, h: ch + 6, fn: () => this.equipTrait(cur.id, op.id) });
     });
   }
+  /** the HAT slot of the custom screen: the same hats as the colour panel's < > (NONE first), shown as cards */
+  hatCategory() { return { id: 'hat', name: 'HAT', blurb: 'WHAT YOU WEAR ON YOUR HEAD.', options: [{ id: 'none', name: 'NONE', col: [205, 185, 255], text: '' }, ...HATS.map((h) => ({ id: h.id, name: h.name, col: RARITY_COLOR[h.rarity], text: '' }))] }; }
+  /** what a slot of the traits / custom screens holds now (the hat lives apart from the traits) */
+  slotVal(id) { if (id === 'hat') { const h = this.hats[this.ed]; return h ? h.id : 'none'; } return this.traits[this.ed][id]; }
   equipTrait(cat, id) {
-    const e = this.ed; if (this.traits[e][cat] === id) return;
+    const e = this.ed;
+    if (cat === 'hat') { if (this.slotVal('hat') === id) return; this.hats[e] = id === 'none' ? null : HATS.find((h) => h.id === id); saveHat(this.hats[e], e + 1); this.refresh(); this.drawActor(0); if (this.ov && this.ov.kind === 'traits') this.traitDetail(); this.sfx.play('color'); return; } if (this.traits[e][cat] === id) return;
     this.traits[e][cat] = id; saveTrait(cat, id, e + 1); this.refresh(); if (this.ov && this.ov.kind === 'traits') { this.traitDetail(); this.arcPreview(); } this.sfx.play('color');
   }
   /** the custom screen shows your slash: it swings in the corner of the screen every time you change the color or the shape (and now and then by itself) */
@@ -485,7 +493,7 @@ export class LobbyScene extends Phaser.Scene {
     const T = J(k.tab); J(k.bot); J(k.hat); J(k.char); J(k.item);
     if (C) { this.closeItems(); return; }
     if (T) { this.ov.cat = (this.ov.cat + 1) % this.ov.cats.length; this.traitDetail(); this.sfx.play('color'); return; }      // (TAB: the next slot)
-    const cur = this.ov.cats[this.ov.cat], i = cur.options.findIndex((q) => q.id === this.traits[this.ed][cur.id]), n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, to = R ? i + 1 : L ? i - 1 : D ? i + cols : U ? i - cols : i;
+    const cur = this.ov.cats[this.ov.cat], i = cur.options.findIndex((q) => q.id === this.slotVal(cur.id)), n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, to = R ? i + 1 : L ? i - 1 : D ? i + cols : U ? i - cols : i;
     if (to !== i && to >= 0 && to < n) this.equipTrait(cur.id, cur.options[to].id);
   }
 
