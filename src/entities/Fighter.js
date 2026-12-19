@@ -200,7 +200,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.chain = (this.chainT > 0 ? this.chain || 0 : 0) + 1; this.chainT = 1.0;
     this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg;
     this.hurtKey = HURT_POSES[hit.reaction] ? hit.reaction : 'back'; this.hurtPose = HURT_POSES[this.hurtKey];
-    const speed = Math.min(COMBAT.knockBase * 40, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent + COMBAT.knockQuad * Math.max(0, this.percent - 70) ** 2) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
+    const speed = Math.min(COMBAT.knockBase * 16, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent + COMBAT.knockQuad * Math.max(0, this.percent - 125) ** 2) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
     const vy = -Math.sin(hit.knock.angle) * speed;
     this.setVelocity(hit.dir * Math.cos(hit.knock.angle) * speed, (this.body.blocked.down || this.body.touching.down) ? Math.min(vy, -70 * UNITS) : vy);
     this.stun = COMBAT.stunBase + speed * COMBAT.stunPerSpeed; this.flash = 0.09;
