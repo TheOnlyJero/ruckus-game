@@ -4,6 +4,7 @@ import { MOVES, MOVESETS, moveByName, movesetFor } from '../combat/moves.js';
 import { ITEMS } from '../items/items.js';
 import { itemFrameTexture } from '../items/Bomb.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
+import { WING_PAD } from '../character/Rig.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
 import { pixelText } from '../ui/PixelText.js';
@@ -30,7 +31,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this); scene.physics.add.existing(this);
     this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', style: 'normal', ...(traits || {}) }; this.set = movesetFor(this.character, this.traits.style); this.styleSpeed = this.set.speed || 1; this.wings = !!this.character.wings; this.airJumps = 0; this.flapT = 0; this.wingT = 0; this.lastVy = 0; this.counterT = 0; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
-    this.animator.floatIdle = !!this.character.float;      // (the ANGEL hovers when he stands)
+    this.animator.floatIdle = !!this.character.float;
+    if (this.character.wings) this.initWingLayer(scene, F);      // (the ANGEL hovers when he stands)
     const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
     this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
     this.body.setGravityY(PLAYER.gravity);
@@ -159,6 +161,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.wingLook(dt, onGround, b.velocity.y, hurt);
     const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false, world: this.worldInfo(b.velocity.x, b.bottom) });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
+    this.wingSync();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);      // blinks while it cannot be hurt
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(b.top - 4));
@@ -171,6 +174,21 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const sx = raw ? (px - 32) : (px - 32) * S, sy = raw ? (py - 60) : (py - 60) * S;
     return [this.x + sx * f, this.y + (Fy - F / 2) + sy];
   }
+  /** the wings' own picture: a bigger texture drawn as a second image, BEHIND every fighter when the wings are on his back (so they never cover another player), and just above him when they wrap round the front */
+  initWingLayer(scene, F) {
+    const W = F + 2 * WING_PAD; this.wingKey = `${this.texKey}_wing`;
+    this.wingTex = scene.textures.createCanvas(this.wingKey, W, W);
+    this.animator.renderer.wingSeparate = true;
+    this.wingImg = scene.add.image(this.x, this.y, this.wingKey).setDepth(-1);
+  }
+  wingSync() {
+    const im = this.wingImg, r = this.animator.renderer; if (!im) return;
+    if (!r.wing || !r.wbuf || !this.visible || this.dead) { im.setVisible(false); return; }
+    this.wingTex.context.putImageData(r.wbuf, 0, 0); this.wingTex.refresh();
+    im.setVisible(true).setPosition(this.x, this.y).setFlipX(this.flipX).setRotation(this.rotation).setAlpha(this.alpha).setDepth(r.wing.front ? this.depth + 0.5 : -1);
+    if (this.flash > 0) im.setTintFill(0xffffff); else im.clearTint();
+  }
+
   /** the ANGEL's wings for this frame: tucked when standing, a quick flap on the double jump, spread in the air, wrapped round the front when guarding, swung in the wing attacks */
   wingLook(dt, onGround, vy, hurt) {
     if (!this.wings) return;
@@ -196,8 +214,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     }
     else {      // on the ground: a slow breathing, and the wings beat with the stride when he walks and run back when he sprints
       const sp = Math.min(1, Math.abs(this.body ? this.body.velocity.x : 0) / (PLAYER.runSpeed || 1));
-      open = 0.76 + 0.1 * Math.sin(this.wingT * 2.6) - 0.1 * sp + 0.14 * sp * Math.sin(this.wingT * 13);
-      far = 0.76 + 0.1 * Math.sin(this.wingT * 2.6 + 0.9) - 0.1 * sp + 0.14 * sp * Math.sin(this.wingT * 13 + 0.8);
+      const idle = (1 - sp), pulse = idle * 0.2 * Math.pow(Math.max(0, Math.sin(this.wingT * 1.7)), 3);      // standing still: a slow breath, and every few seconds a lazy flap
+      open = 0.7 + 0.1 * Math.sin(this.wingT * 2.6) + pulse - 0.1 * sp + 0.14 * sp * Math.sin(this.wingT * 13);
+      far = 0.7 + 0.1 * Math.sin(this.wingT * 2.6 + 0.9) + pulse * 0.9 - 0.1 * sp + 0.14 * sp * Math.sin(this.wingT * 13 + 0.8);
     }
     const cl = (v) => Math.max(0, Math.min(1, v));
     r.wing = { open: cl(open), front, far: far === undefined ? undefined : cl(far) };
@@ -310,6 +329,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.wingLook(dt, this.ground, this.vy, false);
     const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? moveByName(this.mvName) : null, at: this.moveAt, guard: this.guarding, world: this.worldInfo(this.vx, this.y + 29), hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
+    this.wingSync();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(this.y - 22));
@@ -354,11 +374,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** out of the match for a moment (knocked out) */
-  die() { this.dead = true; if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
+  die() { this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
     this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
-  destroy(fromScene) { if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
+  destroy(fromScene) { if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

@@ -62,7 +62,7 @@ export class StickmanAnimator {
 
     const breath = 0.5 - 0.5 * Math.cos((this.t / A.breathSeconds) * Math.PI * 2);
     const moving = lerpPose(walkPose(this.phase), runPose(this.phase), this.gait);
-    let ground = lerpPose(this.floatIdle ? floatIdle(breath) : idlePose(breath), moving, this.moveW);      // (floatIdle: the ANGEL hovers when he stands)
+    let ground = lerpPose(this.floatIdle ? floatIdle(breath, this.t) : idlePose(breath), moving, this.moveW);      // (floatIdle: the ANGEL hovers when he stands)
     ground = lerpPose(ground, crouchPose, this.crouch);
     if (this.tent) ground = this.octoBody(ground, speed);                    // OCTO does not walk like the stick: he floats, weaves and trails his arms
     const s = clamp(vy / A.vyMax, -1, 1);
@@ -87,7 +87,11 @@ export class StickmanAnimator {
       else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
     }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
-    if (this.floatIdle) final = { ...final, lift: final.lift + (1 - this.air) * (9 + 1.6 * Math.sin(this.t * 2.4)) };      // the ANGEL never touches the floor: every pose (walking, punching, guarding) hovers above it
+    if (this.floatIdle) {      // the ANGEL hovers only while he stands: walking, jumping, guarding, attacking and being hit put him back on the floor
+      const want = (1 - this.moveW) * (1 - this.air) * (1 - this.guardW) * (1 - this.hurtW) * (move ? 0 : 1);
+      this.hover = approach(this.hover || 0, want, 7, dt);
+      final = { ...final, lift: final.lift + this.hover * (9 + 2.2 * Math.sin(this.t * 2.2)) };
+    }
     if (this.tent && world) {                                      // OCTO: the body hovers on a fixed height; the legs of the pose only steer the two lashing tentacles
       const J = solvePose({ ...final, leg: [[0, 0], [0, 0]] });
       let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;

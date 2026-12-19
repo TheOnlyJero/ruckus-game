@@ -50,6 +50,7 @@ export function solvePose(p) {
  * if at least half of it is covered. That is the same method that made the approved sprites, so it looks the same:
  * crisp pixels, no anti-aliasing. Works with no Phaser, so the pose lab can use it too.
  */
+export const WING_PAD = 48;      // the wings' own picture is this much bigger than the fighter on every side
 export class StickmanRenderer {
   constructor({ size = 48, scale = 0.7, feetRow = 45, K = 6, thick = 1, headMul = 1, cover = 0.5, colors = COLORS, hat = null, item = null, shape = null } = {}) {
     this.shape = shape;      // null = the stickman. Else a build: { d: DESIGN overrides, v: [shoulder width, waist width] (a V-shaped torso), delt, fist (disc radii), back: how far the back item sits out }
@@ -72,8 +73,8 @@ export class StickmanRenderer {
   }
 
   /** one wing picture onto the output. mirror = tips point backwards (on the back); over = overwrite the body (in front), else only fill empty pixels (behind him). dim darkens the far wing */
-  stampWing(set, frame, cx, cy, mirror, over, dim) {
-    const fr = WING_SETS[set], f = fr[Math.max(0, Math.min(fr.length - 1, Math.round(frame * (fr.length - 1))))], o = this.out.data, F = this.out.width, H = this.out.height, sc = this.S;
+  stampWing(set, frame, cx, cy, mirror, over, dim, buf = this.out) {
+    const fr = WING_SETS[set], f = fr[Math.max(0, Math.min(fr.length - 1, Math.round(frame * (fr.length - 1))))], o = buf.data, F = buf.width, H = buf.height, sc = this.S;
     for (let y = 0; y < f.rows.length; y++) {
       const row = f.rows[y];
       for (let x = 0; x < row.length; x++) {
@@ -88,18 +89,18 @@ export class StickmanRenderer {
       }
     }
   }
-  stampWings(J, front) {
+  stampWings(J, front, buf = this.out, pad = 0) {
     // the roots sit on the upper back: from the shoulder a third of the way down the torso, a little behind it. It follows the torso, so when he leans or runs the wings stay on his back.
     const w = this.wing, S = this.S, K = this.K, hp = J.hip, sp = J.shoulder;
     const ux = sp[0] - hp[0], uy = sp[1] - hp[1], ul = Math.hypot(ux, uy) || 1, nx = uy / ul, ny = -ux / ul;      // (n = across the torso, to his front)
-    const root = (down, behind) => { const m = this.map([sp[0] - ux * down - nx * behind, sp[1] - uy * down - ny * behind]); return [m[0] / K, m[1] / K]; };
+    const root = (down, behind) => { const m = this.map([sp[0] - ux * down - nx * behind, sp[1] - uy * down - ny * behind]); return [m[0] / K + pad, m[1] / K + pad]; };
     const open = w.open, far = w.far !== undefined ? w.far : open;
     if (front) {      // wrapped round the front: the far wing first, then the near one on top
       const a = root(0.2, -1), b = root(0.3, -1.5);
-      this.stampWing('front', far, a[0], a[1], false, true, 0.84); this.stampWing('front', open, b[0], b[1], false, true, 1);
+      this.stampWing('front', far, a[0], a[1], false, true, 0.84, buf); this.stampWing('front', open, b[0], b[1], false, true, 1, buf);
     } else {          // both wings spread from the shoulder blades, one to each side of him (the near one backwards, the far one forwards), behind the body
       const a = root(0.38, 1.5), b = root(0.34, -1);
-      this.stampWing('near', open, a[0], a[1], true, false, 1); this.stampWing('far', far, b[0], b[1], false, false, 0.92);
+      this.stampWing('near', open, a[0], a[1], true, false, 1, buf); this.stampWing('far', far, b[0], b[1], false, false, 0.92, buf);
     }
   }
 
@@ -209,9 +210,13 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
-    if (this.wing && !this.wing.front) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
+    if (this.wing && this.wingSeparate) {      // the fighter keeps the wings on a bigger picture of their own (not cut off at the edge, and behind every other fighter when they are on his back)
+      const W = F + 2 * WING_PAD, wb = this.wbuf || (this.wbuf = new ImageData(W, W)); wb.data.fill(0);
+      this.stampWings(J0, !!this.wing.front, wb, WING_PAD);
+    }
+    else if (this.wing && !this.wing.front) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
     if (this.item) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
-    if (this.wing && this.wing.front) this.stampWings(J0, true);      // wings wrapped round the front go over the body
+    if (this.wing && this.wing.front && !this.wingSeparate) this.stampWings(J0, true);      // wings wrapped round the front go over the body
     if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }
