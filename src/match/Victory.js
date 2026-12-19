@@ -130,7 +130,7 @@ export class Victory {
       this.wtex.context.putImageData(this.rend.wbuf, 0, 0); this.wtex.refresh(); this.wingImg.setPosition(this.actor.x, this.actor.y);
       const hand = this.rend.lastJ && this.rend.lastJ.arms ? this.rend.map(this.rend.lastJ.arms[0].hand) : null, K = this.rend.K;
       const hx = hand ? this.actor.x - this.F / 2 + hand[0] / K : this.actor.x, hy = hand ? this.actor.y - this.F / 2 + hand[1] / K : this.actor.y;
-      const cy = this.actor.y - this.F * 0.08, R = this.F * 1.1, g = this.rays; g.clear();      // slow turning rays of light behind him
+      const cy = this.actor.y - this.F * 0.08, R = Math.hypot(this.W, this.H) * 1.2, g = this.rays; g.clear();      // slow turning rays of light behind him
       for (let i = 0; i < 9; i++) { const a = t * 0.18 + (i / 9) * Math.PI * 2, w = 0.07; g.fillStyle(0xffffff, 0.13 + 0.05 * Math.sin(t * 1.3 + i)); g.fillTriangle(this.actor.x, cy, this.actor.x + Math.cos(a - w) * R, cy + Math.sin(a - w) * R, this.actor.x + Math.cos(a + w) * R, cy + Math.sin(a + w) * R); }
       const o = this.orb; o.clear();
       if (v.orb) { const pu = 1 + 0.18 * Math.sin(t * 5); o.fillStyle(0xfff1a8, 0.25); o.fillCircle(hx, hy, 7 * pu); o.fillStyle(0xffffff, 0.55); o.fillCircle(hx, hy, 4.5 * pu); o.fillStyle(0xffffff, 1); o.fillCircle(hx, hy, 2.4); o.fillStyle(0xffffff, 0.9); o.fillRect(hx - 9 * pu, hy, 18 * pu, 1); o.fillRect(hx, hy - 9 * pu, 1, 18 * pu); }

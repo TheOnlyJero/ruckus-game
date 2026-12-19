@@ -681,7 +681,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** the epic layer: slash arcs, shockwaves, rings, pillars, speed lines, feathers (src/fx/Effects.js) */
-  vfx(kind, x, y, dir, a, b) { vfx(this, kind, x, y, dir, a, b); }
+  vfx(kind, x, y, dir, a, b, c) { vfx(this, kind, x, y, dir, a, b, c); }
 
   /** little burst of square sparks */
   spark(x, y, cols, n) {

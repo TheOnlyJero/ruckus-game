@@ -8,6 +8,7 @@ import { SKINS, CHARACTER_LIST, CHARACTERS, savedCharacter, saveCharacter, saved
 import { HATS, RARITY_COLOR, savedHat, saveHat } from '../cosmetics/hats.js';
 import { ITEMS, savedItem, saveItem } from '../items/items.js';
 import { ITEM_INFO, NO_ITEM_INFO, UNKNOWN_ITEM_INFO, safeText, wrapText } from '../items/itemInfo.js';
+import { vfx as playVfx, FX_COLORS } from '../fx/Effects.js';
 import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../traits/traits.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
@@ -51,7 +52,7 @@ export class LobbyScene extends Phaser.Scene {
     this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
     this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
 
-    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildPlayPanel(); this.buildHero(); this.buildFighterPick();
+    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildPlayPanel(); this.buildHero(); this.buildFighterPick();
     this.refresh();
     // the stage previews are drawn by code; do the chosen one first and the rest a moment later, so the lobby opens at once
     this.thumbFor(this.st.stage);
@@ -118,7 +119,7 @@ export class LobbyScene extends Phaser.Scene {
 
   /** the item (secondary attack) card under the colour locker: a square tile with the item's picture, < name >, and its type. NONE = nothing in hand */
   buildItemPanel() {
-    const w = 104, x = this.W - M - w, y = 30 + 108 + 5, h = Math.min(98, this.H - M - y - 41), TILE = Math.max(24, Math.min(48, h - 47));
+    const w = 104, x = this.W - M - w, y = 30 + 108 + 5, h = Math.min(98, this.H - M - y - 60), TILE = Math.max(24, Math.min(48, h - 47));
     this.itemBottom = y + h; this.panel(x, y, w, h);
     this.itemLbl = this.label(x + 9, y + 5, 'ITEM', GOLD);
     const tx = x + Math.round((w - TILE) / 2) + 1, ty = y + 19;
@@ -145,6 +146,15 @@ export class LobbyScene extends Phaser.Scene {
     this.styleName = this.label(x + 77, y + 26, 'NORMAL', WHITE, 1, 0, 0, 0.5);
     this.gx = x + 9; this.gy = y + 19; this.sgx = x + 62;
     this.hit(x, y, w, h, () => this.openTraits());
+  }
+  /** the CUSTOM slot under the traits: the colour and shape of your slashes (cosmetic only). Tap it to open the custom screen */
+  buildCustomPanel() {
+    const w = 104, x = this.W - M - w, y = this.itemBottom + 5 + 36 + 3, h = 16;
+    this.panel(x, y, w, h);
+    this.customLbl = this.label(x + 9, y + 4, 'CUSTOM', GOLD, 1, 2);
+    this.customDot = this.add.graphics().setDepth(63); this.customName = this.label(x + 52, y + 8, 'AUTO', WHITE, 1, 0, 0, 0.5);
+    this.cx0 = x + 44; this.cy0 = y + 4;
+    this.hit(x, y, w, h, () => this.openTraits('custom'));
   }
   /** a little shield at (x, y) */
   drawShield(g, x, y, col) {
@@ -284,6 +294,9 @@ export class LobbyScene extends Phaser.Scene {
     this.itemKind.setTexture(pixelText(this, item ? item.kind : '-', item ? GOLD : GREY, 1, 0));
     const tr = this.traits[this.ed], hex = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
     this.traitLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} TRAITS` : 'TRAITS', GOLD, 2, 2));
+    { const ac = traitCategory('arcColor'), opt = ac.options.find((o) => o.id === tr.arcColor) || ac.options[0], st = traitCategory('arcStyle').options.find((o) => o.id === tr.arcStyle) || traitCategory('arcStyle').options[0];
+      this.customDot.clear(); this.customDot.fillStyle(INK, 1); this.customDot.fillRect(this.cx0 - 1, this.cy0 - 1, 8, 10); this.customDot.fillStyle(hex(opt.col), 1); this.customDot.fillRect(this.cx0, this.cy0, 6, 8);
+      this.customName.setTexture(pixelText(this, st.name, WHITE, 1, 0)); }
     for (const [cat, nameImg, glyph, gx, draw] of [['shield', this.traitName, this.traitGlyph, this.gx, this.drawShield], ['style', this.styleName, this.styleGlyph, this.sgx, this.drawFist]]) {
       const opt = traitCategory(cat).options.find((o) => o.id === tr[cat]) || traitCategory(cat).options[0], col = opt.col;
       nameImg.setTexture(pixelText(this, opt.name, tr[cat] === 'normal' ? WHITE : col, 1, 0)); draw.call(this, glyph, gx, this.gy, hex(col));
@@ -417,34 +430,34 @@ export class LobbyScene extends Phaser.Scene {
 
 
   // ------------------------------------------------------------------ the traits screen (tap TRAITS): categories on the left, the options of the chosen one on the right
-  openTraits() {
+  openTraits(group = 'traits') {
     if (this.ov || this.going) return;
-    this.ov = { kind: 'traits', objs: [], dyn: [], hits: [], cardHits: [], cat: 0 };
+    this.ov = { kind: 'traits', group, cats: TRAIT_CATEGORIES.filter((c) => !!c.cosmetic === (group === 'custom')), objs: [], dyn: [], hits: [], cardHits: [], cat: 0 };      // (the traits screen and the custom screen are the same screen over two lists of slots)
     this.buildTraitScreen(); this.sfx.play('color');
   }
   buildTraitScreen() {
     const W = this.W, H = this.H, o = this.ov, py = 30, ph = H - py - M;
     this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
-    this.ovText(M, 7, this.two ? `P${this.ed + 1} TRAITS` : 'TRAITS', GOLD, 3, 2);
+    this.ovText(M, 7, (this.two ? `P${this.ed + 1} ` : '') + (o.group === 'custom' ? 'CUSTOM' : 'TRAITS'), GOLD, 3, 2);
     this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
     if (!('ontouchstart' in window)) this.ovText(W - M - 68, 12, 'T CLOSE   TAB NEXT SLOT', GREY, 1, 0, 1, 0);
     o.py = py; o.ph = ph; o.LW = 100;
     this.ovPanel(M, py, o.LW, ph);      // left: one button per category
     this.ovText(M + 9, py + 5, 'SLOTS', GOLD, 2, 2);
-    TRAIT_CATEGORIES.forEach((c, i) => o.hits.push({ x: M, y: py + 22 + i * 30, w: o.LW, h: 28, fn: () => { o.cat = i; this.traitDetail(); this.sfx.play('color'); } }));
+    o.cats.forEach((c, i) => o.hits.push({ x: M, y: py + 22 + i * 30, w: o.LW, h: 28, fn: () => { o.cat = i; this.traitDetail(); this.sfx.play('color'); } }));
     o.rx = M + o.LW + 8; o.rw = W - M - o.rx; this.ovPanel(o.rx, py, o.rw, ph);      // right: the options
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });      // last, so the buttons above win
     this.traitDetail();
   }
   traitDetail() {
     const o = this.ov; for (const d of o.dyn) d.destroy(); o.dyn = []; o.cardHits = [];
-    const cats = TRAIT_CATEGORIES, cur = cats[o.cat], mine = this.traits[this.ed];
+    const cats = o.cats, cur = cats[o.cat], mine = this.traits[this.ed];
     cats.forEach((c, i) => {      // the category buttons: the chosen one is lit, each shows what you have in it
       const y = o.py + 22 + i * 30, on = i === o.cat, opt = c.options.find((q) => q.id === mine[c.id]);
       this.ovRect(M + 6, y, o.LW - 12, 26, on ? 0x5a52a0 : 0x2a2548, 1, 83, true); if (on) this.ovRect(M + 6, y, 3, 26, 0xffe45a, 1, 84, true);
       this.ovText(M + 14, y + 4, c.name, WHITE, 2, 0, 0, 0, true); this.ovText(M + 14, y + 17, opt ? opt.name : '', on ? (opt ? opt.col : WHITE) : GREY, 1, 0, 0, 0, true);
     });
-    const x = o.rx + 9, innerW = o.rw - 18, n = cur.options.length, cols = n > 3 ? 2 : 1, gap = 5, cw = Math.floor((innerW - gap * (cols - 1)) / cols), maxC = Math.floor((cw - 14) / 4);
+    const x = o.rx + 9, innerW = o.rw - 18, n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, gap = 5, cw = Math.floor((innerW - gap * (cols - 1)) / cols), maxC = Math.floor((cw - 14) / 4);
     this.ovText(x, o.py + 5, cur.name, GOLD, 2, 2, 0, 0, true); this.ovText(x + cur.name.length * 12 + 8, o.py + 9, cur.blurb, GREY, 1, 0, 0, 0, true);
     const top = o.py + 24, room = o.py + o.ph - 6 - top, rows = Math.ceil(n / cols), ch = Math.floor((room - gap * (rows - 1)) / rows);
     cur.options.forEach((op, i) => {      // the options as cards (two columns when there are many)
@@ -459,14 +472,20 @@ export class LobbyScene extends Phaser.Scene {
   }
   equipTrait(cat, id) {
     const e = this.ed; if (this.traits[e][cat] === id) return;
-    this.traits[e][cat] = id; saveTrait(cat, id, e + 1); this.refresh(); if (this.ov && this.ov.kind === 'traits') this.traitDetail(); this.sfx.play('color');
+    this.traits[e][cat] = id; saveTrait(cat, id, e + 1); this.refresh(); if (this.ov && this.ov.kind === 'traits') { this.traitDetail(); this.arcPreview(); } this.sfx.play('color');
+  }
+  /** the custom screen shows your slash: it swings in the corner of the screen every time you change the color or the shape (and now and then by itself) */
+  arcPreview() {
+    const o = this.ov; if (!o || o.group !== 'custom') return;
+    const tr = this.traits[this.ed], ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : 0, st = Math.max(0, ['crescent', 'blade', 'twin', 'sparks'].indexOf(tr.arcStyle));
+    this.vfxDepth = 200; playVfx(this, 'arc', o.rx + o.rw - 54, o.py + 32, 1, 34, col, st); this.vfxDepth = 0;
   }
   traitKeys(J, k) {
     const U = J(k.up) | J(k.w), D = J(k.down) | J(k.s), L = J(k.left) | J(k.a), R = J(k.right) | J(k.d), C = J(k.trait) | J(k.esc) | J(k.enter) | J(k.j) | J(k.x) | J(k.space);
     const T = J(k.tab); J(k.bot); J(k.hat); J(k.char); J(k.item);
     if (C) { this.closeItems(); return; }
-    if (T) { this.ov.cat = (this.ov.cat + 1) % TRAIT_CATEGORIES.length; this.traitDetail(); this.sfx.play('color'); return; }      // (TAB: the next slot)
-    const cur = TRAIT_CATEGORIES[this.ov.cat], i = cur.options.findIndex((q) => q.id === this.traits[this.ed][cur.id]), n = cur.options.length, cols = n > 3 ? 2 : 1, to = R ? i + 1 : L ? i - 1 : D ? i + cols : U ? i - cols : i;
+    if (T) { this.ov.cat = (this.ov.cat + 1) % this.ov.cats.length; this.traitDetail(); this.sfx.play('color'); return; }      // (TAB: the next slot)
+    const cur = this.ov.cats[this.ov.cat], i = cur.options.findIndex((q) => q.id === this.traits[this.ed][cur.id]), n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, to = R ? i + 1 : L ? i - 1 : D ? i + cols : U ? i - cols : i;
     if (to !== i && to >= 0 && to < n) this.equipTrait(cur.id, cur.options[to].id);
   }
 
@@ -494,6 +513,7 @@ export class LobbyScene extends Phaser.Scene {
     const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
     const pm = this.game.pauseMenu;
     if (pm && pm.isOpen) { for (const key of Object.values(k)) J(key); return; }      // the settings are open on top: the lobby keys wait (read and dropped, so they do not fire afterwards)
+    if (this.ov && this.ov.group === 'custom') { this.ov.pt = (this.ov.pt === undefined ? 0 : this.ov.pt) - dt; if (this.ov.pt <= 0) { this.ov.pt = 1.1; this.arcPreview(); } }
     if (this.ov) { if (this.ov.kind === 'traits') this.traitKeys(J, k); else this.itemsKeys(J, k); return; }
     if (J(k.left) || J(k.a)) this.setMap(-1);
     if (J(k.right) || J(k.d)) this.setMap(1);

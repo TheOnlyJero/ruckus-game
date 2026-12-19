@@ -3,7 +3,9 @@
  * Everything is one call, `vfx(scene, kind, x, y, dir, a, b)`, so GameScene.vfx can be sent to the online guest like spark() / fx().
  * Colours: 0 = white, 1 = gold (the ANGEL), 2 = cyan.
  */
-const COLS = [[0xffffff, 0xcfe6ff], [0xfff1a8, 0xffc83c], [0xc8fbff, 0x4ad8ff]];
+const COLS = [[0xffffff, 0xcfe6ff], [0xfff1a8, 0xffc83c], [0xc8fbff, 0x4ad8ff], [0xffd0c8, 0xff3a30], [0xffe0f4, 0xff4fb8], [0xe8dcff, 0x9a5cff], [0xdfffd0, 0x4fd84a], [0xfff0c0, 0xff8a1e]];
+export const FX_COLORS = ['white', 'gold', 'cyan', 'red', 'pink', 'violet', 'green', 'orange'];      // (the index is the `b` of vfx; the custom screen's ids)
+export const fxHex = (i) => (COLS[i] || COLS[0])[0];      // (the bright core colour, for the ghosts)
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /** a crescent: the outer edge is a circle of radius r, the inner edge is the same circle pushed over by `thick`, so it is thick in the middle and sharp at the ends */
@@ -15,17 +17,23 @@ function crescent(g, x, y, r, a0, a1, thick, color, alpha) {
   g.fillStyle(color, alpha); g.fillPoints(pts, true);
 }
 
-export function vfx(scene, kind, x, y, dir = 1, a = 0, b = 0) {
-  const C = COLS[b] || COLS[0], D = 74;
-  if (kind === 'arc') {      // a swing: a bright crescent that sweeps and fades. a = radius, direction = the way he faces
-    const r = a || 30, g = scene.add.graphics().setDepth(D), s0 = dir > 0 ? -1.15 : Math.PI + 1.15, s1 = dir > 0 ? 0.95 : Math.PI - 0.95;
+export function vfx(scene, kind, x, y, dir = 1, a = 0, b = 0, c = 0) {
+  const C = COLS[b] || COLS[0], D = scene.vfxDepth || 74;
+  if (kind === 'arc') {      // a swing. a = radius, b = colour, c = style: 0 crescent, 1 blade (thin and long), 2 twin (two arcs), 3 sparks (a trail of dots)
+    const r = a || 30, g = scene.add.graphics().setDepth(D), wide = c === 1 ? 1.35 : 1, s0 = dir > 0 ? -1.15 * wide : Math.PI + 1.15 * wide, s1 = dir > 0 ? 0.95 * wide : Math.PI - 0.95 * wide;
     g.setPosition(x, y);
-    const st = { t: 0 };
-    scene.tweens.add({ targets: st, t: 1, duration: 210, onUpdate: () => {
+    const st = { t: 0 }, th = c === 1 ? 0.2 : 0.5;
+    scene.tweens.add({ targets: st, t: 1, duration: c === 1 ? 170 : 210, onUpdate: () => {
       g.clear(); const e = st.t, lead = s0 + (s1 - s0) * Math.min(1, e * 2.6), tail = s0 + (s1 - s0) * Math.max(0, Math.min(1, (e - 0.12) * 1.5)), al = 1 - e * e;      // the front races round the swing, the tail follows, then it fades
       if (Math.abs(lead - tail) < 0.05) return;
-      crescent(g, 0, 0, r, Math.min(lead, tail), Math.max(lead, tail), r * 0.5, C[1], al);
-      crescent(g, 0, 0, r - 1, Math.min(lead, tail), Math.max(lead, tail), r * 0.26, C[0], al);
+      const lo = Math.min(lead, tail), hi = Math.max(lead, tail);
+      if (c === 3) {      // sparks: dots along the swing, bigger at the front
+        const n = 16; for (let i = 0; i <= n; i++) { const q = lo + (hi - lo) * (i / n), sz = 1 + 2 * (i / n); g.fillStyle(i % 3 ? C[1] : C[0], al); g.fillRect(Math.round(Math.cos(q) * r - sz / 2), Math.round(Math.sin(q) * r - sz / 2), Math.ceil(sz), Math.ceil(sz)); }
+        return;
+      }
+      crescent(g, 0, 0, r, lo, hi, r * th, C[1], al);
+      crescent(g, 0, 0, r - 1, lo, hi, r * th * 0.52, C[0], al);
+      if (c === 2) { crescent(g, 0, 0, r * 0.66, lo, hi, r * 0.22, C[1], al * 0.9); crescent(g, 0, 0, r * 0.66 - 1, lo, hi, r * 0.1, C[0], al * 0.9); }
     }, onComplete: () => g.destroy() });
   } else if (kind === 'wave') {      // a ground shockwave: flat rings run along the floor and dust jumps up. a = strength (1 = a landing, 2 = a smash)
     const k = a || 1, g = scene.add.graphics().setDepth(D - 4), st = { t: 0 };

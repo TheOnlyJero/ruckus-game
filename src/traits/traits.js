@@ -23,6 +23,26 @@ export const TRAIT_CATEGORIES = [
       { id: 'grappler', name: 'GRAPPLER', col: [176, 112, 255], text: 'SHORT AND HEAVY. STICK DOWN AND HIT GRABS AND THROWS, THROUGH ANY SHIELD.', tips: ['RUN AND HIT: SHOULDER TACKLE', 'SLOW GRAB, EASY TO DODGE', 'SHORT REACH'] },
     ],
   },
+  // --- CUSTOM (cosmetic: they change how your fighter LOOKS, never how it fights; the lobby lists them on the CUSTOM screen, not the traits screen) ---
+  {
+    id: 'arcColor', name: 'ARC COLOR', cosmetic: true, blurb: 'THE COLOR OF YOUR SLASHES, DASHES AND TRAILS.',
+    options: [
+      { id: 'auto', name: 'AUTO', col: [205, 185, 255], text: 'YOUR FIGHTER OWN COLOR.' },
+      { id: 'white', name: 'WHITE', col: [255, 255, 255], text: '' }, { id: 'gold', name: 'GOLD', col: [255, 200, 60], text: '' },
+      { id: 'cyan', name: 'CYAN', col: [74, 216, 255], text: '' }, { id: 'red', name: 'RED', col: [255, 58, 48], text: '' },
+      { id: 'pink', name: 'PINK', col: [255, 79, 184], text: '' }, { id: 'violet', name: 'VIOLET', col: [154, 92, 255], text: '' },
+      { id: 'green', name: 'GREEN', col: [79, 216, 74], text: '' }, { id: 'orange', name: 'ORANGE', col: [255, 138, 30], text: '' },
+    ],
+  },
+  {
+    id: 'arcStyle', name: 'ARC STYLE', cosmetic: true, blurb: 'THE SHAPE OF YOUR SLASH.',
+    options: [
+      { id: 'crescent', name: 'CRESCENT', col: [205, 185, 255], text: 'A BOLD MOON-SHAPED SWEEP.' },
+      { id: 'blade', name: 'BLADE', col: [160, 230, 255], text: 'THIN, LONG AND SHARP.' },
+      { id: 'twin', name: 'TWIN', col: [255, 211, 74], text: 'TWO ARCS, ONE INSIDE THE OTHER.' },
+      { id: 'sparks', name: 'SPARKS', col: [255, 150, 214], text: 'A TRAIL OF GLOWING DOTS.' },
+    ],
+  },
 ];
 export const TRAIT_DEFAULTS = Object.fromEntries(TRAIT_CATEGORIES.map((c) => [c.id, c.options[0].id]));
 export const traitCategory = (cat) => TRAIT_CATEGORIES.find((c) => c.id === cat) || null;

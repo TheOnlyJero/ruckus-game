@@ -4,6 +4,7 @@ import { MOVES, MOVESETS, moveByName, movesetFor } from '../combat/moves.js';
 import { ITEMS } from '../items/items.js';
 import { itemFrameTexture } from '../items/Bomb.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
+import { FX_COLORS, fxHex } from '../fx/Effects.js';
 import { WING_PAD } from '../character/Rig.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
@@ -367,21 +368,24 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** the epic layer at the start of every strike: a slash arc, speed lines for the fast ones, shockwaves for the smashes, light for the ANGEL's specials (src/fx/Effects.js) */
   strikeFx(m, feet, f, z) {
     const sc = this.scene; if (!sc.vfx) return;
-    const col = this.wings ? 1 : 0, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0), x = Math.round(this.x), cy = Math.round(feet + (hb.y0 + hb.y1) / 2 * z);
-    if (reach >= 24 && !m.dive) sc.vfx('arc', Math.round(this.x + f * hb.x0 * 0.35 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z), col);
+    const col = this.fxColor(), style = ['crescent', 'blade', 'twin', 'sparks'].indexOf(this.traits.arcStyle) + 0, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0), x = Math.round(this.x), cy = Math.round(feet + (hb.y0 + hb.y1) / 2 * z);
+    if (reach >= 24 && !m.dive) sc.vfx('arc', Math.round(this.x + f * hb.x0 * 0.35 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z), col, Math.max(0, style));
     if (m.lunge >= 110 * UNITS || m.wing === 'glide') sc.vfx('streak', x, Math.round(feet - 16), f, 0, col);
     if (m.slam) sc.vfx('wave', x + f * 14, Math.round(feet), f, 2, 0);
-    if (m.wing === 'glide') sc.vfx('wave', x, Math.round(feet), f, 1, 1);
-    if (m.wing === 'rise') { sc.vfx('pillar', x, Math.round(feet), f, 70, 1); sc.vfx('feather', x, Math.round(feet - 20), f, 7); }
-    if (m.wing === 'burst') { sc.vfx('ring', x, Math.round(feet - 24), f, 64, 1); sc.vfx('pillar', x, Math.round(feet), f, 110, 1); sc.vfx('wave', x, Math.round(feet), f, 2, 1); sc.vfx('feather', x, Math.round(feet - 24), f, 14); }
+    if (m.wing === 'glide') sc.vfx('wave', x, Math.round(feet), f, 1, col);
+    if (m.wing === 'rise') { sc.vfx('pillar', x, Math.round(feet), f, 70, col); sc.vfx('feather', x, Math.round(feet - 20), f, 7); }
+    if (m.wing === 'burst') { sc.vfx('ring', x, Math.round(feet - 24), f, 64, col); sc.vfx('pillar', x, Math.round(feet), f, 110, col); sc.vfx('wave', x, Math.round(feet), f, 2, col); sc.vfx('feather', x, Math.round(feet - 24), f, 14); }
   }
+
+  /** the colour index of this fighter's effects (src/fx/Effects.js): the ARC COLOR custom, or by default gold for the ANGEL and white for everyone else */
+  fxColor() { const i = FX_COLORS.indexOf(this.traits.arcColor); return i >= 0 ? i : this.wings ? 1 : 0; }
 
   /** afterimages: fast moves leave ghost copies of the fighter that fade out */
   ghostTick(dt) {
     const m = this.move, fast = m && (m.wing === 'glide' || m.wing === 'dive' || m.dive || m.lunge >= 150 * UNITS) && this.moveAt >= m.t[0] * 0.6;
     this.ghostT = (this.ghostT || 0) - dt; if (!fast || this.ghostT > 0 || !this.visible) return;
     this.ghostT = 0.045;
-    const mk = (key) => { const g = this.scene.add.image(this.x, this.y, key).setFlipX(this.flipX).setDepth(this.depth - 0.2).setTintFill(this.wings ? 0xffe9a0 : 0xffffff).setAlpha(0.45); this.scene.tweens.add({ targets: g, alpha: 0, duration: 190, onComplete: () => g.destroy() }); };
+    const mk = (key) => { const g = this.scene.add.image(this.x, this.y, key).setFlipX(this.flipX).setDepth(this.depth - 0.2).setTintFill(fxHex(this.fxColor())).setAlpha(0.45); this.scene.tweens.add({ targets: g, alpha: 0, duration: 190, onComplete: () => g.destroy() }); };
     mk(this.texKey); if (this.wingImg && this.wingImg.visible) mk(this.wingKey);
   }
 
