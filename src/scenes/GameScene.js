@@ -391,12 +391,14 @@ export class GameScene extends Phaser.Scene {
     if (!hb || vic.dead || vic.lastHitBy[att.uid] === att.moveId) return;
     const b = vic.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
-    const m = att.move, dir = att.facing, mul = att.combo.damageMul, dmg = m.dmg * mul * att.stat.power;
-    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: att, melee: true });
+    const m = att.move, dir = att.facing, mul = att.combo.damageMul, counter = att.counterT > 0 && !m.grab && !m.special, dmg = m.dmg * mul * att.stat.power * (counter ? 1.5 : 1);
+    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: att, melee: true, grab: !!m.grab });
     if (res === 'none') return;
     if (res === 'parried') { vic.lastHitBy[att.uid] = att.moveId; this.parryFx(att, vic, dir, Math.round(dir > 0 ? b.left : b.right), Math.round(hb.y + hb.h / 2)); return; }
     vic.lastHitBy[att.uid] = att.moveId;
     const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round(hb.y + hb.h / 2);
+    if (res === 'hit' && m.grab) { vic.setPosition(Math.round(att.x + dir * 8), Math.round(att.y - 18)); this.sfx.play('land', { x: px, vol: 1.2 }); this.cameras.main.shake(180, 0.008); this.popText(att.x, att.y - 34, 'GRAB!', [190, 120, 255]); }      // GRAPPLER: lifted over his head, then thrown behind him
+    if (res === 'hit' && counter) { att.counterT = 0; this.popText(att.x, att.y - 34, 'COUNTER!', [255, 110, 90]); }      // BOXER
     if (res === 'hit') {
       att.combo.landed(); att.stats.hits++; att.stats.dealt += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, att.combo.count);
       const big = m.fx === 'big' || att.combo.count >= 4;
@@ -435,7 +437,7 @@ export class GameScene extends Phaser.Scene {
     att.guarding = false; att.move = null; att.invuln = 0; att.hitBuf = 0;
     att.receive({ id: -1, dmg: 15, dir: -dir, knock: { angle: 0.62, mul: 2.4 }, reaction: 'back', src: vic });
     att.stun = Math.max(att.stun, 0.55); vic.stats.hits++; vic.stats.dealt += 15;
-    const set = MOVESETS[vic.character.moveset] || MOVESETS.stick, mv = set.upkick;
+    const mv = vic.set.upkick;
     if (mv) { vic.move = mv; vic.moveT = 0; vic.moveSpeed = 1.5; vic.moveId++; vic.hitBuf = 0; vic.lunged = true; vic.guarding = false; att.lastHitBy[vic.uid] = vic.moveId; }
     vic.parryOpen = 0; vic.invuln = Math.max(vic.invuln, 0.5); vic.flash = 0.18;
     this.fx('big', px, py, dir); this.spark(px, py, [[255, 255, 255], [90, 240, 255], [255, 226, 96]], 14);
@@ -451,8 +453,10 @@ export class GameScene extends Phaser.Scene {
     this.spark(x, y, [[107, 227, 107], [255, 255, 255], [60, 160, 70]], 9); this.sfx.play('hitSmall', { x, rate: 1.3 }); this.cameras.main.shake(90, 0.004);
   }
   /** the PARRY! text that pops up and fades (separate from parryFx so guests can draw it from a host event) */
-  parryPop(x, y) {
-    const t = this.add.image(Math.round(x), Math.round(y), pixelText(this, 'PARRY!', [120, 240, 255], 2, 2)).setDepth(90).setScale(0.6);
+  parryPop(x, y) { this.popText(x, y, 'PARRY!', [120, 240, 255]); }
+  /** a word that pops up over a fighter and fades (PARRY!, COUNTER!, GRAB!) */
+  popText(x, y, str, col) {
+    const t = this.add.image(Math.round(x), Math.round(y), pixelText(this, str, col, 2, 2)).setDepth(90).setScale(0.6);
     this.tweens.add({ targets: t, scale: 1.2, duration: 120, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, y: t.y - 16, alpha: 0, delay: 380, duration: 340, onComplete: () => t.destroy() });
   }

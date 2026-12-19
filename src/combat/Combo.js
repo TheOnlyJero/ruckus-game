@@ -11,7 +11,7 @@ export class Combo {
   update(dt) { if (this.count > 0) { this.timer -= dt; if (this.timer <= 0) this.count = 0; } }
   /** pick the next punch (the pools are in MOVESETS, src/combat/moves.js) */
   next() {
-    const c = this.count, set = MOVESETS[this.character] || MOVESETS.stick;
+    const c = this.count, set = typeof this.character === 'object' ? this.character : MOVESETS[this.character] || MOVESETS.stick;      // (a key, or a whole moveset: a fighting style)
     let key;
     if (c > 0 && (c + 1) % COMBAT.finisherEvery === 0) key = set.finisher;
     else {

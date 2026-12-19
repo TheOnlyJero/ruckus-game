@@ -138,6 +138,39 @@ Object.assign(ATTACK_POSES, {
               hit:  pose({ lean: 0.4, headLean: 0.2, leg: [[0.5, 0.2], [0.3, 0.2]], arm: [[2.3, 0.4], [2.1, 0.4]] }) },
 });
 
+
+// --- FIGHTING STYLES (src/traits/traits.js, STYLES in moves.js): the moves a style adds that the stick does not have. Boxer = b_*, Kicker = k_*, Grappler = g_* ---
+const GA = [G0, G1];
+Object.assign(ATTACK_POSES, {
+  // BOXER: a low hook to the body, a lunging superman punch (running + hit), a punch thrown in the air, an overhand smash on the dive
+  b_body:   { wind: pose({ lean: 0.42, headLean: 0.1, dx: -0.5, leg: [[0.8, 1.5], [-0.5, 1.2]], arm: [[-0.4, 1.6], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.38, headLean: 0.1, dx: 2.2, leg: [[0.9, 1.5], [-0.6, 1.2]], arm: [[1.15, 1.3], [1.0, 1.9]] }) },
+  b_rush:   { wind: pose({ lean: 0.3, headLean: 0.05, dx: -1, leg: [[0.9, 1.3], [-0.8, 1.0]], arm: [[-0.4, 1.8], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.78, headLean: 0.2, dx: 5, lift: 2, leg: [[1.0, 1.0], [-1.1, 0.2]], arm: [[1.55, 0.0], [1.0, 1.9]] }) },
+  b_air:    { wind: pose({ lean: 0.05, leg: [[1.0, 1.9], [0.6, 1.7]], arm: [[0.4, 2.2], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.3, headLean: 0.08, dx: 1.5, leg: [[1.0, 1.9], [0.6, 1.7]], arm: [[1.55, 0.0], [0.6, 1.9]] }) },
+  b_drop:   { wind: pose({ lean: 0.05, leg: [[1.0, 1.9], [0.6, 1.7]], arm: [[2.9, 0.2], [2.4, 0.4]] }),
+              hit:  pose({ lean: 0.6, headLean: 0.2, dx: 1, leg: [[0.5, 0.3], [0.2, 0.3]], arm: [[1.2, 0.1], [2.0, 0.3]] }) },
+  // KICKER: the axe kick (leg straight up, then chopped down) and the slide kick (running + hit: low, leaning back, leg out along the floor)
+  k_axe:    { wind: pose({ lean: -0.3, headLean: -0.1, dx: -0.8, leg: [[2.9, 0.1], [-0.05, 0.05]], arm: [[-1.0, 0.6], [1.4, 1.1]] }),
+              hit:  pose({ lean: 0.1, headLean: 0.05, dx: 0.5, leg: [[1.1, 0.05], [-0.1, 0.1]], arm: [[-0.6, 0.6], [1.2, 1.0]] }) },
+  k_slide:  { wind: pose({ lean: -0.4, headLean: -0.1, leg: [[1.2, 1.0], [0.7, 1.6]], arm: [[0.8, 0.5], [-0.4, 0.6]] }),
+              hit:  pose({ lean: -1.1, headLean: -0.3, lift: -6, dx: 1, leg: [[1.5, 0.05], [1.3, 0.3]], arm: [[-0.5, 0.4], [0.2, 0.5]] }) },
+  // GRAPPLER: a two-handed shove, a knee, an elbow, the grab (arms out, then hoisted overhead), a shoulder tackle
+  g_shove:  { wind: pose({ lean: 0.05, dx: -0.5, leg: [[0.6, 0.9], [-0.5, 0.6]], arm: [[0.8, 1.8], [0.7, 1.9]] }),
+              hit:  pose({ lean: 0.45, headLean: 0.1, dx: 3, leg: [[0.9, 1.1], [-0.8, 0.3]], arm: [[1.52, 0.0], [1.4, 0.1]] }) },
+  g_knee:   { wind: pose({ lean: 0.2, headLean: 0.05, leg: [[0.6, 1.0], [-0.4, 0.5]], arm: [[1.3, 1.0], [1.0, 1.0]] }),
+              hit:  pose({ lean: 0.35, headLean: 0.1, dx: 1.5, lift: 1, leg: [[1.7, 1.9], [-0.05, 0.1]], arm: [[0.9, 1.6], [0.6, 1.7]] }) },
+  g_elbow:  { wind: pose({ lean: -0.15, dx: -1, leg: [[0.5, 0.9], [-0.5, 0.6]], arm: [[-0.6, 2.2], [1.0, 1.9]] }),
+              hit:  pose({ lean: 0.4, headLean: 0.1, dx: 2.5, leg: [[0.8, 1.0], [-0.7, 0.3]], arm: [[1.4, 2.4], [1.0, 1.9]] }) },
+  g_grab:   { wind: pose({ lean: 0.3, headLean: 0.1, dx: 1, leg: [[0.9, 1.4], [-0.6, 1.1]], arm: [[1.5, 0.1], [1.4, 0.1]] }),
+              keys: [pose({ lean: 0.05, headLean: 0, dx: 1, lift: 1, leg: [[0.7, 1.2], [-0.5, 0.9]], arm: [[2.3, 0.3], [2.2, 0.3]] })],
+              hit:  pose({ lean: -0.4, headLean: -0.2, lift: 2.5, leg: [[0.5, 0.8], [-0.5, 0.7]], arm: [[3.0, 0.1], [3.0, 0.1]] }) },
+  g_tackle: { wind: pose({ lean: 0.45, headLean: 0.1, dx: -1, leg: [[1.0, 1.3], [-0.9, 1.0]], arm: [[0.9, 1.8], [0.7, 1.8]] }),
+              hit:  pose({ lean: 0.9, headLean: 0.25, dx: 5, leg: [[1.2, 0.8], [-0.8, 0.6]], arm: [[1.5, 1.6], [1.3, 1.7]] }) },
+});
+void GA;
+
 // --- hit reactions, one per kind of hit ---
 export const HURT_POSES = {
   back:  HURT,                                                                                                                                  // straight punches: snapped back, arms up
@@ -155,4 +188,5 @@ for (const [name, m] of Object.entries(ATTACK_POSES)) {
 }
 for (const p of Object.values(HURT_POSES)) p.headYaw = YAW.side;
 for (const n of ['overhead', 'slam', 'bodyslam']) { ATTACK_POSES[n].wind.headYaw = YAW.front; ATTACK_POSES[n].hit.headYaw = YAW.front; }      // the two-fisted ones face us: the V shows
+for (const n of ['g_grab']) { ATTACK_POSES[n].wind.headYaw = YAW.front; ATTACK_POSES[n].hit.headYaw = YAW.front; }
 ATTACK_POSES.tiger.wind.headYaw = YAW.qf; ATTACK_POSES.haymaker.wind.headYaw = YAW.qf;

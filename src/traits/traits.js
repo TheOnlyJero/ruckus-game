@@ -14,6 +14,15 @@ export const TRAIT_CATEGORIES = [
       { id: 'thorns', name: 'THORNS', col: [107, 227, 107], text: 'BLOCKED ATTACKERS GET HURT: 5% AND A SHOVE THAT BREAKS THEIR COMBO.', tips: ['PUNISHES BUTTON MASHERS', 'ONLY WORKS ON BLOCKED HITS'] },
     ],
   },
+  {
+    id: 'style', name: 'STYLE', blurb: 'HOW YOU FIGHT: THE MOVES YOUR BUTTONS DO.',
+    options: [
+      { id: 'normal', name: 'NORMAL', col: [205, 185, 255], text: 'YOUR FIGHTER OWN MOVES. A BIT OF EVERYTHING.', tips: ['PUNCHES AND KICKS', 'NO WEAKNESS, NO SPECIALTY'] },
+      { id: 'boxer', name: 'BOXER', col: [255, 90, 74], text: 'FAST PUNCHES ONLY. BLOCK A HIT AND YOUR NEXT PUNCH IS A COUNTER, 50% HARDER.', tips: ['STICK DOWN: BODY HOOK', 'RUN AND HIT: SUPERMAN PUNCH', 'SHORT REACH, LIGHT KNOCKBACK'] },
+      { id: 'kicker', name: 'KICKER', col: [255, 161, 58], text: 'LONG LEGS: KICKS REACH 30% FARTHER. AXE KICK, SPIN KICK AND A SLIDE.', tips: ['RUN AND HIT: SLIDE KICK', 'SLOWER SWINGS', 'CANNOT HIT FOES RIGHT ON YOU'] },
+      { id: 'grappler', name: 'GRAPPLER', col: [176, 112, 255], text: 'SHORT AND HEAVY. STICK DOWN AND HIT GRABS AND THROWS, THROUGH ANY SHIELD.', tips: ['RUN AND HIT: SHOULDER TACKLE', 'SLOW GRAB, EASY TO DODGE', 'SHORT REACH'] },
+    ],
+  },
 ];
 export const TRAIT_DEFAULTS = Object.fromEntries(TRAIT_CATEGORIES.map((c) => [c.id, c.options[0].id]));
 export const traitCategory = (cat) => TRAIT_CATEGORIES.find((c) => c.id === cat) || null;

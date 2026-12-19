@@ -36,3 +36,9 @@ Lobby (HAT / ITEM arrows, FIGHTER arrows, key C), saved per player, sent online 
 Traits live in `src/traits/traits.js`: a list of categories (for now only SHIELD), each with options (`id`, `name`, `text`, `tips`). The lobby's TRAITS slot and traits screen list them by themselves,
 the choice is saved per player (`savedTrait` / `saveTrait`), carried by every `Fighter` as `fighter.traits` and sent online in the loadout (`traits` in the roster).
 To add a SHIELD option: add it to `options`, then read `fighter.traits.shield` in `Fighter.receive` (the block) or `GameScene.resolve` (what happens after). PARRY is the example (`parryOpen` in `Fighter.step`, `GameScene.parryFx`).
+
+### Fighting styles (TRAITS > STYLE)
+
+A style is a moveset: `STYLE_SETS` in `src/combat/moves.js` (boxer, kicker, grappler) swaps which move each stick direction picks, the random chain and the finisher; `speed` makes every swing faster (under 1) or slower.
+Its moves are in `MOVES` (b_*, k_*, g_*; `sx()` makes a tuned copy of an existing move) and the poses for the new ones are in `ATTACK_POSES` (`src/character/Poses.js`). A move name must be unique: online guests find moves by name.
+Special flags: `grab: true` (goes through every shield, see `Fighter.receive` and `GameScene.resolve`). The boxer's counter-punch is `Fighter.counterT`.

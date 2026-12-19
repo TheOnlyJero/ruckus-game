@@ -1,6 +1,6 @@
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
-import { MOVES, MOVESETS, moveByName } from '../combat/moves.js';
+import { MOVES, MOVESETS, moveByName, movesetFor } from '../combat/moves.js';
 import { ITEMS } from '../items/items.js';
 import { itemFrameTexture } from '../items/Bomb.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
@@ -28,14 +28,14 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const tex = scene.textures.createCanvas(key, F, F);
     super(scene, x, y, key);
     scene.add.existing(this); scene.physics.add.existing(this);
-    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', ...(traits || {}) }; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
+    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', style: 'normal', ...(traits || {}) }; this.set = movesetFor(this.character, this.traits.style); this.styleSpeed = this.set.speed || 1; this.counterT = 0; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
     const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
     this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);                 // leaving the blast zone costs a stock (the match decides)
     this.coyote = 0; this.buffered = 0; this.facing = facing; this.setFlipX(facing < 0);
-    this.combo = new Combo(this.character.moveset); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
+    this.combo = new Combo(this.set); this.move = null; this.moveT = 0; this.moveAt = 0; this.moveSpeed = 1; this.moveId = 0; this.hitBuf = 0; this.guarding = false; this.lunged = false;
     this.percent = 0; this.stun = 0; this.invuln = 0; this.flash = 0; this.hurtPose = HURT_POSES.back; this.lastHitBy = {};
     this.locked = false; this.dead = false; this.stocks = 3; this.team = UID;      // (a fighter is his own team; the match puts the 2v2 teams together)
     this.specialCd = 0; this.specialBuf = 0; this.blastUsed = false; this.spawned = true; this.itemReady = true;      // the item (a special move with a cooldown): itemReady = the bomb is on his back
@@ -85,7 +85,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (!this.move && !hurt && this.item && this.specialBuf > 0 && this.specialCd <= 0) this.startSpecial(moveY, held, onGround);
     if (this.move && this.move.special && !this.spawned && this.moveT / this.moveSpeed >= this.move.spawnAt) { this.spawned = true; this.specialCd = this.move.cooldown; this.scene.useSpecial(this, this.move.special, this.specialAim, moveX); }
     this.itemReady = this.specialCd <= 0;
-    this.bubblePop = Math.max(0, this.bubblePop - dt); this.rollT = Math.max(0, this.rollT - dt); this.rollCd = Math.max(0, this.rollCd - dt);
+    this.counterT = Math.max(0, this.counterT - dt); this.bubblePop = Math.max(0, this.bubblePop - dt); this.rollT = Math.max(0, this.rollT - dt); this.rollCd = Math.max(0, this.rollCd - dt);
     if (this.traits.shield === 'bubble') {      // BUBBLE: popped = no guard until it is back; hurt-free time grows it back a hit at a time
       if (this.bubbleHp <= 0) { this.bubbleCd -= dt; if (this.bubbleCd <= 0) { this.bubbleHp = 3; this.bubbleT = 0; this.scene.spark(Math.round(this.x), Math.round(this.y - 2), [[120, 200, 255], [255, 255, 255]], 8); } guardH = false; }
       else if (this.bubbleHp < 3) { this.bubbleT += dt; if (this.bubbleT > 3.5) { this.bubbleHp++; this.bubbleT = 0; } }
@@ -101,11 +101,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     }
     if (!this.move && !this.guarding && this.hitBuf > 0) {            // start a hit: random, but the chain decides what it can be
       const down = moveY > 0.5, up = moveY < -0.5;
-      const set = MOVESETS[this.character.moveset] || MOVESETS.stick, running = onGround && set.dash && Math.abs(b.velocity.x) > 88 * UNITS && Math.sign(b.velocity.x) === this.facing;
+      const set = this.set, running = onGround && set.dash && Math.abs(b.velocity.x) > 88 * UNITS && Math.sign(b.velocity.x) === this.facing;
       this.move = !onGround ? (down ? set.dive : set.airkick) : down ? set.sweep : up ? set.upkick : running ? set.dash : this.combo.next();     // stick direction picks the kick (the brute: smash, tiger uppercut), running + hit = the brute's charge, otherwise random
       if (this.move.dive) this.setVelocity(this.facing * 70 * UNITS, 260 * UNITS);
       this.scene.sfx.swing(this.move, this.x);
-      this.moveT = 0; this.moveSpeed = this.combo.speed * (this.character.attack || 1); this.moveId++; this.hitBuf = 0; this.lunged = false;
+      this.moveT = 0; this.moveSpeed = this.combo.speed * (this.character.attack || 1) * this.styleSpeed; this.moveId++; this.hitBuf = 0; this.lunged = false;
     }
     this.moveAt = this.move ? this.moveT / this.moveSpeed : 0;         // time in the move at normal speed (what the pose uses)
 
@@ -205,17 +205,19 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.dead || this.invuln > 0) return 'none';
     if (hit.src && hit.src !== this && hit.src.team === this.team) return 'none';      // teams: no friendly fire
     const facingAttacker = this.facing === -hit.dir;
-    if (this.traits.shield === 'bubble' && this.guarding && this.stun <= 0 && this.bubbleHp > 0) {      // BUBBLE: blocks from every side
+    const guardable = !hit.grab;      // (a GRAB goes through every shield)
+    if (guardable && this.traits.shield === 'bubble' && this.guarding && this.stun <= 0 && this.bubbleHp > 0) {      // BUBBLE: blocks from every side
       this.bubbleHp--; this.bubbleT = 0; this.bubblePop = 0.2; this.setVelocityX(hit.dir * 50 * UNITS);
       if (this.bubbleHp <= 0) { this.bubbleCd = 5; this.guarding = false; this.scene.spark(Math.round(this.x), Math.round(this.y - 2), [[120, 200, 255], [255, 255, 255]], 14); this.scene.sfx.play('block', { x: this.x, vol: 1.3 }); }
       return 'blocked';
     }
-    if (this.guarding && facingAttacker && this.stun <= 0 && this.parryOpen > 0 && hit.melee) {      // PARRY: guard tapped right on time = no damage (the scene then fires the counter)
+    if (guardable && this.guarding && facingAttacker && this.stun <= 0 && this.parryOpen > 0 && hit.melee) {      // PARRY: guard tapped right on time = no damage (the scene then fires the counter)
       this.parryOpen = 0; this.invuln = Math.max(this.invuln, 0.35);
       return 'parried';
     }
-    if (this.guarding && facingAttacker && this.stun <= 0) {                     // a guard only works against what you are facing
+    if (guardable && this.guarding && facingAttacker && this.stun <= 0) {                     // a guard only works against what you are facing
       this.setVelocityX(hit.dir * 70 * UNITS);
+      if (this.traits.style === 'boxer') this.counterT = 0.8;      // BOXER: the next punch within this time is a counter-punch
       if (this.traits.shield === 'thorns' && hit.melee && hit.src && hit.src !== this) this.scene.thornsFx(this, hit.src, hit.dir);      // THORNS: the attacker pays
       return 'blocked';
     }

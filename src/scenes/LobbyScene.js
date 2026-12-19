@@ -135,21 +135,28 @@ export class LobbyScene extends Phaser.Scene {
     this.itemKind = this.label(x + w / 2, ty + TILE + 21, '', GREY, 1, 0, 0.5, 0.5);
   }
 
-  /** the TRAITS slot under the item: the shield you carry (more categories later). Tap it to open the traits screen */
+  /** the TRAITS slot under the item: the shield and the fighting style you carry, side by side. Tap it to open the traits screen */
   buildTraitsPanel() {
     const w = 104, x = this.W - M - w, y = this.itemBottom + 5, h = 36;
     this.panel(x, y, w, h);
     this.traitLbl = this.label(x + 9, y + 5, 'TRAITS', GOLD);
-    this.traitGlyph = this.add.graphics().setDepth(63);
-    this.traitName = this.label(x + 29, y + 24, 'NORMAL', WHITE, 2, 0, 0, 0.5);
-    this.gx = x + 9; this.gy = y + 18;
+    this.traitGlyph = this.add.graphics().setDepth(63); this.styleGlyph = this.add.graphics().setDepth(63);
+    this.traitName = this.label(x + 24, y + 26, 'NORMAL', WHITE, 1, 0, 0, 0.5);
+    this.styleName = this.label(x + 77, y + 26, 'NORMAL', WHITE, 1, 0, 0, 0.5);
+    this.gx = x + 9; this.gy = y + 19; this.sgx = x + 62;
     this.hit(x, y, w, h, () => this.openTraits());
   }
-  /** a little shield (cyan when it parries) at (x, y) */
+  /** a little shield at (x, y) */
   drawShield(g, x, y, col) {
-    g.clear(); g.fillStyle(INK, 1); g.fillRect(x - 1, y - 1, 15, 11); g.fillTriangle(x - 1, y + 9, x + 14, y + 9, x + 6, y + 18);
-    g.fillStyle(col, 1); g.fillRect(x, y, 13, 9); g.fillTriangle(x, y + 9, x + 13, y + 9, x + 6, y + 16);
-    g.fillStyle(0xffffff, 0.55); g.fillRect(x + 2, y + 2, 3, 5);
+    g.clear(); g.fillStyle(INK, 1); g.fillRect(x - 1, y - 1, 13, 10); g.fillTriangle(x - 1, y + 8, x + 12, y + 8, x + 5, y + 15);
+    g.fillStyle(col, 1); g.fillRect(x, y, 11, 8); g.fillTriangle(x, y + 8, x + 11, y + 8, x + 5, y + 13);
+    g.fillStyle(0xffffff, 0.55); g.fillRect(x + 2, y + 2, 3, 4);
+  }
+  /** a little fist at (x, y) */
+  drawFist(g, x, y, col) {
+    g.clear(); g.fillStyle(INK, 1); g.fillRect(x - 1, y - 1, 14, 12);
+    g.fillStyle(col, 1); g.fillRect(x, y, 12, 10); g.fillStyle(INK, 0.55); for (const dx of [3, 6, 9]) g.fillRect(x + dx, y, 1, 4);
+    g.fillStyle(0xffffff, 0.5); g.fillRect(x + 1, y + 6, 4, 2);
   }
   /** the picture on an item's tile: the item itself, as it is in the game (its first held frame) at 2x, made once */
   itemIconFor(item) {
@@ -275,11 +282,12 @@ export class LobbyScene extends Phaser.Scene {
     this.itemNone.setVisible(!item);
     this.itemName.setTexture(pixelText(this, item ? item.name : 'NONE', WHITE, 2, 0));
     this.itemKind.setTexture(pixelText(this, item ? item.kind : '-', item ? GOLD : GREY, 1, 0));
-    const sh = this.traits[this.ed].shield, shOpt = traitCategory('shield').options.find((o) => o.id === sh);
+    const tr = this.traits[this.ed], hex = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
     this.traitLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} TRAITS` : 'TRAITS', GOLD, 2, 2));
-    const sc = shOpt ? shOpt.col : [205, 185, 255];
-    this.traitName.setTexture(pixelText(this, shOpt ? shOpt.name : 'NORMAL', sh === 'normal' ? WHITE : sc, 2, 0));
-    this.drawShield(this.traitGlyph, this.gx, this.gy, (sc[0] << 16) | (sc[1] << 8) | sc[2]);
+    for (const [cat, nameImg, glyph, gx, draw] of [['shield', this.traitName, this.traitGlyph, this.gx, this.drawShield], ['style', this.styleName, this.styleGlyph, this.sgx, this.drawFist]]) {
+      const opt = traitCategory(cat).options.find((o) => o.id === tr[cat]) || traitCategory(cat).options[0], col = opt.col;
+      nameImg.setTexture(pixelText(this, opt.name, tr[cat] === 'normal' ? WHITE : col, 1, 0)); draw.call(this, glyph, gx, this.gy, hex(col));
+    }
   }
   setMap(d) {
     const i = (MAPS.findIndex((o) => o.id === this.st.stage) + d + MAPS.length) % MAPS.length;
@@ -419,7 +427,7 @@ export class LobbyScene extends Phaser.Scene {
     this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
     this.ovText(M, 7, this.two ? `P${this.ed + 1} TRAITS` : 'TRAITS', GOLD, 3, 2);
     this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
-    if (!('ontouchstart' in window)) this.ovText(W - M - 68, 12, 'T OR ESC CLOSE', GREY, 1, 0, 1, 0);
+    if (!('ontouchstart' in window)) this.ovText(W - M - 68, 12, 'T CLOSE   TAB NEXT SLOT', GREY, 1, 0, 1, 0);
     o.py = py; o.ph = ph; o.LW = 100;
     this.ovPanel(M, py, o.LW, ph);      // left: one button per category
     this.ovText(M + 9, py + 5, 'SLOTS', GOLD, 2, 2);
@@ -455,8 +463,9 @@ export class LobbyScene extends Phaser.Scene {
   }
   traitKeys(J, k) {
     const U = J(k.up) | J(k.w), D = J(k.down) | J(k.s), L = J(k.left) | J(k.a), R = J(k.right) | J(k.d), C = J(k.trait) | J(k.esc) | J(k.enter) | J(k.j) | J(k.x) | J(k.space);
-    J(k.tab); J(k.bot); J(k.hat); J(k.char); J(k.item);
+    const T = J(k.tab); J(k.bot); J(k.hat); J(k.char); J(k.item);
     if (C) { this.closeItems(); return; }
+    if (T) { this.ov.cat = (this.ov.cat + 1) % TRAIT_CATEGORIES.length; this.traitDetail(); this.sfx.play('color'); return; }      // (TAB: the next slot)
     const cur = TRAIT_CATEGORIES[this.ov.cat], i = cur.options.findIndex((q) => q.id === this.traits[this.ed][cur.id]), n = cur.options.length, cols = n > 3 ? 2 : 1, to = R ? i + 1 : L ? i - 1 : D ? i + cols : U ? i - cols : i;
     if (to !== i && to >= 0 && to < n) this.equipTrait(cur.id, cur.options[to].id);
   }

@@ -71,6 +71,7 @@ export class NetSession {
     wrap(scene, 'spark', (x, y, c, n) => ['spark', x, y, c, n]);
     wrap(scene.cameras.main, 'shake', (dur, i) => ['shake', dur, i]);
     wrap(scene, 'parryPop', (x, y) => ['parryPop', x, y]);
+    wrap(scene, 'popText', (x, y, t, c) => ['popText', x, y, t, c]);
     wrap(scene, 'impactFrame', (x, y, d, b) => ['impact', x, y, d, b]);
     wrap(scene.match, 'banner', (t, c, s, h, y) => ['banner', t, c, s, h, y]);
     wrap(scene.match, 'flash', (a, d, c) => ['flash', a, d, c]);
@@ -131,6 +132,7 @@ export class NetSession {
     else if (k === 'slow') scene.match.slow(...a);
     else if (k === 'impact') scene.impactFrame(...a);
     else if (k === 'parryPop') scene.parryPop(...a);
+    else if (k === 'popText') scene.popText(...a);
     else if (k === 'koBurst') scene.match.koBurst(...a);
     else if (k === 'boom') scene.boom(...a);
     else if (k === 'shatterFx') scene.shatterFx(...a);
