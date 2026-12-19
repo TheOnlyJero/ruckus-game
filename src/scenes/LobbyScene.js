@@ -36,8 +36,9 @@ export class LobbyScene extends Phaser.Scene {
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
     this.events.once('shutdown', () => { this.touch.onTap = null; this.touch.show(true); });
-    this.onResize = () => (this.going ? this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') : this.scene.restart());
-    this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
+    const bw = this.scale.width, bh = this.scale.height;      // (only a real change of the game size rebuilds the lobby)
+    this.onResize = () => { if (this.going) { if (this.resizeGo) return; this.resizeGo = true; this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene'); return; } if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
+    this.scale.on('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, char: K.C, tab: K.TAB, esc: K.ESC, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
     this.cameras.main.setScroll(0, 0);

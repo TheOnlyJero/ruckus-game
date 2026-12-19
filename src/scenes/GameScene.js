@@ -6,7 +6,7 @@ import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
-import { BotBrain, DummyBrain } from '../ai/Brain.js';
+import { BotBrain, DummyBrain, InsaneBrain } from '../ai/Brain.js';
 import { HATS, savedHat, hatById } from '../cosmetics/hats.js';
 import { SKINS, savedSkin, savedCharacter, CHARACTER_LIST } from '../character/characters.js';
 import { TouchControls } from '../input/TouchControls.js';
@@ -120,7 +120,7 @@ export class GameScene extends Phaser.Scene {
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot || 'normal';
     this.two = which === 'p2';                                          // local 2-player: a second human on the same keyboard, no brain
-    this.brain = this.two || this.netSession ? null : which === 'dummy' ? new DummyBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    this.brain = this.two || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
     this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
     if (lo) {
@@ -159,7 +159,11 @@ export class GameScene extends Phaser.Scene {
     this.setupQol();
     if (this.netSession) { this.netSession.scene = this; if (this.netSession.host) this.netSession.attachHost(this); }
     // the screen size changed (rotation, resize): rebuild the room to the new size. (Online the arena has a fixed size, so there is nothing to rebuild.)
-    if (!this.netSession) { this.onResize = () => this.scene.restart(); this.scale.once('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize)); }
+    if (!this.netSession) {      // (a 'resize' is also sent by a plain zoom refresh: only rebuild the room when the game size itself changed, or turning the phone would restart the match)
+      const bw = this.scale.width, bh = this.scale.height;
+      this.onResize = () => { if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
+      this.scale.on('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));
+    }
   }
 
   /** quality of life: settings gates, the YOU arrow, the combo hint, training readout, ping, vibration, pause menu (all local to this device) */
