@@ -46,6 +46,7 @@ export const COMBAT = {
   knockBase: 90 * UNITS, knockGrowth: 3.0 * UNITS, knockQuad: 0.012,      // (knockQuad: above 125% the knockback grows a little faster and faster, so long fights end a bit sooner; below that it is the plain Smash-like line)
   
   stunBase: 0.12, stunPerSpeed: 0.0007,        // seconds of hit-stun = base + speed x this
+  parryWindow: 0.2, parryCd: 0.75,            // PARRY trait: a guard tapped this long before the hit lands is a perfect parry; then this long before the window can open again
   comboWindow: 1.3,                           // seconds after a landed hit to keep the chain alive
   comboSpeedUp: 0.05, comboSpeedMin: 0.72,    // each combo hit makes the next punch this much faster (down to the minimum)
   comboDamageUp: 0.1,                         // each combo hit adds this much damage to the next one

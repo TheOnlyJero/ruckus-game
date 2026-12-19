@@ -30,3 +30,9 @@ Only write what is different: `stats {speed, jump, weight, power}` (1 = same as 
 
 ## What picks them
 Lobby (HAT / ITEM arrows, FIGHTER arrows, key C), saved per player, sent online in the hello / loadout, and the bot picks random ones. Nothing else needs a list.
+
+## Traits (how a fighter fights)
+
+Traits live in `src/traits/traits.js`: a list of categories (for now only SHIELD), each with options (`id`, `name`, `text`, `tips`). The lobby's TRAITS slot and traits screen list them by themselves,
+the choice is saved per player (`savedTrait` / `saveTrait`), carried by every `Fighter` as `fighter.traits` and sent online in the loadout (`traits` in the roster).
+To add a SHIELD option: add it to `options`, then read `fighter.traits.shield` in `Fighter.receive` (the block) or `GameScene.resolve` (what happens after). PARRY is the example (`parryOpen` in `Fighter.step`, `GameScene.parryFx`).

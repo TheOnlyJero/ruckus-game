@@ -5,6 +5,7 @@ import { pixelText } from '../ui/PixelText.js';
 import { savedSkin, SKINS, savedCharacter, CHARACTERS } from '../character/characters.js';
 import { savedHat } from '../cosmetics/hats.js';
 import { savedItem } from '../items/items.js';
+import { savedTraits, cleanTraits } from '../traits/traits.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { NetClient } from '../net/NetClient.js';
@@ -231,7 +232,7 @@ export class OnlineScene extends Phaser.Scene {
   // ------------------------------------------------------------------ actions
   setup() { this.sfx.play('select'); this.max = this.max || 2; this.show('setup'); }
   /** what I look like to the others */
-  mine() { return { skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1) }; }
+  mine() { return { skin: savedSkin(1), hat: this.hatId(), item: this.itemId(), character: savedCharacter(1), traits: savedTraits(1) }; }
   host() { prefs.room = { max: this.max, mode: this.mode }; savePrefs();
     this.sfx.play('select');
     this.mySlot = 0; this.roster = Array(this.max).fill(null); this.roster[0] = this.mine(); this.popped = new Set();
@@ -254,7 +255,7 @@ export class OnlineScene extends Phaser.Scene {
     let skin = Number.isInteger(d.skin) && d.skin >= 0 && d.skin < SKINS.length ? d.skin : 0;
     const used = new Set(this.roster.filter(Boolean).map((r) => r.skin));
     for (let k = 0; used.has(skin) && k < SKINS.length; k++) skin = (skin + 1) % SKINS.length;
-    this.roster[slot] = { skin, hat: typeof d.hat === 'string' ? d.hat : null, item: typeof d.item === 'string' ? d.item : null, character: CHARACTERS[d.character] ? d.character : 'stick' };
+    this.roster[slot] = { skin, hat: typeof d.hat === 'string' ? d.hat : null, item: typeof d.item === 'string' ? d.item : null, character: CHARACTERS[d.character] ? d.character : 'stick', traits: cleanTraits(d.traits) };
   }
   /** host: tell everybody who is in the room */
   tellRoster() { this.client.send({ k: 'roster', max: this.max, mode: this.mode, players: this.roster }); }

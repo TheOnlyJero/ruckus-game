@@ -12,8 +12,9 @@ import { SKINS, savedSkin, savedCharacter, CHARACTER_LIST } from '../character/c
 import { TouchControls } from '../input/TouchControls.js';
 import { KeyboardControls } from '../input/KeyboardControls.js';
 import { Sfx } from '../audio/Sfx.js';
-import { MOVES } from '../combat/moves.js';
+import { MOVES, MOVESETS } from '../combat/moves.js';
 import { ITEMS, savedItem, itemById } from '../items/items.js';
+import { savedTraits, cleanTraits } from '../traits/traits.js';
 import { EXPLOSIONS } from '../items/explosions.js';
 import { Bomb } from '../items/Bomb.js';
 import { Bottle, FirePatch } from '../items/Molotov.js';
@@ -125,13 +126,13 @@ export class GameScene extends Phaser.Scene {
     this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
     if (lo) {
       const n = lo.players.length;
-      this.fighters = lo.players.map((pl, i) => { const x = Math.round(W * (i + 1) / (n + 1)); return new Fighter(this, x, this.standY, { name: 'P' + (i + 1), colors: SKINS[pl.skin], facing: x < W / 2 ? 1 : -1, character: pl.character, hat: hatById(pl.hat), item: itemById(pl.item) }); });
+      this.fighters = lo.players.map((pl, i) => { const x = Math.round(W * (i + 1) / (n + 1)); return new Fighter(this, x, this.standY, { name: 'P' + (i + 1), colors: SKINS[pl.skin], facing: x < W / 2 ? 1 : -1, character: pl.character, hat: hatById(pl.hat), item: itemById(pl.item), traits: cleanTraits(pl.traits) }); });
     } else {
       this.skinIx = savedSkin();                       // your colour (remembered); the opponent gets another one
       this.botSkinIx = this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
       if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
-      const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)] });
+      const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1), traits: lo ? cleanTraits(lo.p1.traits) : savedTraits(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
+      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)], traits: lo ? cleanTraits(lo.p2.traits) : this.two ? savedTraits(2) : null });
       this.fighters = [p1, p2];
     }
     this.player = this.fighters[0]; this.bot = this.fighters[1];
@@ -391,8 +392,9 @@ export class GameScene extends Phaser.Scene {
     const b = vic.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
     const m = att.move, dir = att.facing, mul = att.combo.damageMul, dmg = m.dmg * mul * att.stat.power;
-    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: att });
+    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: att, melee: true });
     if (res === 'none') return;
+    if (res === 'parried') { vic.lastHitBy[att.uid] = att.moveId; this.parryFx(att, vic, dir, Math.round(dir > 0 ? b.left : b.right), Math.round(hb.y + hb.h / 2)); return; }
     vic.lastHitBy[att.uid] = att.moveId;
     const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round(hb.y + hb.h / 2);
     if (res === 'hit') {
@@ -423,6 +425,36 @@ export class GameScene extends Phaser.Scene {
       this.fx('block', px, py, dir);
       this.sfx.play('block', { x: px });
     }
+  }
+
+  /**
+   * A PERFECT PARRY (host): vic tapped guard just before att's strike. No damage; att is thrown back by a huge counter and vic swings an uppercut. Shown with the inverted impact frame and a PARRY! pop.
+   * (the counter is applied by hand; vic's own swing is marked as already landed on att so it cannot hit twice)
+   */
+  parryFx(att, vic, dir, px, py) {
+    att.guarding = false; att.move = null; att.invuln = 0; att.hitBuf = 0;
+    att.receive({ id: -1, dmg: 15, dir: -dir, knock: { angle: 0.62, mul: 2.4 }, reaction: 'back', src: vic });
+    att.stun = Math.max(att.stun, 0.55); vic.stats.hits++; vic.stats.dealt += 15;
+    const set = MOVESETS[vic.character.moveset] || MOVESETS.stick, mv = set.upkick;
+    if (mv) { vic.move = mv; vic.moveT = 0; vic.moveSpeed = 1.5; vic.moveId++; vic.hitBuf = 0; vic.lunged = true; vic.guarding = false; att.lastHitBy[vic.uid] = vic.moveId; }
+    vic.parryOpen = 0; vic.invuln = Math.max(vic.invuln, 0.5); vic.flash = 0.18;
+    this.fx('big', px, py, dir); this.spark(px, py, [[255, 255, 255], [90, 240, 255], [255, 226, 96]], 14);
+    this.hitStop(0.2); this.cameras.main.shake(230, 0.012); this.sfx.play('block', { x: px, vol: 1.3 }); this.sfx.hit(mv || att.move || MOVES.cross, { x: px, heavy: 1, combo: 0 });
+    this.match.flash(0.35, 0.12);
+    this.parryPop(vic.x, vic.y - 30);
+    this.impactCd = this.time.now + 1200; this.impactFrame(px, py, dir, 'crit');
+  }
+  /** THORNS (host): the attacker hit a thorns shield. He takes 5%, is shoved away and loses his swing */
+  thornsFx(vic, att, dir) {
+    att.percent += 5; att.stats.taken = (att.stats.taken || 0) + 5; vic.stats.dealt += 5; att.flash = 0.1; att.move = null; att.hitBuf = 0; att.stun = Math.max(att.stun, 0.22);
+    att.setVelocityX(-dir * 140 * UNITS); const x = Math.round(att.x), y = Math.round(att.y - 4);
+    this.spark(x, y, [[107, 227, 107], [255, 255, 255], [60, 160, 70]], 9); this.sfx.play('hitSmall', { x, rate: 1.3 }); this.cameras.main.shake(90, 0.004);
+  }
+  /** the PARRY! text that pops up and fades (separate from parryFx so guests can draw it from a host event) */
+  parryPop(x, y) {
+    const t = this.add.image(Math.round(x), Math.round(y), pixelText(this, 'PARRY!', [120, 240, 255], 2, 2)).setDepth(90).setScale(0.6);
+    this.tweens.add({ targets: t, scale: 1.2, duration: 120, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: t.y - 16, alpha: 0, delay: 380, duration: 340, onComplete: () => t.destroy() });
   }
 
   // ---- the item: the bomb ----

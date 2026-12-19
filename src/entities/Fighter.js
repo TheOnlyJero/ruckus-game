@@ -23,12 +23,12 @@ let UID = 0;
  * drive it the same way and use exactly the same moves.
  */
 export class Fighter extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y, { name = 'P1', colors, facing = 1, character = DEFAULT_CHARACTER, hat = null, item = null } = {}) {
+  constructor(scene, x, y, { name = 'P1', colors, facing = 1, character = DEFAULT_CHARACTER, hat = null, item = null, traits = null } = {}) {
     const F = CHARACTER.frame, key = `fighter_${++UID}`;
     const tex = scene.textures.createCanvas(key, F, F);
     super(scene, x, y, key);
     scene.add.existing(this); scene.physics.add.existing(this);
-    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.texKey = key; this.tex = tex;
+    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', ...(traits || {}) }; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
     const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
     this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
@@ -85,7 +85,20 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (!this.move && !hurt && this.item && this.specialBuf > 0 && this.specialCd <= 0) this.startSpecial(moveY, held, onGround);
     if (this.move && this.move.special && !this.spawned && this.moveT / this.moveSpeed >= this.move.spawnAt) { this.spawned = true; this.specialCd = this.move.cooldown; this.scene.useSpecial(this, this.move.special, this.specialAim, moveX); }
     this.itemReady = this.specialCd <= 0;
-    this.guarding = guardH && !this.move && !hurt;
+    this.bubblePop = Math.max(0, this.bubblePop - dt); this.rollT = Math.max(0, this.rollT - dt); this.rollCd = Math.max(0, this.rollCd - dt);
+    if (this.traits.shield === 'bubble') {      // BUBBLE: popped = no guard until it is back; hurt-free time grows it back a hit at a time
+      if (this.bubbleHp <= 0) { this.bubbleCd -= dt; if (this.bubbleCd <= 0) { this.bubbleHp = 3; this.bubbleT = 0; this.scene.spark(Math.round(this.x), Math.round(this.y - 2), [[120, 200, 255], [255, 255, 255]], 8); } guardH = false; }
+      else if (this.bubbleHp < 3) { this.bubbleT += dt; if (this.bubbleT > 3.5) { this.bubbleHp++; this.bubbleT = 0; } }
+    }
+    const wasGuarding = this.guarding; this.guarding = guardH && !this.move && !hurt && this.rollT <= 0;
+    if (this.traits.shield === 'roll' && this.guarding && !wasGuarding && onGround && this.rollCd <= 0 && Math.abs(moveX) > 0.5) {      // ROLL: a guard pressed while moving is a roll instead (a split second where nothing can hurt)
+      this.rollT = 0.26; this.rollCd = 0.95; this.rollDir = Math.sign(moveX); this.facing = this.rollDir; this.invuln = Math.max(this.invuln, 0.3); this.guarding = false;
+      this.scene.spark(Math.round(this.x), Math.round(this.body.bottom - 1), [[214, 196, 164], [255, 255, 255]], 6); this.scene.sfx.play('whoosh', { x: this.x, rate: 1.2 });
+    }
+    this.guardT = this.guarding ? this.guardT + dt : 0; this.parryOpen = Math.max(0, this.parryOpen - dt); this.parryCd = Math.max(0, this.parryCd - dt);
+    if (this.guarding && !wasGuarding && this.traits.shield === 'parry' && this.parryCd <= 0) {      // PARRY: a fresh guard opens a short window where a hit is parried; mashing guard does not keep it open
+      this.parryOpen = COMBAT.parryWindow; this.parryCd = COMBAT.parryCd; this.flash = Math.max(this.flash, 0.05);
+    }
     if (!this.move && !this.guarding && this.hitBuf > 0) {            // start a hit: random, but the chain decides what it can be
       const down = moveY > 0.5, up = moveY < -0.5;
       const set = MOVESETS[this.character.moveset] || MOVESETS.stick, running = onGround && set.dash && Math.abs(b.velocity.x) > 88 * UNITS && Math.sign(b.velocity.x) === this.facing;
@@ -113,6 +126,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       const braking = Math.abs(target) < Math.abs(b.velocity.x) || Math.sign(target) !== Math.sign(b.velocity.x);
       const rate = onGround ? (braking ? PLAYER.brake : PLAYER.accel) : PLAYER.airAccel;
       this.setVelocityX(b.velocity.x + clamp(target - b.velocity.x, -rate * dt, rate * dt));
+      if (this.rollT > 0) this.setVelocityX(this.rollDir * 235 * UNITS);      // (the roll)
       // --- jump: coyote time + buffer, and a faster run = a higher jump ---
       this.coyote = onGround ? PLAYER.coyote : this.coyote - dt;
       this.buffered = pressed || (held && onGround) ? PLAYER.buffer : this.buffered - dt;      // holding jump keeps jumping: every landing jumps again at full force
@@ -125,6 +139,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       if (!held && b.velocity.y < -80 * UNITS) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
     }
     this.setFlipX(this.facing < 0);
+    this.setRotation(this.rollT > 0 ? (1 - this.rollT / 0.26) * Math.PI * 2 * this.rollDir : 0);      // a roll tumbles
 
     // --- look ---
     this.itemLook();
@@ -133,6 +148,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);      // blinks while it cannot be hurt
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(b.top - 4));
+    this.shieldFx();
   }
 
   /** the near hand in the world (the joints of the last drawn frame; the sprite is 64 wide, centred on the fighter, mirrored when he faces left) */
@@ -189,8 +205,18 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.dead || this.invuln > 0) return 'none';
     if (hit.src && hit.src !== this && hit.src.team === this.team) return 'none';      // teams: no friendly fire
     const facingAttacker = this.facing === -hit.dir;
+    if (this.traits.shield === 'bubble' && this.guarding && this.stun <= 0 && this.bubbleHp > 0) {      // BUBBLE: blocks from every side
+      this.bubbleHp--; this.bubbleT = 0; this.bubblePop = 0.2; this.setVelocityX(hit.dir * 50 * UNITS);
+      if (this.bubbleHp <= 0) { this.bubbleCd = 5; this.guarding = false; this.scene.spark(Math.round(this.x), Math.round(this.y - 2), [[120, 200, 255], [255, 255, 255]], 14); this.scene.sfx.play('block', { x: this.x, vol: 1.3 }); }
+      return 'blocked';
+    }
+    if (this.guarding && facingAttacker && this.stun <= 0 && this.parryOpen > 0 && hit.melee) {      // PARRY: guard tapped right on time = no damage (the scene then fires the counter)
+      this.parryOpen = 0; this.invuln = Math.max(this.invuln, 0.35);
+      return 'parried';
+    }
     if (this.guarding && facingAttacker && this.stun <= 0) {                     // a guard only works against what you are facing
       this.setVelocityX(hit.dir * 70 * UNITS);
+      if (this.traits.shield === 'thorns' && hit.melee && hit.src && hit.src !== this) this.scene.thornsFx(this, hit.src, hit.dir);      // THORNS: the attacker pays
       return 'blocked';
     }
     if (this.move && this.move.armor && this.moveAt >= this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) {      // the charge: he keeps going. He takes the damage, a small shove, but no flinch
@@ -232,6 +258,16 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(this.y - 22));
+    this.shieldFx();
+  }
+
+  /** the BUBBLE shield's picture: a ring round the fighter while he guards (it flares when it takes a hit and fades toward red as it wears down) */
+  shieldFx() {
+    if (this.traits.shield !== 'bubble') return;
+    const g = this.bubbleG || (this.bubbleG = this.scene.add.graphics().setDepth(53)); g.clear();
+    if (!this.guarding || this.dead || !this.visible) return;
+    const hp = this.puppet ? 3 : this.bubbleHp, col = hp >= 3 ? 0x78c8ff : hp === 2 ? 0xb8e070 : 0xff7a50, r = 22 + (this.bubblePop > 0 ? 3 : 0), cy = this.puppet ? this.y + 3 : this.body.center.y;
+    g.fillStyle(col, this.bubblePop > 0 ? 0.34 : 0.16); g.fillCircle(Math.round(this.x), Math.round(cy), r); g.lineStyle(2, col, 0.95); g.strokeCircle(Math.round(this.x), Math.round(cy), r);
   }
 
   /** change colours on the fly (the same skeleton, other skin) */
@@ -263,11 +299,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** out of the match for a moment (knocked out) */
-  die() { this.dead = true; this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
+  die() { this.dead = true; if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
-    this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
+    this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
-  destroy(fromScene) { if (this.comboLabel) this.comboLabel.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
+  destroy(fromScene) { if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }
