@@ -209,7 +209,7 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
-    if (this.wing) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
+    if (this.wing && !this.wing.front) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
     if (this.item) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
     if (this.wing && this.wing.front) this.stampWings(J0, true);      // wings wrapped round the front go over the body
     if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
