@@ -1,4 +1,4 @@
-import { idlePose, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose, smooth, approach, clamp, GUARD, HURT } from './Poses.js';
+import { idlePose, floatIdle, walkPose, runPose, crouchPose, simpleAir, runAir, lerpPose, smooth, approach, clamp, GUARD, HURT } from './Poses.js';
 import { solvePose, StickmanRenderer } from './Rig.js';
 import { UNITS } from '../config.js';
 import { TentacleSet } from './Tentacles.js';
@@ -62,7 +62,7 @@ export class StickmanAnimator {
 
     const breath = 0.5 - 0.5 * Math.cos((this.t / A.breathSeconds) * Math.PI * 2);
     const moving = lerpPose(walkPose(this.phase), runPose(this.phase), this.gait);
-    let ground = lerpPose(idlePose(breath), moving, this.moveW);
+    let ground = lerpPose(this.floatIdle ? floatIdle(breath) : idlePose(breath), moving, this.moveW);      // (floatIdle: the ANGEL hovers when he stands)
     ground = lerpPose(ground, crouchPose, this.crouch);
     if (this.tent) ground = this.octoBody(ground, speed);                    // OCTO does not walk like the stick: he floats, weaves and trails his arms
     const s = clamp(vy / A.vyMax, -1, 1);

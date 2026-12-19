@@ -30,6 +30,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this); scene.physics.add.existing(this);
     this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', style: 'normal', ...(traits || {}) }; this.set = movesetFor(this.character, this.traits.style); this.styleSpeed = this.set.speed || 1; this.wings = !!this.character.wings; this.airJumps = 0; this.flapT = 0; this.wingT = 0; this.lastVy = 0; this.counterT = 0; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
+    this.animator.floatIdle = !!this.character.float;      // (the ANGEL hovers when he stands)
     const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
     this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
     this.body.setGravityY(PLAYER.gravity);
@@ -130,24 +131,25 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       // --- jump: coyote time + buffer, and a faster run = a higher jump ---
       this.coyote = onGround ? PLAYER.coyote : this.coyote - dt;
       this.buffered = pressed || (held && onGround) ? PLAYER.buffer : this.buffered - dt;      // holding jump keeps jumping: every landing jumps again at full force
+      this.jumpAge = (this.jumpAge === undefined ? 9 : this.jumpAge) + dt;      // time since the jump began: a short tap still rises almost the whole jump (the early-release cut only starts after 0.2 s)
       let jumpedNow = false;
       if (this.buffered > 0 && this.coyote > 0) {
         jumpedNow = true;
         const run = clamp(Math.abs(b.velocity.x) / PLAYER.runSpeed, 0, 1);
         this.setVelocityY(-(PLAYER.jumpSpeed + PLAYER.jumpRunBonus * run) * this.stat.jump);
-        this.buffered = 0; this.coyote = 0;
+        this.buffered = 0; this.coyote = 0; this.jumpAge = 0;
         this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
       }
       if (this.wings) {      // ANGEL: one extra jump in the air, with a flap of the wings
         if (onGround) this.airJumps = this.character.airJumps || 1;
         else if (pressed && !jumpedNow && this.coyote <= 0 && this.airJumps > 0 && !this.move && !this.guarding) {
           this.airJumps--; this.flapT = 0.3; this.buffered = 0;
-          this.setVelocityY(-PLAYER.jumpSpeed * 0.95 * this.stat.jump);
+          this.setVelocityY(-PLAYER.jumpSpeed * 1.02 * this.stat.jump); this.jumpAge = 0;
           this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
           this.scene.spark(Math.round(this.x), Math.round(this.y + 6), [[255, 252, 244], [250, 243, 228], [238, 226, 205]], 7);
         }
       }
-      if (!held && b.velocity.y < -80 * UNITS) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
+      if (!held && this.jumpAge > 0.2 && b.velocity.y < -80 * UNITS) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
     }
     this.setFlipX(this.facing < 0);
     this.setRotation(this.rollT > 0 ? (1 - this.rollT / 0.26) * Math.PI * 2 * this.rollDir : 0);      // a roll tumbles
@@ -180,7 +182,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.guarding) { open = 0.5; front = true; }
     else if (m && m.wing) {
       const t0 = m.t[0], t1 = m.t[1], k = m.wing;
-      if (k === 'dive') open = 0.12;
+      if (k === 'dive') open = 0.1;
+      else if (k === 'glide') open = 0.05;
+      else if (k === 'burst') { open = at < t0 ? lerp(0.5, 0.2, at / t0) : 1; far = open; }
       else if (k === 'rise') open = at < t0 ? lerp(0.2, 0.5, at / t0) : at < t0 + t1 ? 1 : lerp(1, 0.5, (at - t0 - t1) / 0.2);
       else { front = true; open = at < t0 ? lerp(0.25, 0.4, at / t0) : at < t0 + t1 ? lerp(0.55, 1, (at - t0) / (t1 * 0.5)) : lerp(1, 0.5, (at - t0 - t1) / 0.2); }
     }

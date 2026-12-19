@@ -128,17 +128,19 @@ for (const [char, suffix, tf] of [
   }
 }
 // --- ANGEL: its wings are the weapon (the wing: flag tells Fighter.wingLook how to draw them). Wide, quick and a little lighter than the stick's kicks; the wing sweep launches more.
+// SPECIALS it has by default: the GLIDE (run + hit: a fast wing-first dash that cannot be interrupted), the RISE (stick up: a leap with the wings thrown up), the SWOOP (in the air + down: a falcon dive) and the BURST (every 5th hit: both wings flare open, hits both sides and launches high).
 Object.assign(MOVES, {
-  a_slap:  sx(MOVES.cross, 'a_slap', { d: 1.0, r: 1.3, wing: 'slap' }),
-  a_sweep: sx(MOVES.roundhouse, 'a_sweep', { d: 1.1, r: 1.4, k: 1.15, x0: 6, wing: 'sweep', fx: 'big' }),
-  a_rise:  sx(MOVES.upkick, 'a_rise', { hb: { x0: -8, x1: 28, y0: -88, y1: -22 }, wing: 'rise' }),
-  a_low:   sx(MOVES.sweep, 'a_low', { r: 1.15, wing: 'slap' }),
-  a_air:   sx(MOVES.airkick, 'a_air', { r: 1.3, wing: 'sweep' }),
-  a_dive:  sx(MOVES.dive, 'a_dive', { wing: 'dive' }),
+  a_slap:  { name: 'a_slap',  ...ATTACK_POSES.a_slap,  t: [0.09, 0.08, 0.16], dmg: 6,  hitbox: { x0: -2, x1: 34, y0: -52, y1: -6 },  knock: { angle: 0.4,  mul: 1.0 },  lunge: 40 * U, fx: 'slash', reaction: 'snap', wing: 'slap' },
+  a_sweep: { name: 'a_sweep', ...ATTACK_POSES.a_sweep, t: [0.16, 0.10, 0.22], dmg: 10, hitbox: { x0: -8, x1: 44, y0: -62, y1: -4 },  knock: { angle: 0.5,  mul: 1.3 },  lunge: 55 * U, fx: 'big',   reaction: 'back', wing: 'sweep' },
+  a_low:   { name: 'a_low',   ...ATTACK_POSES.a_low,   t: [0.12, 0.10, 0.20], dmg: 7,  hitbox: { x0: 0,  x1: 42, y0: -16, y1: 4 },   knock: { angle: -0.5, mul: 0.9 },  lunge: 30 * U, fx: 'slash', reaction: 'swept', wing: 'slap' },
+  a_rise:  { name: 'a_rise',  ...ATTACK_POSES.a_rise,  t: [0.10, 0.20, 0.24], dmg: 9,  hitbox: { x0: -10, x1: 28, y0: -92, y1: -20 }, knock: { angle: 1.35, mul: 1.15 }, lunge: 0,       fx: 'big',   reaction: 'up',   wing: 'rise', hop: 215 * U },
+  a_air:   { name: 'a_air',   ...ATTACK_POSES.a_air,   t: [0.06, 0.18, 0.12], dmg: 7,  hitbox: { x0: -6, x1: 40, y0: -50, y1: -2 },  knock: { angle: 0.3,  mul: 1.0 },  lunge: 0,       fx: 'slash', reaction: 'fold', wing: 'sweep' },
+  a_dive:  { name: 'a_dive',  ...ATTACK_POSES.a_dive,  t: [0.07, 0.60, 0.15], dmg: 10, hitbox: { x0: -8, x1: 22, y0: -10, y1: 22 },  knock: { angle: -0.9, mul: 1.15 }, lunge: 0,       fx: 'big',   reaction: 'down', wing: 'dive', dive: true },
+  a_glide: { name: 'a_glide', ...ATTACK_POSES.a_glide, t: [0.12, 0.30, 0.26], dmg: 11, hitbox: { x0: -4, x1: 34, y0: -52, y1: -6 },  knock: { angle: 0.45, mul: 1.35 }, lunge: 215 * U, fx: 'big',  reaction: 'back', wing: 'glide', armor: true },
+  a_burst: { name: 'a_burst', ...ATTACK_POSES.a_burst, t: [0.20, 0.14, 0.30], dmg: 13, hitbox: { x0: -34, x1: 38, y0: -70, y1: 2 }, knock: { angle: 1.1,  mul: 1.5 },  lunge: 0,       fx: 'big',   reaction: 'up',   wing: 'burst', crit: true },
 });
-MOVESETS.angel = { sweep: MOVES.a_low, upkick: MOVES.a_rise, dive: MOVES.a_dive, airkick: MOVES.a_air, dash: null,
-  chain: [['a_slap', 'jab', 'cross'], ['a_slap', 'a_sweep', 'cross', 'hook'], ['a_sweep', 'a_slap', 'uppercut']], finisher: 'a_sweep' };
-
+MOVESETS.angel = { sweep: MOVES.a_low, upkick: MOVES.a_rise, dive: MOVES.a_dive, airkick: MOVES.a_air, dash: MOVES.a_glide,
+  chain: [['a_slap', 'jab', 'cross'], ['a_slap', 'a_sweep', 'cross', 'hook'], ['a_sweep', 'a_slap', 'uppercut']], finisher: 'a_burst' };
 /** the moveset a fighter really uses: his character's, or his fighting style's tuned to his body (traits.style) */
 export const movesetFor = (character, style) => (STYLE_SETS[style] ? (CHAR_STYLE_SETS[character.moveset] && CHAR_STYLE_SETS[character.moveset][style]) || STYLE_SETS[style] : MOVESETS[character.moveset] || MOVESETS.stick);
 

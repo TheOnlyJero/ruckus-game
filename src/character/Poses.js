@@ -36,6 +36,15 @@ export function idlePose(b) {
   });
 }
 
+/** the ANGEL's idle: floating a little above the ground, one leg hanging, the other knee bent back, arms loose (after the drawing) */
+export function floatIdle(b) {
+  return pose({
+    rise: 1.2 * b, lift: 6 + 1.6 * b, dx: 0.1 * b, headYaw: YAW.front, headPitch: 0.2 * (b - 0.5), headLean: 0.05 * (b - 0.5),
+    leg: [[0.1, 0.25], [-0.42, 1.05]],
+    arm: [[-0.34 - 0.04 * b, 0.42], [0.42 + 0.05 * b, -0.4]],
+  });
+}
+
 /** Simple walk. ph = 0..1; the near leg is passing forward at ph = 0. */
 export function walkPose(ph) {
   const s = (o) => Math.sin(TAU * (ph + o)), c = (o) => Math.cos(TAU * (ph + o));
@@ -169,6 +178,26 @@ Object.assign(ATTACK_POSES, {
   g_tackle: { wind: pose({ lean: 0.45, headLean: 0.1, dx: -1, leg: [[1.0, 1.3], [-0.9, 1.0]], arm: [[0.9, 1.8], [0.7, 1.8]] }),
               hit:  pose({ lean: 0.9, headLean: 0.25, dx: 5, leg: [[1.2, 0.8], [-0.8, 0.6]], arm: [[1.5, 1.6], [1.3, 1.7]] }) },
 });
+// --- the ANGEL's moves (characters content/angel.js): the WINGS are the weapon, so the body only sets them up: arms thrown wide, a turn, a leap. (Fighter.wingLook swings the wings.)
+Object.assign(ATTACK_POSES, {
+  a_slap:   { wind: pose({ lean: -0.18, headLean: -0.1, dx: -1, leg: [[0.45, 0.8], [-0.5, 0.5]], arm: [[-1.5, 0.3], [-1.2, 0.4]] }),                // a turn away, arms back: the wing loads up
+              hit:  pose({ lean: 0.3, headLean: 0.1, dx: 2, leg: [[0.75, 1.0], [-0.65, 0.3]], arm: [[0.9, 0.5], [1.5, 0.3]] }) },                  // snaps round to the front
+  a_sweep:  { wind: pose({ lean: -0.3, headLean: -0.15, dx: -1.5, leg: [[0.5, 0.9], [-0.6, 0.7]], arm: [[-1.75, 0.0], [-1.6, 0.1]] }),            // arms flung wide behind
+              hit:  pose({ lean: 0.4, headLean: 0.15, dx: 3, leg: [[1.0, 1.1], [-0.8, 0.3]], arm: [[1.7, 0.1], [1.3, 0.2]] }) },                  // a big spin to the front, arms sweeping through
+  a_low:    { wind: pose({ lean: 0.35, headLean: 0.1, leg: [[0.9, 1.8], [-0.3, 1.6]], arm: [[-1.2, 0.3], [-0.9, 0.4]] }),
+              hit:  pose({ lean: 0.5, headLean: 0.1, dx: 1.5, leg: [[1.5, 0.05], [0.35, 2.0]], arm: [[1.4, 0.2], [1.0, 0.3]] }) },                 // low and sweeping along the floor
+  a_rise:   { wind: pose({ lean: 0.25, headLean: 0.1, leg: [[0.8, 1.5], [-0.6, 1.4]], arm: [[-0.5, 0.3], [-0.3, 0.3]] }),                          // a crouch
+              hit:  pose({ lean: -0.2, headLean: -0.2, lift: 4, leg: [[0.15, 0.4], [-0.25, 0.55]], arm: [[2.9, 0.1], [2.8, 0.1]] }) },              // a leap, arms thrown up
+  a_air:    { wind: pose({ lean: 0, leg: [[0.5, 1.2], [0.2, 1.0]], arm: [[-1.6, 0.2], [-1.3, 0.3]] }),
+              hit:  pose({ lean: 0.2, dx: 1, leg: [[0.6, 1.0], [0.3, 0.9]], arm: [[1.6, 0.2], [1.3, 0.2]] }) },
+  a_dive:   { wind: pose({ lean: 0.1, leg: [[0.6, 1.2], [0.3, 1.0]], arm: [[-2.4, 0.2], [-2.2, 0.2]] }),                                          // wings and arms tucked back like a falcon
+              hit:  pose({ lean: 0.75, headLean: 0.25, dx: 1.5, leg: [[0.3, 0.1], [0.1, 0.1]], arm: [[-2.7, 0.1], [-2.5, 0.1]] }) },
+  a_glide:  { wind: pose({ lean: 0.35, headLean: 0.1, dx: -1.5, leg: [[0.8, 1.3], [-0.7, 1.0]], arm: [[-1.5, 0.3], [-1.3, 0.3]] }),                // the dash: leaning right into it, wings swept back
+              hit:  pose({ lean: 1.0, headLean: 0.3, dx: 4, lift: 1, leg: [[0.2, 0.3], [-0.9, 0.5]], arm: [[-2.4, 0.1], [-2.2, 0.1]] }) },
+  a_burst:  { wind: pose({ lean: 0.05, headLean: 0.1, lift: 1, leg: [[0.4, 0.9], [-0.4, 0.7]], arm: [[-0.2, 1.8], [0.2, 1.8]] }),                  // gathering: fists pulled in
+              hit:  pose({ lean: -0.1, headLean: -0.15, lift: 4, leg: [[0.25, 0.3], [-0.25, 0.3]], arm: [[2.6, 0.1], [-2.6, 0.1]] }) },            // arms flung open, a flash of wings
+});
+
 void GA;
 
 // --- hit reactions, one per kind of hit ---
@@ -188,5 +217,5 @@ for (const [name, m] of Object.entries(ATTACK_POSES)) {
 }
 for (const p of Object.values(HURT_POSES)) p.headYaw = YAW.side;
 for (const n of ['overhead', 'slam', 'bodyslam']) { ATTACK_POSES[n].wind.headYaw = YAW.front; ATTACK_POSES[n].hit.headYaw = YAW.front; }      // the two-fisted ones face us: the V shows
-for (const n of ['g_grab']) { ATTACK_POSES[n].wind.headYaw = YAW.front; ATTACK_POSES[n].hit.headYaw = YAW.front; }
+for (const n of ['g_grab', 'a_burst']) { ATTACK_POSES[n].wind.headYaw = YAW.front; ATTACK_POSES[n].hit.headYaw = YAW.front; }
 ATTACK_POSES.tiger.wind.headYaw = YAW.qf; ATTACK_POSES.haymaker.wind.headYaw = YAW.qf;

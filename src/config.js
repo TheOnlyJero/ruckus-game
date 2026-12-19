@@ -19,7 +19,7 @@ export const PLAYER = {
   brake: 760 * UNITS,           // ground braking when the stick is let go
   airAccel: 300 * UNITS,
   gravity: 640 * UNITS,
-  jumpSpeed: 200 * UNITS,       // standing jump: height = v^2 / (2 * gravity)
+  jumpSpeed: 245 * UNITS,       // standing jump: height = v^2 / (2 * gravity) (was 200: a single press was far too low)
   jumpRunBonus: 85 * UNITS,     // extra jump speed at full run speed
   jumpCut: 0.5,                 // releasing the button early keeps this much upward speed
   coyote: 0.09,                 // seconds you can still jump after leaving a ledge

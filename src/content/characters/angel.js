@@ -7,4 +7,5 @@ export default {
   moveset: 'angel',
   wings: true,
   airJumps: 1,
+  float: true,      // hovers when he stands (the idle pose floats a little above the ground)
 };

@@ -199,7 +199,7 @@ export class LobbyScene extends Phaser.Scene {
       const pad = this.add.image(cx, py, key).setDepth(10).setScale(this.two ? 0.8 : 1);
       this.tweens.add({ targets: pad, alpha: { from: 1, to: 0.82 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       // the fighter: the same rig and animator as in the match, drawn big
-      const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] }); if (ch.wings) anim.renderer.wing = { open: 0.8 };
+      const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] }); if (ch.wings) anim.renderer.wing = { open: 0.8 }; anim.floatIdle = !!ch.float;
       const tk = `lobby_actor${i}`; if (this.textures.exists(tk)) this.textures.remove(tk);
       const tex = this.textures.createCanvas(tk, FRAME, FRAME), actor = this.add.image(cx, feetY - (FEET - FRAME / 2), tk).setDepth(20);
       // name tag above the head
@@ -265,7 +265,7 @@ export class LobbyScene extends Phaser.Scene {
     this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
-      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.renderer.S = this.S * ch.size;
+      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.floatIdle = !!ch.float; h.anim.renderer.S = this.S * ch.size;
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
       h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size - 1)) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
