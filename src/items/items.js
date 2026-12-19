@@ -17,7 +17,7 @@ const compileView = (d) => {
   return { ...d, px };
 };
 // behave = which existing behaviour it uses (bomb / molotov / boomerang: how it is thrown, how it hurts); a new item that is only new art uses one of them. moves = its own move names (see bombMoves.js ITEM_MOVES)
-export const ITEMS = [...ITEM_DATA, ...EXTRA_ITEMS.map(normalizeItem)].map((d) => ({ id: d.id, name: d.name, kind: d.kind, behave: d.behave || d.id, moves: d.moves || null, backFlip: !!d.backFlip, back: d.back || null, grip: d.grip || 0, muzzle: d.muzzle || null, rot: !!d.rot, still: !!d.still, baseRot: d.baseRot || 0, handScale: d.handScale || 1, backScale: d.backScale || 1, hudScale: d.hudScale || 1, frames: d.hand.map(compileView), hold: d.hold }));
+export const ITEMS = [...ITEM_DATA, ...EXTRA_ITEMS.map(normalizeItem)].map((d) => ({ id: d.id, name: d.name, kind: d.kind, behave: d.behave || d.id, moves: d.moves || null, backFlip: !!d.backFlip, back: d.back || null, grip: d.grip || 0, muzzle: d.muzzle || null, rot: !!d.rot, backLayer: !!d.backLayer, still: !!d.still, baseRot: d.baseRot || 0, handScale: d.handScale || 1, backScale: d.backScale || 1, hudScale: d.hudScale || 1, frames: d.hand.map(compileView), hold: d.hold }));
 export const itemById = (id) => ITEMS.find((i) => i.id === id) || null;
 
 const ITEM_KEY = (slot) => (slot === 2 ? 'ruckus_item2' : 'ruckus_item');      // slot 2 = the second player in local 2-player

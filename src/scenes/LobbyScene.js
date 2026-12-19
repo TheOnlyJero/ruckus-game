@@ -1,3 +1,4 @@
+import { Loading } from '../menu/Loading.js';
 import { FLOOR_H } from '../levels/arena.js';
 import { buildDesert } from '../levels/desert.js';
 import { buildScorched } from '../levels/scorched.js';
@@ -387,7 +388,7 @@ export class LobbyScene extends Phaser.Scene {
   go() {
     if (this.going) return; this.going = true; this.sfx.play('select');
     const f = this.add.rectangle(0, 0, this.W, this.H, 0xffffff, 0).setOrigin(0, 0).setDepth(100);
-    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene') });
+    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => { Loading.show(); setTimeout(() => this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene'), 80); } });      // (the loading screen paints first: building a match takes a moment, and used to show a half-drawn screen)
   }
   tap(x, y) {
     if (this.going) return;

@@ -2,6 +2,7 @@ import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
 import { MOVES, MOVESETS, moveByName } from '../combat/moves.js';
 import { ITEMS } from '../items/items.js';
+import { itemFrameTexture } from '../items/Bomb.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
@@ -164,7 +165,16 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** what the item looks like right now: on his back when it is ready, in his hand from the start of the move until it is thrown or placed, gone while it grows back */
   itemLook() {
     const r = this.animator.renderer, m = this.move, held = !!(m && m.special && (this.moveAt < m.spawnAt || m.keepHeld));
-    r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.itemFrame = this.item && this.item.still ? (m && m.name === 'drlift' ? Math.floor(this.scene.time.now / 45) % 8 : 0) : Math.floor(this.scene.time.now / 90) % 4;
+    r.item = this.item && (held || this.itemReady) ? this.item : null; r.itemHeld = held; r.backSeparate = true; this.backLayerLook(held); r.itemFrame = this.item && this.item.still ? (m && m.name === 'drlift' ? Math.floor(this.scene.time.now / 45) % 8 : 0) : Math.floor(this.scene.time.now / 90) % 4;
+  }
+
+  /** an item with backLayer (the revolving door) is carried on the back as its own picture, one layer behind every fighter, so no other fighter ever looks as if it is inside the door */
+  backLayerLook(held) {
+    const it = this.item, show = !!(it && it.backLayer && !held && this.itemReady && !this.dead && this.visible);
+    if (!show) { if (this.backImg) this.backImg.setVisible(false); return; }
+    const tk = itemFrameTexture(this.scene, it, 0);
+    if (!this.backImg) this.backImg = this.scene.add.image(0, 0, tk.key).setDepth(-1);
+    this.backImg.setTexture(tk.key).setOrigin(0.5, 1).setPosition(Math.round(this.x - this.facing * 5), Math.round(this.y + 27)).setVisible(true).setAlpha(this.alpha);
   }
 
   /** combo breaker: after 5 hits in a row, holding guard shakes off the stun, a short moment of safety and a small shove away from the corner */
@@ -190,7 +200,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.chain = (this.chainT > 0 ? this.chain || 0 : 0) + 1; this.chainT = 1.0;
     this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg;
     this.hurtKey = HURT_POSES[hit.reaction] ? hit.reaction : 'back'; this.hurtPose = HURT_POSES[this.hurtKey];
-    const speed = Math.min(COMBAT.knockBase * 16, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
+    const speed = Math.min(COMBAT.knockBase * 40, (COMBAT.knockBase + COMBAT.knockGrowth * this.percent + COMBAT.knockQuad * Math.max(0, this.percent - 70) ** 2) * hit.knock.mul / this.stat.weight);      // (capped: a huge percent after a long combo must not throw a fighter through the walls in one step)
     const vy = -Math.sin(hit.knock.angle) * speed;
     this.setVelocity(hit.dir * Math.cos(hit.knock.angle) * speed, (this.body.blocked.down || this.body.touching.down) ? Math.min(vy, -70 * UNITS) : vy);
     this.stun = COMBAT.stunBase + speed * COMBAT.stunPerSpeed; this.flash = 0.09;

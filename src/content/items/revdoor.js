@@ -8,6 +8,7 @@ export default {
   behave: 'revdoor',
   moves: { throw: 'drslam', up: 'drlift', down: 'drtrap' },
   hudScale: 0.26,
+  backLayer: true,       // carried on his back it is its own picture BEHIND every fighter (not drawn into his), see Fighter.itemLook
   still: true,           // held and on his back it is one picture (the very door that gets thrown); it only turns (8 frames) in the lift and as the floor trap
   handScale: 1,
   backScale: 1,          // on his back it is the same size as the one that gets thrown

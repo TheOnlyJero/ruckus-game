@@ -43,7 +43,8 @@ export const STOCKS = 3;
 
 // Combat. Knockback speed = base + growth x damage %, so the more damaged a fighter is, the further a hit sends them.
 export const COMBAT = {
-  knockBase: 90 * UNITS, knockGrowth: 4.2 * UNITS,
+  knockBase: 90 * UNITS, knockGrowth: 4.2 * UNITS, knockQuad: 0.05,      // (knockQuad: above 70% the knockback keeps growing faster and faster, so a normal fighter goes out to a strong hit from about 200% and to a weak one from about 250%)
+  
   stunBase: 0.12, stunPerSpeed: 0.0007,        // seconds of hit-stun = base + speed x this
   comboWindow: 1.3,                           // seconds after a landed hit to keep the chain alive
   comboSpeedUp: 0.05, comboSpeedMin: 0.72,    // each combo hit makes the next punch this much faster (down to the minimum)

@@ -34,5 +34,5 @@ export function normalizeHat(def) {
  */
 export function normalizeItem(def) {
   if (def.hand[0].w) return def;                                    // (already in the game's format)
-  return { id: def.id, name: def.name, kind: def.kind || 'SPECIAL', behave: def.behave, moves: def.moves, backFlip: def.backFlip, back: def.back, grip: def.grip, muzzle: def.muzzle, rot: def.rot, still: def.still, baseRot: def.baseRot || 0, handScale: def.handScale, backScale: def.backScale, hudScale: def.hudScale, hold: def.hold || [0, 0], hand: def.hand.map((v) => sprite(v, def.pal)) };
+  return { id: def.id, name: def.name, kind: def.kind || 'SPECIAL', behave: def.behave, moves: def.moves, backFlip: def.backFlip, back: def.back, grip: def.grip, muzzle: def.muzzle, rot: def.rot, backLayer: def.backLayer, still: def.still, baseRot: def.baseRot || 0, handScale: def.handScale, backScale: def.backScale, hudScale: def.hudScale, hold: def.hold || [0, 0], hand: def.hand.map((v) => sprite(v, def.pal)) };
 }

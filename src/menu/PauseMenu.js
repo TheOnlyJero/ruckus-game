@@ -79,7 +79,7 @@ export class PauseMenu {
   detach() { if (this.isOpen) this.close(true); this.scene = null; this.btn.style.display = 'none'; this.menu.style.display = 'none'; this.bar.style.display = 'none'; this.editing = false; const t = this.game.touch; if (t && t.edit) t.setEdit(false); }
   toggle() { this.isOpen ? this.close() : this.open(); }
   open() {
-    if (!this.scene || this.isOpen || (this.scene.match && this.scene.match.state === 'over')) return;
+    if (!this.scene || this.isOpen || (this.scene.match && (this.scene.match.state === 'over' || this.scene.match.state === 'finish'))) return;
     this.isOpen = true; this.confirm = false; this.view = 'main'; this.scene.pauseGame(true); this.render(); this.menu.style.display = 'flex'; this.btn.style.display = 'none';
     const t = this.game.touch; if (t) t.releaseAll();
   }

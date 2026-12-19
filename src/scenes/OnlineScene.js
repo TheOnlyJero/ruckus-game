@@ -1,3 +1,4 @@
+import { Loading } from '../menu/Loading.js';
 import { prefs, savePrefs } from '../menu/prefs.js';
 import { FLOOR_H } from '../levels/arena.js';
 import { pixelText } from '../ui/PixelText.js';
@@ -294,7 +295,7 @@ export class OnlineScene extends Phaser.Scene {
     this.stopPoll(); this.sfx.play('select');
     this.game.net = new NetSession(this.game, this.client, role, { stage, loadout, me });
     this.game.fixedArena = true; this.scale.off('resize', this.onResize); this.game.refit();
-    this.scene.start('GameScene');
+    Loading.show(); setTimeout(() => this.scene.start('GameScene'), 80);
   }
 
   update() {

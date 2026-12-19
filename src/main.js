@@ -49,6 +49,8 @@ const apply = () => {
   if (isPortrait() || window.innerWidth < 200 || window.innerHeight < 120) return;      // upright phone or a half-finished fullscreen switch: keep the game as it is
   const f = fit(), sc = game.scale;
   if (f.w === sc.width && f.h === sc.height && Math.abs(f.zoom - sc.zoom) < 1e-6) return;
+  const gs = game.scene.getScene('GameScene');      // in a match, a small change of size (the address bar, a turn of the phone) must not rebuild the arena: it would restart the match
+  if (gs && gs.sys.isActive() && gs.match && gs.match.state !== 'over' && Math.abs(f.w - sc.width) <= 80 && Math.abs(f.h - sc.height) <= 80) { sc.setZoom(f.zoom); return; }
   sc.resize(f.w, f.h); sc.setZoom(f.zoom);
   setTimeout(() => { const c = game.canvas; if (c && (c.clientWidth < 50 || c.clientHeight < 50) && !isPortrait()) location.reload(); }, 600);      // (a canvas that ended up with no size = a black screen: start again)
 };
@@ -88,7 +90,9 @@ const recover = (why) => {
   } catch (e) { /* no storage: reload once anyway */ }
   console.warn('RUCKUS: reloading (' + why + ')'); location.reload();
 };
-setInterval(() => { if (document.visibilityState === 'visible' && performance.now() - lastFrame > 2500) recover('no frames'); }, 1000);
+const grace = () => { lastFrame = performance.now(); };      // turning the phone upright and back stops the drawing for a while: that is not a crash, and a reload would throw the match away
+['resize', 'orientationchange', 'pageshow', 'visibilitychange', 'focus'].forEach((ev) => window.addEventListener(ev, grace));
+setInterval(() => { if (isPortrait()) { grace(); return; } if (document.visibilityState === 'visible' && performance.now() - lastFrame > 2500) recover('no frames'); }, 1000);
 const cv = game.canvas;
 if (cv) { cv.addEventListener('webglcontextlost', () => setTimeout(() => { if (performance.now() - lastFrame > 1200) recover('context lost'); }, 1500)); cv.addEventListener('webglcontextrestored', () => setTimeout(() => recover('context restored'), 300)); }
 

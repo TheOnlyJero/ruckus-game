@@ -102,6 +102,7 @@ export class StickmanRenderer {
       }
       return;
     }
+    if (it.backLayer && this.backSeparate) return;      // (drawn as its own picture behind all the fighters: Fighter.itemLook)
     let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;      // along the torso, hip -> shoulder
     const turn = Math.cos(J.headYaw || 0), nx = -uy, ny = ux, up = len * 0.6, out = ((this.shape && this.shape.back) || DESIGN.torsoW / 2 + 1.4) * turn;               // n = across the torso, toward the front: the back is -n
     const b = this.map([J.hip[0] + ux * up - nx * out, J.hip[1] + uy * up - ny * out]);

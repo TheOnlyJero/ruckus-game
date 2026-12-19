@@ -1,3 +1,4 @@
+import { Loading } from '../menu/Loading.js';
 import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
@@ -169,6 +170,7 @@ export class GameScene extends Phaser.Scene {
       this.trainImg = this.add.image(this.scale.width / 2, 6, pixelText(this, 'TRAINING', [255, 236, 40], 2, 1)).setOrigin(0.5, 0).setDepth(70).setAlpha(0.85);
       this.readImg = this.add.image(this.scale.width / 2, 24, pixelText(this, 'HITS 0   BEST 0', [244, 246, 250], 2, 1)).setOrigin(0.5, 0).setDepth(70); this.readKey = ''; this.bestCombo = 0; this.cmb = 0; this.cmbT = 0;
     }
+    Loading.hide();
     const pm = this.game.pauseMenu; if (pm) { pm.attach(this); this.events.once('shutdown', () => pm.detach()); }
   }
   /** called every frame for the extras above */
