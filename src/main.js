@@ -45,10 +45,16 @@ const game = new Phaser.Game({
 // Re-measure the screen. Entering fullscreen makes browsers report a few in-between sizes (sometimes 0, sometimes the old size, with the final one arriving late and without
 // another resize event), so: ignore silly sizes, only resize when the size really changed, wait for it to settle, and check again a little later.
 let settle = 0;
+// does the picture fill the window the way fit() says it should? (a turn of the phone can leave the size right but the zoom wrong, or the other way round, with no event to say so)
+const fits = () => {
+  const c = game.canvas; if (!c) return true; const r = c.getBoundingClientRect(), tol = 3 + 2 * game.scale.zoom;      // (the size is rounded up to an even number of game pixels, so a few screen pixels of difference are normal)
+  if (window.RUCKUS && window.RUCKUS.fixedArena) return r.width <= window.innerWidth + 3 && r.height <= window.innerHeight + 3;      // (online: centred with bars, never bigger than the window)
+  return Math.abs(r.width - window.innerWidth) < tol && Math.abs(r.height - window.innerHeight) < tol;
+};
 const apply = () => {
   if (isPortrait() || window.innerWidth < 200 || window.innerHeight < 120) return;      // upright phone or a half-finished fullscreen switch: keep the game as it is
   const f = fit(), sc = game.scale;
-  if (f.w === sc.width && f.h === sc.height && Math.abs(f.zoom - sc.zoom) < 1e-6) return;
+  if (f.w === sc.width && f.h === sc.height && Math.abs(f.zoom - sc.zoom) < 1e-6 && fits()) return;
   const gs = game.scene.getScene('GameScene');      // in a match, a small change of size (the address bar, a turn of the phone) must not rebuild the arena: it would restart the match
   if (gs && gs.sys.isActive() && gs.match && gs.match.state !== 'over' && Math.abs(f.w - sc.width) <= 80 && Math.abs(f.h - sc.height) <= 80) { sc.setZoom(f.zoom); return; }
   sc.resize(f.w, f.h); sc.setZoom(f.zoom);
@@ -57,7 +63,8 @@ const apply = () => {
 const resize = () => { clearTimeout(settle); settle = setTimeout(apply, 120); };
 const resizeSoon = () => { resize(); setTimeout(apply, 450); setTimeout(apply, 1100); };
 window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', () => setTimeout(apply, 200));
+window.addEventListener('orientationchange', resizeSoon);
+setInterval(() => { if (document.visibilityState === 'visible' && !isPortrait() && !fits()) apply(); }, 700);      // (it heals itself: after a turn of the phone the picture can be left too big or too small)
 document.addEventListener('fullscreenchange', resizeSoon); document.addEventListener('webkitfullscreenchange', resizeSoon);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 game.pauseMenu = new PauseMenu(game);
