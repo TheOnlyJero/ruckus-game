@@ -68,6 +68,7 @@ export class NetSession {
     wrap(scene.sfx, 'hit', (m, o) => ['hit', m.name, o || {}]);
     wrap(scene.sfx, 'swing', (m, x) => ['swing', m.name, x]);
     wrap(scene, 'fx', (n, x, y, d) => ['fx', n, x, y, d]);
+    wrap(scene, 'vfx', (k, x, y, d, a, b) => ['vfx', k, x, y, d, a, b]);
     wrap(scene, 'spark', (x, y, c, n) => ['spark', x, y, c, n]);
     wrap(scene.cameras.main, 'shake', (dur, i) => ['shake', dur, i]);
     wrap(scene, 'parryPop', (x, y) => ['parryPop', x, y]);
@@ -125,6 +126,7 @@ export class NetSession {
     else if (k === 'hit') scene.sfx.hit(MOVES[a[0]], a[1]);
     else if (k === 'swing') scene.sfx.swing(MOVES[a[0]], a[1]);
     else if (k === 'fx') scene.fx(...a);
+    else if (k === 'vfx') scene.vfx(...a);
     else if (k === 'spark') scene.spark(...a);
     else if (k === 'shake') scene.cameras.main.shake(...a);
     else if (k === 'banner') scene.match.banner(...a);

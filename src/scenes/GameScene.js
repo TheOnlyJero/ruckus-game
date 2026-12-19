@@ -1,3 +1,4 @@
+import { vfx } from '../fx/Effects.js';
 import { Loading } from '../menu/Loading.js';
 import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
@@ -678,6 +679,9 @@ export class GameScene extends Phaser.Scene {
     let t = 0; for (const [f, ms] of seq) { t += ms; this.time.delayedCall(t - ms + (f === 1 ? 50 : 0), () => img.setTexture(`fx_${name}_${f}`)); }
     this.time.delayedCall(50 + 70 + 80, () => img.destroy());
   }
+
+  /** the epic layer: slash arcs, shockwaves, rings, pillars, speed lines, feathers (src/fx/Effects.js) */
+  vfx(kind, x, y, dir, a, b) { vfx(this, kind, x, y, dir, a, b); }
 
   /** little burst of square sparks */
   spark(x, y, cols, n) {

@@ -68,7 +68,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const b = this.body, onGround = b.blocked.down || b.touching.down;
     // landing thud: the fall speed is remembered while in the air (the physics has already stopped the body when this runs)
     if (!onGround) this.fallV = Math.max(this.fallV || 0, b.velocity.y);
-    else { if (this.fallV > 230 * UNITS) this.scene.sfx.play('land', { x: this.x, vol: clamp(this.fallV / (420 * UNITS), 0.4, 1.2) }); this.fallV = 0; }
+    else { if (this.fallV > 230 * UNITS) { this.scene.sfx.play('land', { x: this.x, vol: clamp(this.fallV / (420 * UNITS), 0.4, 1.2) }); if (this.scene.vfx) this.scene.vfx('wave', Math.round(this.x), Math.round(b.bottom), 1, this.fallV > 400 * UNITS ? 2 : 1, 0); } this.fallV = 0; }
 
     // --- you hit where you look: the stick can turn you again while a hit is still winding up, and before the next one starts (also while the button is held) ---
     if (Math.abs(moveX) > 0.05 && (!this.move || this.moveAt < this.move.t[0])) this.facing = Math.sign(moveX);
@@ -146,7 +146,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
         if (onGround) this.airJumps = this.character.airJumps || 1;
         else if (pressed && !jumpedNow && this.coyote <= 0 && this.airJumps > 0 && !this.move && !this.guarding) {
           this.airJumps--; this.flapT = 0.3; this.buffered = 0;
-          this.setVelocityY(-PLAYER.jumpSpeed * 1.02 * this.stat.jump); this.jumpAge = 0;
+          this.setVelocityY(-PLAYER.jumpSpeed * 1.02 * this.stat.jump); this.jumpAge = 0; if (this.scene.vfx) { this.scene.vfx('ring', Math.round(this.x), Math.round(this.y), 1, 26, 1); this.scene.vfx('feather', Math.round(this.x), Math.round(this.y - 10), 1, 8); }
           this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
           this.scene.spark(Math.round(this.x), Math.round(this.y + 6), [[255, 252, 244], [250, 243, 228], [238, 226, 205]], 7);
         }
@@ -158,6 +158,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
     // --- look ---
     this.itemLook();
+    this.ghostTick(dt);
     this.wingLook(dt, onGround, b.velocity.y, hurt);
     const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false, world: this.worldInfo(b.velocity.x, b.bottom) });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
@@ -358,8 +359,30 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.lunged = true; this.setVelocityX(this.body.velocity.x + f * m.lunge);
       if (m.hop) this.setVelocityY(-m.hop);                              // the tiger uppercut takes him off the ground
       if (m.slam) this.scene.slamFx(this);                               // the ground smash: dust and shake the moment the fists land
+      this.strikeFx(m, feet, f, z);
     }
     return { x: Math.min(x0, x1), y: feet + hb.y0 * z, w: Math.abs(x1 - x0), h: (hb.y1 - hb.y0) * z };
+  }
+
+  /** the epic layer at the start of every strike: a slash arc, speed lines for the fast ones, shockwaves for the smashes, light for the ANGEL's specials (src/fx/Effects.js) */
+  strikeFx(m, feet, f, z) {
+    const sc = this.scene; if (!sc.vfx) return;
+    const col = this.wings ? 1 : 0, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0), x = Math.round(this.x), cy = Math.round(feet + (hb.y0 + hb.y1) / 2 * z);
+    if (reach >= 24 && !m.dive) sc.vfx('arc', Math.round(this.x + f * hb.x0 * 0.35 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z), col);
+    if (m.lunge >= 110 * UNITS || m.wing === 'glide') sc.vfx('streak', x, Math.round(feet - 16), f, 0, col);
+    if (m.slam) sc.vfx('wave', x + f * 14, Math.round(feet), f, 2, 0);
+    if (m.wing === 'glide') sc.vfx('wave', x, Math.round(feet), f, 1, 1);
+    if (m.wing === 'rise') { sc.vfx('pillar', x, Math.round(feet), f, 70, 1); sc.vfx('feather', x, Math.round(feet - 20), f, 7); }
+    if (m.wing === 'burst') { sc.vfx('ring', x, Math.round(feet - 24), f, 64, 1); sc.vfx('pillar', x, Math.round(feet), f, 110, 1); sc.vfx('wave', x, Math.round(feet), f, 2, 1); sc.vfx('feather', x, Math.round(feet - 24), f, 14); }
+  }
+
+  /** afterimages: fast moves leave ghost copies of the fighter that fade out */
+  ghostTick(dt) {
+    const m = this.move, fast = m && (m.wing === 'glide' || m.wing === 'dive' || m.dive || m.lunge >= 150 * UNITS) && this.moveAt >= m.t[0] * 0.6;
+    this.ghostT = (this.ghostT || 0) - dt; if (!fast || this.ghostT > 0 || !this.visible) return;
+    this.ghostT = 0.045;
+    const mk = (key) => { const g = this.scene.add.image(this.x, this.y, key).setFlipX(this.flipX).setDepth(this.depth - 0.2).setTintFill(this.wings ? 0xffe9a0 : 0xffffff).setAlpha(0.45); this.scene.tweens.add({ targets: g, alpha: 0, duration: 190, onComplete: () => g.destroy() }); };
+    mk(this.texKey); if (this.wingImg && this.wingImg.visible) mk(this.wingKey);
   }
 
   /** skip to the recovery of the current move (the strike is over: landed on the ground, or bounced off a hit) */

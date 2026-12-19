@@ -100,7 +100,8 @@ export class StickmanRenderer {
       this.stampWing('front', far, a[0], a[1], false, true, 0.84, buf); this.stampWing('front', open, b[0], b[1], false, true, 1, buf);
     } else {          // both wings spread from the shoulder blades, one to each side of him (the near one backwards, the far one forwards), behind the body
       const a = root(0.38, 1.5), b = root(0.34, -1);
-      this.stampWing('near', open, a[0], a[1], true, false, 1, buf); this.stampWing('far', far, b[0], b[1], false, false, 0.92, buf);
+      if (buf !== this.out) { this.stampWing('far', far, b[0], b[1], false, true, 0.92, buf); this.stampWing('near', open, a[0], a[1], true, true, 1, buf); }      // (on their own picture: the far wing first, the near one over it, and both over whatever is carried on his back)
+      else { this.stampWing('near', open, a[0], a[1], true, false, 1, buf); this.stampWing('far', far, b[0], b[1], false, false, 0.92, buf); }
     }
   }
 
@@ -211,11 +212,16 @@ export class StickmanRenderer {
       else o[p + 3] = 0;
     }
     if (this.wing && this.wingSeparate) {      // the fighter keeps the wings on a bigger picture of their own (not cut off at the edge, and behind every other fighter when they are on his back)
-      const W = F + 2 * WING_PAD, wb = this.wbuf || (this.wbuf = new ImageData(W, W)); wb.data.fill(0);
-      this.stampWings(J0, !!this.wing.front, wb, WING_PAD);
+      const WP = this.wingPad || WING_PAD, W = F + 2 * WP, wb = this.wbuf || (this.wbuf = new ImageData(W, W)); wb.data.fill(0);
+      if (this.item && !this.itemHeld && !this.wing.front) {      // what he carries on his back goes BEHIND the wings: it is drawn on the wings' picture first
+        const sc = this.scratch || (this.scratch = new ImageData(F, F)), keep = this.out; sc.data.fill(0); this.out = sc; this.stampItem(J0); this.out = keep;
+        for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) { const i = (y * F + x) * 4; if (!sc.data[i + 3]) continue; const q = ((y + WP) * W + x + WP) * 4; wb.data[q] = sc.data[i]; wb.data[q + 1] = sc.data[i + 1]; wb.data[q + 2] = sc.data[i + 2]; wb.data[q + 3] = 255; }
+        this.itemOnWings = true;
+      } else this.itemOnWings = false;
+      this.stampWings(J0, !!this.wing.front, wb, WP);
     }
     else if (this.wing && !this.wing.front) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
-    if (this.item) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
+    if (this.item && !(this.wingSeparate && this.itemOnWings)) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
     if (this.wing && this.wing.front && !this.wingSeparate) this.stampWings(J0, true);      // wings wrapped round the front go over the body
     if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
