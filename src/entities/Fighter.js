@@ -185,10 +185,18 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       else { front = true; open = at < t0 ? lerp(0.25, 0.4, at / t0) : at < t0 + t1 ? lerp(0.55, 1, (at - t0) / (t1 * 0.5)) : lerp(1, 0.5, (at - t0 - t1) / 0.2); }
     }
     else if (hurt) open = 1;
-    else if (this.flapT > 0) { const u = 1 - this.flapT / 0.3; open = u < 0.4 ? lerp(1, 0.08, u / 0.4) : lerp(0.08, 0.95, (u - 0.4) / 0.6); far = open; }
-    else if (!onGround) open = (vy < -40 ? 0.78 : 0.95) + 0.04 * Math.sin(this.wingT * 16);
-    else open = 0.2 + 0.05 * Math.sin(this.wingT * 2.2) + 0.12 * Math.min(1, Math.abs(this.body ? this.body.velocity.x : 0) / (PLAYER.runSpeed || 1));
-    r.wing = { open: Math.max(0, Math.min(1, open)), front, far };
+    else if (this.flapT > 0) { const u = 1 - this.flapT / 0.3; open = u < 0.4 ? lerp(1, 0.1, u / 0.4) : lerp(0.1, 0.98, (u - 0.4) / 0.6); far = open; }
+    else if (!onGround) {      // rising: quick beats; falling: held high and wide, a slow ripple
+      if (vy < -40) { open = 0.78 + 0.2 * Math.sin(this.wingT * 20); far = 0.78 + 0.2 * Math.sin(this.wingT * 20 + 0.7); }
+      else { open = 0.93 + 0.06 * Math.sin(this.wingT * 6); far = 0.93 + 0.06 * Math.sin(this.wingT * 6 + 1.1); }
+    }
+    else {      // on the ground: a slow breathing, and the wings beat with the stride when he walks and run back when he sprints
+      const sp = Math.min(1, Math.abs(this.body ? this.body.velocity.x : 0) / (PLAYER.runSpeed || 1));
+      open = 0.76 + 0.1 * Math.sin(this.wingT * 2.6) - 0.1 * sp + 0.14 * sp * Math.sin(this.wingT * 13);
+      far = 0.76 + 0.1 * Math.sin(this.wingT * 2.6 + 0.9) - 0.1 * sp + 0.14 * sp * Math.sin(this.wingT * 13 + 0.8);
+    }
+    const cl = (v) => Math.max(0, Math.min(1, v));
+    r.wing = { open: cl(open), front, far: far === undefined ? undefined : cl(far) };
   }
 
   /** the near hand in the world (the joints of the last drawn frame; the sprite is 64 wide, centred on the fighter, mirrored when he faces left) */

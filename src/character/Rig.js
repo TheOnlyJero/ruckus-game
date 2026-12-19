@@ -1,5 +1,5 @@
 import { stampHat } from '../cosmetics/hats.js';
-import { WING_PALETTE, WING_ANCHOR, WING_FRAMES } from './wingData.js';
+import { WING_PALETTE, WING_SETS } from './wingData.js';
 import { stampItem, stampItemRot } from '../items/items.js';
 import { tentaclePoints, restingTentacles } from './Tentacles.js';
 
@@ -72,15 +72,14 @@ export class StickmanRenderer {
   }
 
   /** one wing picture onto the output. mirror = tips point backwards (on the back); over = overwrite the body (in front), else only fill empty pixels (behind him). dim darkens the far wing */
-  stampWing(frame, cx, cy, mirror, over, dim) {
-    const rows = WING_FRAMES[Math.max(0, Math.min(WING_FRAMES.length - 1, Math.round(frame * (WING_FRAMES.length - 1))))], o = this.out.data, F = this.out.width, H = this.out.height;
-    const ax = WING_ANCHOR[0], ay = WING_ANCHOR[1], sc = this.S;
-    for (let y = 0; y < rows.length; y++) {
-      const row = rows[y];
+  stampWing(set, frame, cx, cy, mirror, over, dim) {
+    const fr = WING_SETS[set], f = fr[Math.max(0, Math.min(fr.length - 1, Math.round(frame * (fr.length - 1))))], o = this.out.data, F = this.out.width, H = this.out.height, sc = this.S;
+    for (let y = 0; y < f.rows.length; y++) {
+      const row = f.rows[y];
       for (let x = 0; x < row.length; x++) {
         const ch = row.charCodeAt(x); if (ch === 46) continue;      // '.'
-        const dx = mirror ? -(x - ax) : x - ax, dy = y - ay, c = WING_PALETTE[ch - 48];
-        const x0 = Math.round(cx + dx * sc), x1 = Math.max(x0 + 1, Math.round(cx + (dx + 1) * sc)), y0 = Math.round(cy + dy * sc), y1 = Math.max(y0 + 1, Math.round(cy + (dy + 1) * sc));      // (the picture is scaled up with the fighter in the lobby and on the win screen)
+        const dx = f.x + x, dy = f.y + y, c = WING_PALETTE[ch - 48], mx = mirror ? -dx - 1 : dx;
+        const x0 = Math.round(cx + mx * sc), x1 = Math.max(x0 + 1, Math.round(cx + (mx + 1) * sc)), y0 = Math.round(cy + dy * sc), y1 = Math.max(y0 + 1, Math.round(cy + (dy + 1) * sc));      // (the picture is scaled up with the fighter in the lobby and on the win screen)
         for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
           if (tx < 0 || ty < 0 || tx >= F || ty >= H) continue;
           const i = (ty * F + tx) * 4; if (!over && o[i + 3]) continue;
@@ -90,12 +89,17 @@ export class StickmanRenderer {
     }
   }
   stampWings(J, front) {
-    const w = this.wing, sh = this.map(J.shoulder), sx = sh[0] / this.K, sy = sh[1] / this.K;
-    const open = w.open, far = w.far !== undefined ? w.far : Math.max(0, open - 0.12);
+    // the roots sit on the upper back: from the shoulder a third of the way down the torso, a little behind it. It follows the torso, so when he leans or runs the wings stay on his back.
+    const w = this.wing, S = this.S, K = this.K, hp = J.hip, sp = J.shoulder;
+    const ux = sp[0] - hp[0], uy = sp[1] - hp[1], ul = Math.hypot(ux, uy) || 1, nx = uy / ul, ny = -ux / ul;      // (n = across the torso, to his front)
+    const root = (down, behind) => { const m = this.map([sp[0] - ux * down - nx * behind, sp[1] - uy * down - ny * behind]); return [m[0] / K, m[1] / K]; };
+    const open = w.open, far = w.far !== undefined ? w.far : open;
     if (front) {      // wrapped round the front: the far wing first, then the near one on top
-      this.stampWing(far, sx + 3, sy + 1, false, true, 0.84); this.stampWing(open, sx + 1, sy + 3, false, true, 1);
-    } else {          // on the back: the near wing first (it fills the empty pixels), the far one behind it, higher and a bit forward
-      this.stampWing(open, sx - 1.5, sy, true, false, 1); this.stampWing(far, sx + 1, sy - 3, true, false, 0.84);
+      const a = root(0.2, -1), b = root(0.3, -1.5);
+      this.stampWing('front', far, a[0], a[1], false, true, 0.84); this.stampWing('front', open, b[0], b[1], false, true, 1);
+    } else {          // both wings spread from the shoulder blades, one to each side of him (the near one backwards, the far one forwards), behind the body
+      const a = root(0.38, 1.5), b = root(0.34, -1);
+      this.stampWing('near', open, a[0], a[1], true, false, 1); this.stampWing('far', far, b[0], b[1], false, false, 0.92);
     }
   }
 
