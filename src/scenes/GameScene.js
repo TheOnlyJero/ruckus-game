@@ -32,6 +32,16 @@ const JUMP_BLAST = 430; // how hard the blast jump / fire jump throws you up (th
 
 
 /** The arena is the whole screen: a closed white-tile room built to the game size. Fixed camera. */
+// the impact-frame styles (GameScene.impactFrame): stages play one after another, each is a flat bg colour, silhouette colour, line colour (fg) and how many lines / rings / cracks
+const WHITE = 0xffffff, BLACK = 0x000000, RED = 0xff2d2d;
+const IMPACT_KINDS = {
+  heavy: { stages: [{ ms: 110, bg: BLACK, fg: WHITE, sil: WHITE, lines: 70, along: 0.65, cross: true, core: 24 }] },
+  crit: { stages: [{ ms: 100, bg: WHITE, fg: BLACK, sil: BLACK, lines: 80, along: 0.8, cross: true, core: 26 }] },
+  mega: { stages: [{ ms: 90, bg: BLACK, fg: WHITE, sil: WHITE, lines: 110, along: 0.7, cross: true, core: 30, rings: 1 }, { ms: 90, bg: WHITE, fg: BLACK, sil: BLACK, lines: 90, along: 0.7, cross: true, core: 34, rings: 2 }] },
+  ko: { stages: [{ ms: 130, bg: BLACK, fg: WHITE, sil: WHITE, lines: 60, along: 0.4, cross: true, core: 28, rings: 1 }] },
+  final: { stages: [{ ms: 90, bg: BLACK, fg: WHITE, sil: WHITE, lines: 90, along: 0.5, cross: true, core: 34, rings: 1 }, { ms: 80, bg: WHITE, fg: BLACK, sil: BLACK, lines: 90, along: 0.5, cross: true, core: 38, rings: 2, cracks: 9 }, { ms: 230, bg: BLACK, fg: RED, sil: WHITE, lines: 100, along: 0.5, cross: true, core: 46, rings: 3, cracks: 14 }] },
+};
+
 export class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
@@ -217,26 +227,44 @@ export class GameScene extends Phaser.Scene {
     return best;
   }
   /**
-   * IMPACT FRAME (a manga / anime hit frame): the whole screen goes black for a blink, the fighters turn into white silhouettes, and white speed lines burst out of the point of impact
-   * with one hard horizontal and one vertical streak through it. Used for a hit that sends someone flying and for every K.O. (src/net/NetSession.js sends it to the guests too).
-   * big = the K.O. that ends the match: a little longer. Respects the FLASHES setting (off = none, low = shorter).
+   * IMPACT FRAME (a manga / anime hit frame): the screen cuts to a flat colour for a blink, the fighters turn into solid silhouettes and speed lines burst out of the point of impact.
+   * Used for hits that send someone flying and for every K.O. (src/net/NetSession.js sends it to the guests too). `kind` picks the style (see IMPACT_KINDS):
+   *   heavy = black + white lines (a launch)   crit = INVERTED white + black lines (diamond sword crit)   mega = a huge launch: 2 frames + shock rings
+   *   ko = a K.O.: burst + ring at the blast point   final = the K.O. that ends the match: black, then inverted, then red with shattered cracks
+   * Respects the FLASHES setting: off = none, low = shorter, no white (inverted) frames.
    */
-  impactFrame(x, y, dir = 1, big = false) {
-    const lv = strength(prefs.flash); if (lv === 0 || this.impactOn) return;
-    this.impactOn = true; const W = this.scale.width, H = this.scale.height, objs = [];
-    const add = (o) => { objs.push(o); return o; };
-    add(this.add.rectangle(0, 0, W, H, 0x000000, 1).setOrigin(0, 0).setDepth(150));
-    for (const f of this.fighters) { if (f.dead || !f.visible) continue; add(this.add.image(f.x, f.y, f.texKey).setFlipX(f.flipX).setDepth(155).setTintFill(0xffffff)); }
-    const g = add(this.add.graphics().setDepth(160)); g.fillStyle(0xffffff, 1);
-    const R = Math.hypot(W, H), rnd = (a, b) => a + Math.random() * (b - a);
-    const spike = (a, r0, r1, w) => { const c = Math.cos(a), s = Math.sin(a); g.fillTriangle(x + c * r0 - s * w, y + s * r0 + c * w, x + c * r0 + s * w, y + s * r0 - c * w, x + c * r1, y + s * r1); };
-    for (let i = 0; i < 70; i++) { const along = Math.random() < 0.65; const a = along ? (dir > 0 ? 0 : Math.PI) + rnd(-0.5, 0.5) : rnd(0, Math.PI * 2); spike(a, rnd(14, 60), rnd(R * 0.25, R * (along ? 0.9 : 0.5)), rnd(1, along ? 5 : 3)); }      // the streaks, mostly along the hit
-    for (let i = 0; i < 26; i++) spike(rnd(0, Math.PI * 2), rnd(6, 20), rnd(40, 120), rnd(1, 3));                                                                                           // the short burst round the core
-    g.fillRect(0, Math.round(y) - 1, W, 3); g.fillRect(Math.round(x) - 1, 0, 3, H);                                                                                                         // the hard cross-lines
-    g.fillCircle(x, y, big ? 34 : 24); for (let i = 0; i < 14; i++) spike(rnd(0, Math.PI * 2), 18, rnd(36, 70), rnd(2, 5));
-    const ms = (big ? 170 : 110) * (lv < 1 ? 0.7 : 1);
-    this.hitStop(ms / 1000);
-    setTimeout(() => { objs.forEach((o) => o.destroy()); this.impactOn = false; }, ms);
+  impactFrame(x, y, dir = 1, kind = 'heavy') {
+    if (kind === true) kind = 'final'; else if (!kind) kind = 'heavy';
+    const lv = strength(prefs.flash); if (lv === 0) return;
+    if (this.impactOn) { if (kind !== 'final') return; this.impactKill(); }       // the final K.O. always wins over a hit frame that is still showing
+    const K = IMPACT_KINDS[kind] || IMPACT_KINDS.heavy;
+    let stages = K.stages; if (lv < 1) stages = stages.filter((s) => s.bg !== 0xffffff).map((s) => ({ ...s, ms: s.ms * 0.7 }));
+    if (!stages.length) stages = IMPACT_KINDS.heavy.stages;
+    this.impactOn = true; let objs = [], timer = 0;
+    const W = this.scale.width, H = this.scale.height, R = Math.hypot(W, H), rnd = (a, b) => a + Math.random() * (b - a);
+    const clear = () => { objs.forEach((o) => o.destroy()); objs = []; };
+    this.impactKill = () => { clearTimeout(timer); clear(); this.impactOn = false; };
+    const draw = (S) => {
+      const add = (o) => { objs.push(o); return o; }, ink = S.fg;
+      add(this.add.rectangle(0, 0, W, H, S.bg, 1).setOrigin(0, 0).setDepth(150));
+      for (const f of this.fighters) { if (f.dead || !f.visible) continue; add(this.add.image(f.x, f.y, f.texKey).setFlipX(f.flipX).setDepth(155).setTintFill(S.sil)); }
+      const g = add(this.add.graphics().setDepth(160)); g.fillStyle(ink, 1);
+      const spike = (a, r0, r1, w) => { const c = Math.cos(a), s = Math.sin(a); g.fillTriangle(x + c * r0 - s * w, y + s * r0 + c * w, x + c * r0 + s * w, y + s * r0 - c * w, x + c * r1, y + s * r1); };
+      const base = dir > 0 ? 0 : Math.PI;
+      for (let i = 0; i < S.lines; i++) { const along = Math.random() < S.along; const a = along ? base + rnd(-0.5, 0.5) : rnd(0, Math.PI * 2); spike(a, rnd(14, 60), rnd(R * 0.25, R * (along ? 0.9 : 0.5)), rnd(1, along ? 5 : 3)); }
+      for (let i = 0; i < 26; i++) spike(rnd(0, Math.PI * 2), rnd(6, 20), rnd(40, 120), rnd(1, 3));
+      if (S.cross) { g.fillRect(0, Math.round(y) - 1, W, 3); g.fillRect(Math.round(x) - 1, 0, 3, H); }
+      g.fillCircle(x, y, S.core); for (let i = 0; i < 14; i++) spike(rnd(0, Math.PI * 2), 18, rnd(36, 70), rnd(2, 5));
+      if (S.rings) { g.lineStyle(S.rings > 1 ? 5 : 4, ink, 1); for (let i = 1; i <= S.rings; i++) g.strokeCircle(x, y, 46 + i * 46); }
+      if (S.cracks) for (let i = 0; i < S.cracks; i++) {                    // shattered-glass cracks: jagged lines out of the impact
+        let a = rnd(0, Math.PI * 2), px = x, py = y; g.lineStyle(rnd(2, 4), ink, 1); g.beginPath(); g.moveTo(px, py);
+        for (let j = 0; j < 7; j++) { a += rnd(-0.45, 0.45); const d = rnd(30, 90); px += Math.cos(a) * d; py += Math.sin(a) * d; g.lineTo(px, py); }
+        g.strokePath();
+      }
+    };
+    const total = stages.reduce((n, s) => n + s.ms, 0); this.hitStop(total / 1000);
+    let i = 0; const next = () => { clear(); if (i >= stages.length) { this.impactOn = false; return; } const S = stages[i++]; draw(S); timer = setTimeout(next, S.ms); };
+    next();
   }
   /** an invisible collision box (solid) */
   addSolid(x, y, w, h) {
@@ -375,7 +403,13 @@ export class GameScene extends Phaser.Scene {
       vic.flash = Math.max(vic.flash, 0.05 + 0.07 * heavy);
       this.cameras.main.shake(80 + 90 * heavy, 0.0018 + 0.0065 * heavy);
       this.sfx.hit(m, { x: px, heavy, combo: att.combo.count });
-      if (!this.guest && this.time.now > (this.impactCd || 0) && (vic.percent >= 110 && m.knock.mul >= 1.1 || vic.percent >= 160 || (m.fx === 'big' && att.combo.count >= 5 && vic.percent >= 70))) { this.impactCd = this.time.now + 1800; this.impactFrame(px, py, dir, false); }      // sent flying: an impact frame (not every hit)
+      if (!this.guest && this.time.now > (this.impactCd || 0)) {      // sent flying: an impact frame, its style by how hard the hit is (not every hit)
+        const pc = vic.percent, mul = m.knock.mul;
+        const kind = pc >= 200 || (m.fx === 'big' && pc >= 150 && mul >= 1.1) ? 'mega'                                   // a monster launch
+          : m.crit && pc >= 40 ? 'crit'                                                                                    // a crit (diamond sword plunge...): the inverted white frame
+          : (pc >= 110 && mul >= 1.1) || pc >= 160 || (m.fx === 'big' && att.combo.count >= 5 && pc >= 70) ? 'heavy' : null;   // a normal launch
+        if (kind) { this.impactCd = this.time.now + (kind === 'crit' ? 900 : 1800); this.impactFrame(px, py, dir, kind); }
+      }
       if (m.crit) this.spark(px, py, [[255, 226, 96], [255, 255, 255], [63, 209, 198]], 12);
       if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {

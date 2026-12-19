@@ -189,7 +189,7 @@ export class Match {
     const ex = clamp(f.x, 0, this.W), ey = clamp(f.y, 0, this.H);
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
-    { const fin = this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < this.W / 2 ? 1 : -1, fin); }      // every K.O. gets an impact frame
+    { const fin = this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < this.W / 2 ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
     const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
     if (sides.size <= 1) {
       this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = alive[0] || f;
