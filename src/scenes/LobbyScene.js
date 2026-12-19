@@ -4,8 +4,12 @@ import { buildDesert } from '../levels/desert.js';
 import { buildScorched } from '../levels/scorched.js';
 import { pixelText } from '../ui/PixelText.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
+import { StickmanRenderer, solvePose, DESIGN } from '../character/Rig.js';
+import { pose, YAW, idlePose } from '../character/Poses.js';
+import { MOVES, movesetFor } from '../combat/moves.js';
+import { CHARACTER } from '../config.js';
 import { SKINS, CHARACTER_LIST, CHARACTERS, savedCharacter, saveCharacter, savedSkin, saveSkin } from '../character/characters.js';
-import { HATS, RARITY_COLOR, savedHat, saveHat } from '../cosmetics/hats.js';
+import { HATS, RARITY_COLOR, savedHat, saveHat, hatView, stampHat } from '../cosmetics/hats.js';
 import { ITEMS, savedItem, saveItem } from '../items/items.js';
 import { ITEM_INFO, NO_ITEM_INFO, UNKNOWN_ITEM_INFO, safeText, wrapText } from '../items/itemInfo.js';
 import { vfx as playVfx, FX_COLORS } from '../fx/Effects.js';
@@ -347,7 +351,7 @@ export class LobbyScene extends Phaser.Scene {
     this.ov = { objs: [], dyn: [], hits: [], sel: ITEMS.indexOf(this.items[this.ed]) + 1 };      // sel: 0 = NONE, 1.. = the items (the one in hand is always the selected one)
     this.buildItemList(); this.sfx.play('color');
   }
-  closeItems() { if (!this.ov) return; for (const o of [...this.ov.objs, ...this.ov.dyn]) o.destroy(); this.ov = null; this.sfx.play('color'); }
+  closeItems() { if (!this.ov) return; if (this.ov.pv) { this.vfxMask = null; this.ov.pv.mask.destroy(); this.ov.pv.mg.destroy(); this.ov.pv.tex.destroy(); if (this.textures.exists('cust_pv')) this.textures.remove('cust_pv'); } for (const o of [...this.ov.objs, ...this.ov.dyn]) o.destroy(); this.ov = null; this.sfx.play('color'); }
   ovAdd(o, depth, dyn = false) { o.setDepth(depth); (dyn ? this.ov.dyn : this.ov.objs).push(o); return o; }
   ovRect(x, y, w, h, col, a = 1, depth = 82, dyn = false) { return this.ovAdd(this.add.rectangle(x, y, w, h, col, a).setOrigin(0, 0), depth, dyn); }
   ovText(x, y, str, col = WHITE, scale = 1, shadow = 0, ox = 0, oy = 0, dyn = false) { return this.ovAdd(this.add.image(x, y, pixelText(this, safeText(str), col, scale, shadow)).setOrigin(ox, oy), 85, dyn); }
@@ -449,6 +453,16 @@ export class LobbyScene extends Phaser.Scene {
     this.ovText(M + 9, py + 5, 'SLOTS', GOLD, 2, 2);
     o.cats.forEach((c, i) => o.hits.push({ x: M, y: py + 22 + i * 30, w: o.LW, h: 28, fn: () => { o.cat = i; this.traitDetail(); this.sfx.play('color'); } }));
     o.rx = M + o.LW + 8; o.rw = W - M - o.rx; this.ovPanel(o.rx, py, o.rw, ph);      // right: the options
+    if (o.group === 'custom') {      // the PREVIEW box (top right of the options): your slash or your hat, on your fighter close up; tap it to see just the slash / hat
+      const PW = o.PW = Math.min(Math.round(o.rw * 0.38), 124), PH = o.PH = Math.min(Math.round(PW * 0.95), o.ph - 34);
+      o.pv = { x: o.rx + o.rw - PW - 9, y: o.py + 22, w: PW, h: PH, mode: 0, t: 0, acc: 0, key: '' };
+      this.ovRect(o.pv.x - 2, o.pv.y - 2, PW + 4, PH + 4, 0xffffff, 1, 83); this.ovRect(o.pv.x, o.pv.y, PW, PH, 0x1b1738, 1, 84);
+      if (this.textures.exists('cust_pv')) this.textures.remove('cust_pv');
+      o.pv.tex = this.textures.createCanvas('cust_pv', PW, PH); o.pv.img = this.ovAdd(this.add.image(o.pv.x, o.pv.y, 'cust_pv').setOrigin(0, 0), 86);
+      const mg = this.make.graphics({ add: false }); mg.fillStyle(0xffffff).fillRect(o.pv.x, o.pv.y, PW, PH); o.pv.mask = mg.createGeometryMask(); o.pv.mg = mg;
+      o.pv.lbl = this.ovText(o.pv.x + PW / 2, o.pv.y + PH + 5, 'TAP: JUST THE ITEM', GREY, 1, 0, 0.5, 0);
+      o.hits.push({ x: o.pv.x, y: o.pv.y, w: PW, h: PH, fn: () => { o.pv.mode = 1 - o.pv.mode; o.pv.key = ''; o.pv.lbl.setTexture(pixelText(this, o.pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE ITEM', GREY, 1, 0)); this.sfx.play('color'); } });
+    }
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });      // last, so the buttons above win
     this.traitDetail();
   }
@@ -460,7 +474,7 @@ export class LobbyScene extends Phaser.Scene {
       this.ovRect(M + 6, y, o.LW - 12, 26, on ? 0x5a52a0 : 0x2a2548, 1, 83, true); if (on) this.ovRect(M + 6, y, 3, 26, 0xffe45a, 1, 84, true);
       this.ovText(M + 14, y + 4, c.name, WHITE, 2, 0, 0, 0, true); this.ovText(M + 14, y + 17, opt ? opt.name : '', on ? (opt ? opt.col : WHITE) : GREY, 1, 0, 0, 0, true);
     });
-    const x = o.rx + 9, innerW = o.rw - 18, n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, gap = 5, cw = Math.floor((innerW - gap * (cols - 1)) / cols), maxC = Math.floor((cw - 14) / 4);
+    const x = o.rx + 9, innerW = o.rw - 18 - (o.PW ? o.PW + 6 : 0), n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, gap = 5, cw = Math.floor((innerW - gap * (cols - 1)) / cols), maxC = Math.floor((cw - 14) / 4);
     this.ovText(x, o.py + 5, cur.name, GOLD, 2, 2, 0, 0, true); this.ovText(x + cur.name.length * 12 + 8, o.py + 9, cur.blurb, GREY, 1, 0, 0, 0, true);
     const top = o.py + 24, room = o.py + o.ph - 6 - top, rows = Math.ceil(n / cols), ch = Math.floor((room - gap * (rows - 1)) / rows);
     cur.options.forEach((op, i) => {      // the options as cards (two columns when there are many)
@@ -480,13 +494,50 @@ export class LobbyScene extends Phaser.Scene {
   equipTrait(cat, id) {
     const e = this.ed;
     if (cat === 'hat') { if (this.slotVal('hat') === id) return; this.hats[e] = id === 'none' ? null : HATS.find((h) => h.id === id); saveHat(this.hats[e], e + 1); this.refresh(); this.drawActor(0); if (this.ov && this.ov.kind === 'traits') this.traitDetail(); this.sfx.play('color'); return; } if (this.traits[e][cat] === id) return;
-    this.traits[e][cat] = id; saveTrait(cat, id, e + 1); this.refresh(); if (this.ov && this.ov.kind === 'traits') { this.traitDetail(); this.arcPreview(); } this.sfx.play('color');
+    this.traits[e][cat] = id; saveTrait(cat, id, e + 1); this.refresh(); if (this.ov && this.ov.kind === 'traits') { this.traitDetail(); } this.sfx.play('color');
   }
-  /** the custom screen shows your slash: it swings in the corner of the screen every time you change the color or the shape (and now and then by itself) */
-  arcPreview() {
-    const o = this.ov; if (!o || o.group !== 'custom') return;
-    const tr = this.traits[this.ed], ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : 0, st = Math.max(0, ['crescent', 'blade', 'twin', 'sparks'].indexOf(tr.arcStyle));
-    this.vfxDepth = 200; playVfx(this, 'arc', o.rx + o.rw - 54, o.py + 32, 1, 34, col, st); this.vfxDepth = 0;
+  /** the custom screen's PREVIEW box. For the arc slots: your fighter doing his first attack with your slash (or, tapped, just the slash swinging). For the hat slot: a close-up of your fighter's head
+   *  in the hat (or, tapped, the hat alone, turning). Called every frame while the screen is open. */
+  previewTick(dt) {
+    const o = this.ov, pv = o && o.pv; if (!pv) return;
+    const cur = o.cats[o.cat], hatMode = cur.id === 'hat', e = this.ed, tr = this.traits[e], ch = CHARACTERS[this.chars[e]], hat = this.hats[e];
+    const key = `${hatMode}|${pv.mode}|${this.chars[e]}|${this.skins[e]}|${hat ? hat.id : ''}|${tr.style}`;
+    const PW = pv.w, PH = pv.h, ctx = pv.tex.getContext();
+    if (key !== pv.key) {      // something changed: build the pieces again
+      pv.key = key; pv.t = 0; pv.fired = false; pv.cyc = 0; pv.anim = null; pv.rend = null;
+      if (!hatMode && !pv.mode) {
+        const S1 = PH * (ch.wings ? 0.44 : 0.58) / 50, FEET = Math.round(PH * 0.88); pv.S1 = S1; pv.FEET = FEET;
+        pv.anim = new StickmanAnimator({ size: PH, scale: S1 * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[e]] });
+        pv.anim.renderer.hat = hat; if (ch.wings) pv.anim.renderer.wing = { open: 0.8 }; pv.anim.floatIdle = false;
+        pv.pool = (movesetFor(ch, tr.style).chain[0] || []).map((n) => MOVES[n]).filter(Boolean); if (!pv.pool.length) pv.pool = [MOVES.cross];
+      } else if (hatMode && !pv.mode) {      // the head, close up: big scale, shifted so the head sits in the middle
+        const S2 = PH * 0.04 * 3.4 / 3.4 * 1.0, J0 = solvePose(idlePose(0.5));
+        pv.S2 = PH / 24; pv.rend = new StickmanRenderer({ size: PH, scale: pv.S2, shape: ch.shape, feetRow: Math.round(PH * 0.56 - (J0.head[1] - 60) * pv.S2), K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[e]] }); pv.rend.hat = hat; void S2;
+      }
+    }
+    pv.t += dt; pv.acc += dt; if (pv.acc < 1 / 30 && pv.drew) return; const step = pv.acc; pv.acc = 0; pv.drew = true;
+    ctx.clearRect(0, 0, PW, PH);
+    const ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : (ch.wings ? 1 : 0), st = Math.max(0, ['crescent', 'blade', 'twin', 'sparks'].indexOf(tr.arcStyle));
+    const swing = (x, y, r) => { this.vfxDepth = 200; this.vfxMask = pv.mask; playVfx(this, 'arc', x, y, 1, r, col, st); this.vfxDepth = 0; this.vfxMask = null; };
+    if (!hatMode && !pv.mode) {      // your fighter swings: wind-up, strike (the arc appears), recover, a short rest
+      const m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.45, at = pv.t % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
+      if (at < pv.last) { pv.cyc++; pv.fired = false; } pv.last = at;
+      if (!pv.fired && at >= m.t[0]) { pv.fired = true; if (reach >= 24) swing(Math.round(pv.x + PW / 2 + hb.x0 * 0.35 * k), Math.round(pv.y + pv.FEET + (hb.y0 + hb.y1) / 2 * k), Math.round(Math.max(16, reach * 0.62) * k)); }
+      const img = pv.anim.update(step, { speed: 0, vy: 0, onGround: true, move: at < m.t[0] + m.t[1] + m.t[2] ? m : null, at });
+      ctx.putImageData(img, Math.floor((PW - PH) / 2), 0);
+    } else if (!hatMode) {      // just the slash, big, again and again
+      pv.last = pv.last === undefined ? 0 : pv.last; const at = pv.t % 1.15;
+      if (at < pv.last) pv.fired = false; pv.last = at;
+      if (!pv.fired) { pv.fired = true; swing(Math.round(pv.x + PW * 0.3), Math.round(pv.y + PH * 0.5), Math.round(PH * 0.48)); }
+    } else if (!pv.mode) {      // the head, close up, turning a little from side to side
+      const sw = Math.sin(pv.t * 1.4);
+      pv.rend.hat = hat;
+      ctx.putImageData(pv.rend.render(solvePose(pose({ headYaw: YAW.front + 0.55 * sw, headLean: 0.1 * Math.sin(pv.t * 1.1), headPitch: 0.08 * Math.sin(pv.t * 1.9), lean: 0.03 * sw }))), Math.floor((PW - PH) / 2), 0);
+    } else if (hat) {      // the hat alone, big, turning
+      const img = new ImageData(PW, PH), yaw = YAW.front + 0.9 * Math.sin(pv.t * 1.2), reach = hatView(hat, yaw).v.reach || 8;
+      stampHat(img, hat, PW / 2, PH / 2 + 2, (PH * 0.62) / reach, 0.08 * Math.sin(pv.t * 1.7), 0, yaw); ctx.putImageData(img, 0, 0);
+    }
+    pv.tex.refresh();
   }
   traitKeys(J, k) {
     const U = J(k.up) | J(k.w), D = J(k.down) | J(k.s), L = J(k.left) | J(k.a), R = J(k.right) | J(k.d), C = J(k.trait) | J(k.esc) | J(k.enter) | J(k.j) | J(k.x) | J(k.space);
@@ -521,7 +572,7 @@ export class LobbyScene extends Phaser.Scene {
     const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
     const pm = this.game.pauseMenu;
     if (pm && pm.isOpen) { for (const key of Object.values(k)) J(key); return; }      // the settings are open on top: the lobby keys wait (read and dropped, so they do not fire afterwards)
-    if (this.ov && this.ov.group === 'custom') { this.ov.pt = (this.ov.pt === undefined ? 0 : this.ov.pt) - dt; if (this.ov.pt <= 0) { this.ov.pt = 1.1; this.arcPreview(); } }
+    if (this.ov && this.ov.group === 'custom') this.previewTick(dt);
     if (this.ov) { if (this.ov.kind === 'traits') this.traitKeys(J, k); else this.itemsKeys(J, k); return; }
     if (J(k.left) || J(k.a)) this.setMap(-1);
     if (J(k.right) || J(k.d)) this.setMap(1);
