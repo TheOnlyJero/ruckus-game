@@ -87,6 +87,7 @@ export class StickmanAnimator {
       else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
     }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
+    if (this.floatIdle) final = { ...final, lift: final.lift + (1 - this.air) * (9 + 1.6 * Math.sin(this.t * 2.4)) };      // the ANGEL never touches the floor: every pose (walking, punching, guarding) hovers above it
     if (this.tent && world) {                                      // OCTO: the body hovers on a fixed height; the legs of the pose only steer the two lashing tentacles
       const J = solvePose({ ...final, leg: [[0, 0], [0, 0]] });
       let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J.hip[1]; const len = Math.hypot(ux, uy) || 1; ux /= len; uy /= len;

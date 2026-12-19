@@ -39,9 +39,9 @@ export function idlePose(b) {
 /** the ANGEL's idle: floating a little above the ground, one leg hanging, the other knee bent back, arms loose (after the drawing) */
 export function floatIdle(b) {
   return pose({
-    rise: 1.2 * b, lift: 6 + 1.6 * b, dx: 0.1 * b, headYaw: YAW.front, headPitch: 0.2 * (b - 0.5), headLean: 0.05 * (b - 0.5),
-    leg: [[0.1, 0.25], [-0.42, 1.05]],
-    arm: [[-0.34 - 0.04 * b, 0.42], [0.42 + 0.05 * b, -0.4]],
+    rise: 0.8 * b, lift: 0.8 * b, dx: 0, lean: 0.04, headYaw: YAW.front, headPitch: 0.1 * (b - 0.5), headLean: 0.06,
+    leg: [[0.04, 0.06], [0.62, 1.95]],                      // one leg straight down, the other knee bent with the foot tucked back behind it (the drawing)
+    arm: [[-0.22, 0.55], [0.3, 0.2]],                       // one arm hanging bent at the elbow, the other hanging out and down (where the sword goes)
   });
 }
 
