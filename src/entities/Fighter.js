@@ -151,18 +151,24 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.shieldFx();
   }
 
+  /** a point in the rig's design space (centre 32, feet row 60) to the world. The old code used the 64 frame's centre; the frame is bigger now, so it goes through the real mapping (item offsets are already in sprite pixels, raw = true) */
+  spriteToWorld(px, py, f, raw) {
+    const S = this.animator.renderer.S, F = CHARACTER.frame, Fy = CHARACTER.feetRow;
+    const sx = raw ? (px - 32) : (px - 32) * S, sy = raw ? (py - 60) : (py - 60) * S;
+    return [this.x + sx * f, this.y + (Fy - F / 2) + sy];
+  }
   /** the near hand in the world (the joints of the last drawn frame; the sprite is 64 wide, centred on the fighter, mirrored when he faces left) */
   handPos() {
     const J = this.animator.renderer.lastJ, f = this.facing || 1;
     if (!J) return [this.x + f * 5, this.y + 4];
-    return [this.x + (J.arms[0].hand[0] - 32) * f, this.y + (J.arms[0].hand[1] - 32)];
+    return this.spriteToWorld(J.arms[0].hand[0], J.arms[0].hand[1], f);
   }
   /** the nozzle of a held item that has one (the water gun): the hand + where the item sits + the nozzle's place on the sprite */
   muzzlePos() {
     const J = this.animator.renderer.lastJ, it = this.item, f = this.facing || 1;
     if (!J || !it || !it.muzzle) return this.handPos();
     const hd = J.arms[0].hand, sc = this.animator.renderer.S * this.animator.renderer.headMul;
-    return [this.x + (hd[0] + (it.hold[0] + it.muzzle[0]) * sc - 32) * f, this.y + (hd[1] + (it.hold[1] + it.muzzle[1]) * sc - 32)];
+    return this.spriteToWorld(hd[0] + (it.hold[0] + it.muzzle[0]) * sc, hd[1] + (it.hold[1] + it.muzzle[1]) * sc, f, true);
   }
   /** where the fighter is in the world, for the tentacles (OCTO only; the others never read it) */
   worldInfo(vx, feetY) {

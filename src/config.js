@@ -8,7 +8,7 @@ export const BG_COLOR = '#bcd6e6';
 
 // The stickman is drawn live from a rig (src/character), so its size is just a number.
 // CHARACTER_SCALE 1 = the full 64px design, 0.7 = about 36 px tall on a 180 px screen.
-export const CHARACTER = { scale: 1, frame: 64, feetRow: 61, thick: 1, headMul: 1, cover: 0.5 }; // the original full-size design, untouched. He looks smaller because the game screen is bigger.
+export const CHARACTER = { scale: 1, frame: 96, feetRow: 85, thick: 1, headMul: 1, cover: 0.5 }; // the original full-size design, untouched. He looks smaller because the game screen is bigger.
 
 // Movement is tuned in "units": 1 unit = the old 320x180 game. UNITS converts to the current size.
 export const UNITS = 1.43;

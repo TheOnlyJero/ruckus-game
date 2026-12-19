@@ -52,7 +52,7 @@ export class TentacleSet {
     this.air += (air - this.air) * (1 - Math.exp(-(air ? 18 : 22) * dt));
     this.flail += ((c.hurt ? 1 : 0) - this.flail) * (1 - Math.exp(-16 * dt));
     // the move in progress: which part of it (windup / strike / recovery) and how far through, and how strongly the plan holds the tentacles
-    const mv = c.move, plan = mv && PLANS[mv.name] ? PLANS[mv.name] : null; let ph = 'w', pk = 0, pw = 0;
+    const mv = c.move, plan = mv && PLANS[mv.plan || mv.name] ? PLANS[mv.plan || mv.name] : null; let ph = 'w', pk = 0, pw = 0;      // (a fighting style's move names the plan it borrows: mv.plan)
     if (plan) { const [w, a, r] = mv.t, at = c.at; if (at < w) { ph = 'w'; pk = cl(at / w); pw = ease(pk); } else if (at < w + a) { ph = 's'; pk = cl((at - w) / a); pw = 1; } else { ph = 'r'; pk = cl((at - w - a) / r); pw = 1 - ease(pk); } }
     this.planW += (pw - this.planW) * (1 - Math.exp(-30 * dt)); const plans = plan ? plan(ph, pk) : null, pl = {}; if (plans) for (const q of plans) pl[q[0]] = q;
     const lead = Math.max(-5, Math.min(11, vxs * 0.05)), stepping = this.tips.filter((p) => p.lift >= 0).length;

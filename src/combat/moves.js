@@ -104,8 +104,31 @@ export const STYLE_SETS = {
   grappler: { sweep: MOVES.g_grab, upkick: MOVES.g_upper, dive: MOVES.g_dive, airkick: MOVES.g_air, dash: MOVES.g_tackle,
               chain: [['g_shove', 'g_elbow'], ['g_shove', 'g_elbow', 'g_knee'], ['g_elbow', 'g_knee', 'g_upper']], finisher: 'g_slam', speed: 1.08 },
 };
-/** the moveset a fighter really uses: his character's, or his fighting style's (traits.style) */
-export const movesetFor = (character, style) => STYLE_SETS[style] || MOVESETS[character.moveset] || MOVESETS.stick;
+// --- STYLE x CHARACTER: each style is tuned to the body doing it, so nothing looks odd. The moves above are drawn for the stick; the BRUTE gets his heavy poses (bpunch, tiger, charge, bodyslam),
+// OCTO keeps his arms for punches and does every kick as a tentacle lash / whip / sweep (a `plan` in src/character/Tentacles.js, with the reach of a tentacle). Variants are made here, named name_b / name_o.
+const BRUTE_POSE = { b_jab: 'bpunch', b_cross: 'bpunch', b_hook: 'bpunch', b_upper: 'tiger', b_rise: 'tiger', b_rush: 'charge', b_drop: 'bodyslam', k_slide: 'charge', k_dive: 'bodyslam', g_tackle: 'charge', g_dive: 'bodyslam' };
+const BRUTE_EXTRA = { b_rush: { armor: true }, b_drop: { landSlam: true }, k_slide: { armor: true, fx: 'big', hitbox: { x0: -2, x1: 30, y0: -50, y1: -6 }, reaction: 'back', knock: { angle: 0.5, mul: 1.35 } }, k_dive: { landSlam: true }, g_tackle: { armor: true }, g_dive: { landSlam: true } };
+const OCTO_PLAN = { b_jab: 'o_jab', b_cross: 'o_cross', b_hook: 'o_cross', b_upper: 'o_jab', b_rise: 'o_jab', b_body: 'o_low', b_rush: 'o_cross', b_air: 'o_air', b_drop: 'o_dive',
+  k_flick: 'o_lash', k_front: 'o_lash', k_round: 'o_whip', k_spin: 'o_whip', k_axe: 'o_whip', k_rise: 'o_up', k_sweep: 'o_low', k_fly: 'o_air', k_dive: 'o_dive', k_slide: 'o_low',
+  g_shove: 'o_jab', g_elbow: 'o_cross', g_knee: 'o_jab', g_upper: 'o_jab', g_slam: 'o_cross', g_air: 'o_air', g_dive: 'o_dive', g_tackle: 'o_low', g_grab: 'reel' };
+const OCTO_REACH = { k_flick: 50, k_front: 54, k_round: 58, k_spin: 62, k_axe: 46, k_sweep: 54, k_fly: 44, k_slide: 54, g_grab: 44 };      // (a tentacle reaches much farther than a leg)
+const MOVE_KEYS = ['sweep', 'upkick', 'dive', 'airkick', 'dash'];
+export const CHAR_STYLE_SETS = {};
+for (const [char, suffix, tf] of [
+  ['brute', '_b', (m) => { const pn = BRUTE_POSE[m.name], P = pn && ATTACK_POSES[pn]; return { ...m, ...(P ? { wind: P.wind, hit: P.hit, keys: P.keys } : {}), ...(BRUTE_EXTRA[m.name] || {}) }; }],
+  ['octo', '_o', (m) => ({ ...m, plan: OCTO_PLAN[m.name], hitbox: OCTO_REACH[m.name] ? { ...m.hitbox, x1: OCTO_REACH[m.name] } : m.hitbox })],
+]) {
+  CHAR_STYLE_SETS[char] = {};
+  for (const [style, set] of Object.entries(STYLE_SETS)) {
+    const names = new Set([...MOVE_KEYS.map((k) => set[k].name), ...set.chain.flat(), set.finisher]);
+    for (const n of names) MOVES[n + suffix] = { ...tf(MOVES[n]), name: n + suffix };
+    const v = { chain: set.chain.map((pool) => pool.map((n) => n + suffix)), finisher: set.finisher + suffix, speed: set.speed };
+    for (const k of MOVE_KEYS) v[k] = MOVES[set[k].name + suffix];
+    CHAR_STYLE_SETS[char][style] = v;
+  }
+}
+/** the moveset a fighter really uses: his character's, or his fighting style's tuned to his body (traits.style) */
+export const movesetFor = (character, style) => (STYLE_SETS[style] ? (CHAR_STYLE_SETS[character.moveset] && CHAR_STYLE_SETS[character.moveset][style]) || STYLE_SETS[style] : MOVESETS[character.moveset] || MOVESETS.stick);
 
 /** any move by name (the punches and kicks, and the items' specials): the online guest sees moves by name */
 export const moveByName = (n) => MOVES[n] || BOMB_MOVES[n] || null;
