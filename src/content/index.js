@@ -23,7 +23,7 @@ export const EXTRA_ITEMS = [
 ];
 
 // --- characters ---
-// import ninja from './characters/ninja.js';
+import angel from './characters/angel.js';
 export const EXTRA_CHARACTERS = [
-  // ninja,
+  angel,
 ];

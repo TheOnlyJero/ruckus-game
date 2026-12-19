@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "caa605780f",
+ "version": "7dd2e52c5c",
  "files": [
   "index.html",
   "style.css",
@@ -21,12 +21,14 @@ self.PRECACHE = {
   "src/character/StickmanAnimator.js",
   "src/character/Tentacles.js",
   "src/character/characters.js",
+  "src/character/wingData.js",
   "src/combat/Combo.js",
   "src/combat/moves.js",
   "src/config.js",
   "src/content/_templates/character.template.js",
   "src/content/_templates/hat.template.js",
   "src/content/_templates/item.template.js",
+  "src/content/characters/angel.js",
   "src/content/index.js",
   "src/content/items/diamondsword.js",
   "src/content/items/revdoor.js",

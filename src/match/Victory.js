@@ -56,6 +56,7 @@ export class Victory {
 
     // --- the winner (its own big renderer on the same skeleton and colours) ---
     this.rend = new StickmanRenderer({ size: FRAME, scale: SCALE * (winner.size || 1), shape: winner.character.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: winner.colors, hat: winner.hat, item: winner.item || null });
+    if (winner.character.wings) this.rend.wing = { open: 0.9 };
     this.tex = fresh(scene, 'vic_actor', FRAME, FRAME);
     this.cx = cx; this.feetY = feetY;
     this.actor = add(scene.add.image(cx, feetY - (FEET - FRAME / 2), 'vic_actor').setDepth(D + 5));

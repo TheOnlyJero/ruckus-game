@@ -28,7 +28,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const tex = scene.textures.createCanvas(key, F, F);
     super(scene, x, y, key);
     scene.add.existing(this); scene.physics.add.existing(this);
-    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', style: 'normal', ...(traits || {}) }; this.set = movesetFor(this.character, this.traits.style); this.styleSpeed = this.set.speed || 1; this.counterT = 0; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
+    this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', style: 'normal', ...(traits || {}) }; this.set = movesetFor(this.character, this.traits.style); this.styleSpeed = this.set.speed || 1; this.wings = !!this.character.wings; this.airJumps = 0; this.flapT = 0; this.wingT = 0; this.lastVy = 0; this.counterT = 0; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
     const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
     this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
@@ -130,11 +130,22 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       // --- jump: coyote time + buffer, and a faster run = a higher jump ---
       this.coyote = onGround ? PLAYER.coyote : this.coyote - dt;
       this.buffered = pressed || (held && onGround) ? PLAYER.buffer : this.buffered - dt;      // holding jump keeps jumping: every landing jumps again at full force
+      let jumpedNow = false;
       if (this.buffered > 0 && this.coyote > 0) {
+        jumpedNow = true;
         const run = clamp(Math.abs(b.velocity.x) / PLAYER.runSpeed, 0, 1);
         this.setVelocityY(-(PLAYER.jumpSpeed + PLAYER.jumpRunBonus * run) * this.stat.jump);
         this.buffered = 0; this.coyote = 0;
         this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
+      }
+      if (this.wings) {      // ANGEL: one extra jump in the air, with a flap of the wings
+        if (onGround) this.airJumps = this.character.airJumps || 1;
+        else if (pressed && !jumpedNow && this.coyote <= 0 && this.airJumps > 0 && !this.move && !this.guarding) {
+          this.airJumps--; this.flapT = 0.3; this.buffered = 0;
+          this.setVelocityY(-PLAYER.jumpSpeed * 0.95 * this.stat.jump);
+          this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
+          this.scene.spark(Math.round(this.x), Math.round(this.y + 6), [[255, 252, 244], [250, 243, 228], [238, 226, 205]], 7);
+        }
       }
       if (!held && b.velocity.y < -80 * UNITS) this.setVelocityY(b.velocity.y * (1 - (1 - PLAYER.jumpCut) * Math.min(1, dt * 14)));
     }
@@ -143,6 +154,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
     // --- look ---
     this.itemLook();
+    this.wingLook(dt, onGround, b.velocity.y, hurt);
     const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false, world: this.worldInfo(b.velocity.x, b.bottom) });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
@@ -157,6 +169,28 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const sx = raw ? (px - 32) : (px - 32) * S, sy = raw ? (py - 60) : (py - 60) * S;
     return [this.x + sx * f, this.y + (Fy - F / 2) + sy];
   }
+  /** the ANGEL's wings for this frame: tucked when standing, a quick flap on the double jump, spread in the air, wrapped round the front when guarding, swung in the wing attacks */
+  wingLook(dt, onGround, vy, hurt) {
+    if (!this.wings) return;
+    const r = this.animator.renderer, m = this.move, at = this.moveAt || 0;
+    this.wingT += dt; this.flapT = Math.max(0, this.flapT - dt);
+    if (!this.puppet) this.lastVy = vy; else { if (!onGround && vy < this.lastVy - 150) this.flapT = 0.3; this.lastVy = vy; }      // (a puppet cannot see the jump press: a sudden upward push in the air is the flap)
+    const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+    let open, front = false, far;
+    if (this.guarding) { open = 0.5; front = true; }
+    else if (m && m.wing) {
+      const t0 = m.t[0], t1 = m.t[1], k = m.wing;
+      if (k === 'dive') open = 0.12;
+      else if (k === 'rise') open = at < t0 ? lerp(0.2, 0.5, at / t0) : at < t0 + t1 ? 1 : lerp(1, 0.5, (at - t0 - t1) / 0.2);
+      else { front = true; open = at < t0 ? lerp(0.25, 0.4, at / t0) : at < t0 + t1 ? lerp(0.55, 1, (at - t0) / (t1 * 0.5)) : lerp(1, 0.5, (at - t0 - t1) / 0.2); }
+    }
+    else if (hurt) open = 1;
+    else if (this.flapT > 0) { const u = 1 - this.flapT / 0.3; open = u < 0.4 ? lerp(1, 0.08, u / 0.4) : lerp(0.08, 0.95, (u - 0.4) / 0.6); far = open; }
+    else if (!onGround) open = (vy < -40 ? 0.78 : 0.95) + 0.04 * Math.sin(this.wingT * 16);
+    else open = 0.2 + 0.05 * Math.sin(this.wingT * 2.2) + 0.12 * Math.min(1, Math.abs(this.body ? this.body.velocity.x : 0) / (PLAYER.runSpeed || 1));
+    r.wing = { open: Math.max(0, Math.min(1, open)), front, far };
+  }
+
   /** the near hand in the world (the joints of the last drawn frame; the sprite is 64 wide, centred on the fighter, mirrored when he faces left) */
   handPos() {
     const J = this.animator.renderer.lastJ, f = this.facing || 1;
@@ -261,6 +295,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (Math.abs(dx) + Math.abs(dy) > 80) this.setPosition(this.tgt.x, this.tgt.y);                       // a respawn or a big jump: no gliding
     else { const k = Math.min(1, dt * 32 + 0.05); this.setPosition(this.x + dx * k, this.y + dy * k); }
     this.setFlipX(this.facing < 0);
+    this.wingLook(dt, this.ground, this.vy, false);
     const img = this.animator.update(dt, { speed: Math.abs(this.vx), vy: this.vy, onGround: this.ground, move: this.mvName ? moveByName(this.mvName) : null, at: this.moveAt, guard: this.guarding, world: this.worldInfo(this.vx, this.y + 29), hurt: this.hurtKeyNow ? HURT_POSES[this.hurtKeyNow] || HURT_POSES.back : false });
     this.tex.context.putImageData(img, 0, 0); this.tex.refresh();
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();

@@ -127,6 +127,18 @@ for (const [char, suffix, tf] of [
     CHAR_STYLE_SETS[char][style] = v;
   }
 }
+// --- ANGEL: its wings are the weapon (the wing: flag tells Fighter.wingLook how to draw them). Wide, quick and a little lighter than the stick's kicks; the wing sweep launches more.
+Object.assign(MOVES, {
+  a_slap:  sx(MOVES.cross, 'a_slap', { d: 1.0, r: 1.3, wing: 'slap' }),
+  a_sweep: sx(MOVES.roundhouse, 'a_sweep', { d: 1.1, r: 1.4, k: 1.15, x0: 6, wing: 'sweep', fx: 'big' }),
+  a_rise:  sx(MOVES.upkick, 'a_rise', { hb: { x0: -8, x1: 28, y0: -88, y1: -22 }, wing: 'rise' }),
+  a_low:   sx(MOVES.sweep, 'a_low', { r: 1.15, wing: 'slap' }),
+  a_air:   sx(MOVES.airkick, 'a_air', { r: 1.3, wing: 'sweep' }),
+  a_dive:  sx(MOVES.dive, 'a_dive', { wing: 'dive' }),
+});
+MOVESETS.angel = { sweep: MOVES.a_low, upkick: MOVES.a_rise, dive: MOVES.a_dive, airkick: MOVES.a_air, dash: null,
+  chain: [['a_slap', 'jab', 'cross'], ['a_slap', 'a_sweep', 'cross', 'hook'], ['a_sweep', 'a_slap', 'uppercut']], finisher: 'a_sweep' };
+
 /** the moveset a fighter really uses: his character's, or his fighting style's tuned to his body (traits.style) */
 export const movesetFor = (character, style) => (STYLE_SETS[style] ? (CHAR_STYLE_SETS[character.moveset] && CHAR_STYLE_SETS[character.moveset][style]) || STYLE_SETS[style] : MOVESETS[character.moveset] || MOVESETS.stick);
 

@@ -1,4 +1,5 @@
 import { stampHat } from '../cosmetics/hats.js';
+import { WING_PALETTE, WING_ANCHOR, WING_FRAMES } from './wingData.js';
 import { stampItem, stampItemRot } from '../items/items.js';
 import { tentaclePoints, restingTentacles } from './Tentacles.js';
 
@@ -55,6 +56,7 @@ export class StickmanRenderer {
     this.colors = colors; this.cover = cover; this.thick = thick; this.headMul = headMul;
     this.hat = hat;      // an entry of HATS (src/cosmetics/hats.js) or null
     this.item = item; this.itemFrame = 0; this.itemHeld = false;      // an entry of ITEMS (src/items/items.js) or null. Carried on the back; itemHeld = in the near hand (throwing). itemFrame picks the flicker frame
+    this.wing = null;      // the ANGEL's wings: null, or { open: 0..1, front: false = on the back / true = wrapped round the front (the shield, the wing attacks), far: 0..1 (the far wing's own openness; default open - 0.1) }
     this.F = size; this.S = scale; this.Fy = feetRow; this.K = K;
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size * K; return c; };
     this.cvFar = mk(); this.cvNear = mk(); this.cvHead = mk();
@@ -67,6 +69,34 @@ export class StickmanRenderer {
   map(pt) { // design units -> supersampled pixels
     const { F, S, Fy, K } = this;
     return [(F / 2 + (pt[0] - DESIGN.centreX) * S) * K, (Fy + (pt[1] - 60) * S) * K];
+  }
+
+  /** one wing picture onto the output. mirror = tips point backwards (on the back); over = overwrite the body (in front), else only fill empty pixels (behind him). dim darkens the far wing */
+  stampWing(frame, cx, cy, mirror, over, dim) {
+    const rows = WING_FRAMES[Math.max(0, Math.min(WING_FRAMES.length - 1, Math.round(frame * (WING_FRAMES.length - 1))))], o = this.out.data, F = this.out.width, H = this.out.height;
+    const ax = WING_ANCHOR[0], ay = WING_ANCHOR[1], sc = this.S;
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row.charCodeAt(x); if (ch === 46) continue;      // '.'
+        const dx = mirror ? -(x - ax) : x - ax, dy = y - ay, c = WING_PALETTE[ch - 48];
+        const x0 = Math.round(cx + dx * sc), x1 = Math.max(x0 + 1, Math.round(cx + (dx + 1) * sc)), y0 = Math.round(cy + dy * sc), y1 = Math.max(y0 + 1, Math.round(cy + (dy + 1) * sc));      // (the picture is scaled up with the fighter in the lobby and on the win screen)
+        for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
+          if (tx < 0 || ty < 0 || tx >= F || ty >= H) continue;
+          const i = (ty * F + tx) * 4; if (!over && o[i + 3]) continue;
+          o[i] = c[0] * dim; o[i + 1] = c[1] * dim; o[i + 2] = c[2] * dim; o[i + 3] = 255;
+        }
+      }
+    }
+  }
+  stampWings(J, front) {
+    const w = this.wing, sh = this.map(J.shoulder), sx = sh[0] / this.K, sy = sh[1] / this.K;
+    const open = w.open, far = w.far !== undefined ? w.far : Math.max(0, open - 0.12);
+    if (front) {      // wrapped round the front: the far wing first, then the near one on top
+      this.stampWing(far, sx + 3, sy + 1, false, true, 0.84); this.stampWing(open, sx + 1, sy + 3, false, true, 1);
+    } else {          // on the back: the near wing first (it fills the empty pixels), the far one behind it, higher and a bit forward
+      this.stampWing(open, sx - 1.5, sy, true, false, 1); this.stampWing(far, sx + 1, sy - 3, true, false, 0.84);
+    }
   }
 
   stroke(ctx, pts, w) {
@@ -175,7 +205,9 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
+    if (this.wing) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
     if (this.item) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
+    if (this.wing && this.wing.front) this.stampWings(J0, true);      // wings wrapped round the front go over the body
     if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }

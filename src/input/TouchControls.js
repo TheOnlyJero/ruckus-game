@@ -59,7 +59,7 @@ export class TouchControls {
   layout() {
     const dpr = window.devicePixelRatio || 1;
     this.dpr = dpr;
-    const base = Math.max(2, Math.round(UI_CSS_PX * dpr));
+    const base = Math.max(2, window.innerHeight * dpr * 0.0042);      // sized from the screen height (not from devicePixelRatio, which some phones report differently from run to run and which made the buttons shrink)
     this.s = this.two ? Math.max(2, base * 0.7) : base * (prefs.size || 1);           // device px per art px (30% smaller in 2-player: there are two sets on the screen; a fraction is fine, the art is drawn without smoothing)
     // CSS size = the real visible window (100vh is taller than the window on phones with a browser bar, which stretched the controls)
     this.canvas.style.width = window.innerWidth + 'px'; this.canvas.style.height = window.innerHeight + 'px';

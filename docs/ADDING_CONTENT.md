@@ -43,3 +43,7 @@ A style is a moveset: `STYLE_SETS` in `src/combat/moves.js` (boxer, kicker, grap
 Its moves are in `MOVES` (b_*, k_*, g_*; `sx()` makes a tuned copy of an existing move) and the poses for the new ones are in `ATTACK_POSES` (`src/character/Poses.js`). A move name must be unique: online guests find moves by name.
 Special flags: `grab: true` (goes through every shield, see `Fighter.receive` and `GameScene.resolve`). The boxer's counter-punch is `Fighter.counterT`.
 Each style is tuned to the body doing it (end of `src/combat/moves.js`): the brute gets his heavy poses and armoured charges (`name_b` moves), OCTO punches with his arms and does every kick as a tentacle lash (`name_o` moves, `plan` = the tentacle choreography to borrow from `src/character/Tentacles.js`). They are made from the stick's moves by tables there; add a row when you add a style move.
+
+## Wings (the ANGEL)
+
+A character with `wings: true` (and `airJumps: 1` for the extra jump in the air) gets the feathered wings from `src/character/wingData.js` (10 openness steps, drawn in code). `Fighter.wingLook` picks the step every frame: tucked on the ground, a flap on the double jump, spread in the air, wrapped round the front while guarding. A move with `wing: 'slap' | 'sweep' | 'rise' | 'dive'` swings the wings (see MOVESETS.angel in `src/combat/moves.js`).
