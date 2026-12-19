@@ -9,6 +9,7 @@
  * Every guest gets its own direct link to the host (a `peer` per slot); a guest whose link does not open stays on the server while the others go direct.
  */
 import { RELAY_URL } from './config.js';
+import { packCode, unpackCode } from './localCode.js';
 
 /** which server to talk to: ?relay=... wins, then the one we were loaded from if it is the LAN server (http), else the hosted relay */
 function serverUrl() {
@@ -103,11 +104,61 @@ export class NetClient {
         .catch(() => {});
     } else if (d.c) { if (pc.remoteDescription) pc.addIceCandidate(d.c).catch(() => {}); else peer.queue.push(d.c); }
   }
+  // ------------------------------------------------------------------ LOCAL PLAY: no server, no internet (2 players)
+  // The introduction that the relay would carry is a code the two players show each other (src/net/localCode.js, scanned as a QR code). Once the link is open this
+  // sends the same events the relay does ({t:'guest'} to the host, {t:'joined'} to the guest, {t:'peer-left'} when it breaks), so the room and the match do not know the difference.
+  localPeer(slot, isHost) {
+    this.stopDirect(slot);
+    const pc = new RTCPeerConnection({ iceServers: [] });      // no STUN: both phones are on the same network (and it makes the code ready at once)
+    const peer = this.peers[slot] = { pc, fast: null, rel: null, direct: false, queue: [], timer: null, announced: false, gone: false };
+    const emit = (m) => { if (this.handler) this.handler(m); };
+    const gone = () => { if (peer.announced && !peer.gone) { peer.gone = true; peer.direct = false; this.slots.delete(slot); emit({ t: 'peer-left', slot }); } };
+    const check = () => {
+      peer.direct = !!(peer.fast && peer.rel && peer.fast.readyState === 'open' && peer.rel.readyState === 'open');
+      if (peer.direct && !peer.announced) {
+        peer.announced = true; this.isHost = isHost;
+        if (isHost) { this.slots.add(slot); emit({ t: 'guest', slot, count: 2 }); } else { this.slot = 1; emit({ t: 'joined', code: 'LOCAL', slot: 1, max: 2 }); }
+      } else if (!peer.direct) gone();
+    };
+    peer.wire = (ch) => {
+      ch.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (err) { return; } emit({ t: 'msg', d, from: slot }); };
+      ch.onopen = check; ch.onclose = check;
+    };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') gone(); };
+    if (!isHost) pc.ondatachannel = (e) => { if (e.channel.label === 'fast') peer.fast = e.channel; else peer.rel = e.channel; peer.wire(e.channel); check(); };
+    return peer;
+  }
+  /** resolves when the phone has found its own addresses (a moment: there is no STUN to wait for) */
+  localReady(pc, ms = 4000) {
+    return new Promise((res) => {
+      if (pc.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, ms);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+  }
+  /** host, step 1: the code to show the friend */
+  async localHost() {
+    const peer = this.localPeer(1, true), pc = peer.pc;
+    peer.fast = pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 }); peer.rel = pc.createDataChannel('rel'); peer.wire(peer.fast); peer.wire(peer.rel);
+    await pc.setLocalDescription(await pc.createOffer()); await this.localReady(pc);
+    return packCode(pc.localDescription.sdp, 'o');
+  }
+  /** host, step 2: the code the friend shows back. The link opens by itself after this. */
+  async localAccept(code) { const peer = this.peers[1]; if (!peer) throw new Error('NO CODE'); await peer.pc.setRemoteDescription({ type: 'answer', sdp: unpackCode(code, 'a') }); }
+  /** friend: take the host's code, give back the code to show the host */
+  async localJoin(code) {
+    const sdp = unpackCode(code, 'o'), peer = this.localPeer(0, false), pc = peer.pc;
+    await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer()); await this.localReady(pc);
+    return packCode(pc.localDescription.sdp, 'a');
+  }
+  /** back to nothing (leave the room, or start over) */
+  localReset() { this.stopDirect(); this.slots = new Set(); this.isHost = false; }
+
   /** close one link (slot) or all of them */
   stopDirect(slot) {
     for (const k of slot === undefined ? Object.keys(this.peers) : [slot]) {
       const p = this.peers[k]; if (!p) continue;
-      clearTimeout(p.timer); p.direct = false;
+      p.gone = true; clearTimeout(p.timer); p.direct = false;
       for (const c of [p.fast, p.rel]) { try { c && c.close(); } catch (e) { /* closed */ } }
       try { p.pc && p.pc.close(); } catch (e) { /* closed */ }
       delete this.peers[k];

@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "182eee2254",
+ "version": "a7821b8b34",
  "files": [
   "index.html",
   "style.css",
@@ -8,8 +8,10 @@ self.PRECACHE = {
   "icon-192.png",
   "icon-512.png",
   "icon-maskable-512.png",
+  "vendor/jsQR.js",
   "vendor/phaser.min.js",
   "vendor/pixel.js",
+  "vendor/qrcode.js",
   "vendor/zzfx.js",
   "src/ai/Brain.js",
   "src/audio/Sfx.js",
@@ -62,6 +64,7 @@ self.PRECACHE = {
   "src/net/NetSession.js",
   "src/net/RemotePad.js",
   "src/net/config.js",
+  "src/net/localCode.js",
   "src/palette.js",
   "src/scenes/GameScene.js",
   "src/scenes/LobbyScene.js",
