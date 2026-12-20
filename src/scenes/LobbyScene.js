@@ -271,10 +271,10 @@ export class LobbyScene extends Phaser.Scene {
     this.colorLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} COLOR` : 'COLOR', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
-      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.S = this.S * ch.size * (ch.wings ? 0.66 : 1); h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.floatIdle = !!ch.float; h.anim.renderer.S = this.S * ch.size;
+      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.S = this.S * ch.size * (ch.wings ? 0.66 : 1); h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.floatIdle = !!ch.float;
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
-      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size * (ch.wings ? 0.66 : 1) - 1)) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
+      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size * (ch.wings ? 0.66 : 1) - 1)) - (ch.wings ? Math.round(this.S * 8) : 0) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
       h.tagArrow.setVisible(on || !this.two); h.tag.setAlpha(on || !this.two ? 1 : 0.55); h.actor.setAlpha(on || !this.two ? 1 : 0.7);
     }
     if (this.charName) this.charName.setTexture(pixelText(this, CHARACTERS[this.chars[this.ed]].name, WHITE, 2, 0));
@@ -494,7 +494,7 @@ export class LobbyScene extends Phaser.Scene {
     if (key !== pv.key) {      // something changed: build the pieces again
       pv.key = key; pv.t = 0; pv.last = 0; pv.fired = false; pv.cyc = 0; pv.anim = null; pv.rend = null;
       if (!hatMode && !pv.mode) {
-        const S1 = PH * (ch.wings ? 0.44 : 0.58) / 50, FEET = Math.round(PH * 0.88); pv.S1 = S1; pv.FEET = FEET;
+        const S1 = PH * (ch.wings ? 0.49 : 0.58) / 50, FEET = Math.round(PH * 0.88); pv.S1 = S1; pv.FEET = FEET;
         pv.anim = new StickmanAnimator({ size: PH, scale: S1 * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[e]] });
         pv.anim.renderer.hat = hat; if (ch.wings) pv.anim.renderer.wing = { open: 0.8 }; pv.anim.floatIdle = false;
         pv.pool = (movesetFor(ch, tr.style).chain[0] || []).map((n) => MOVES[n]).filter(Boolean); if (!pv.pool.length) pv.pool = [MOVES.cross];
@@ -510,7 +510,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!hatMode && !pv.mode) {      // your fighter swings: wind-up, strike (the arc appears), recover, a short rest
       const Q = 0.4, m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.5, at = (pv.t * Q) % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
       if (at < pv.last) { pv.cyc++; pv.fired = false; } pv.last = at;
-      if (!pv.fired && at >= m.t[0]) { pv.fired = true; if (reach >= 24) swing(Math.round(pv.x + PW / 2 + hb.x0 * 0.35 * k), Math.round(pv.y + pv.FEET + (hb.y0 + hb.y1) / 2 * k), Math.round(Math.max(16, reach * 0.62) * k)); }
+      if (!pv.fired && at >= m.t[0]) { pv.fired = true; swing(Math.round(pv.x + PW / 2 + PH * 0.12), Math.round(pv.y + pv.FEET - PH * 0.36), Math.round(Math.max(PH * 0.28, reach * 0.62 * k))); }
       const img = pv.anim.update(step * Q, { speed: 0, vy: 0, onGround: true, move: at < m.t[0] + m.t[1] + m.t[2] ? m : null, at });
       ctx.putImageData(img, Math.floor((PW - PH) / 2), 0);
     } else if (!hatMode) {      // just the slash, big, again and again
