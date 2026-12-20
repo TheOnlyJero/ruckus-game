@@ -42,17 +42,12 @@ function infernoTex(scene, b) {
   INF.rows.forEach((row, y) => { let x = 0; for (const m of row.matchAll(/(\d*)([a-d.])/g)) { const n = m[1] ? +m[1] : 1; if (m[2] !== '.') { ctx.fillStyle = '#' + P['abcd'.indexOf(m[2])].toString(16).padStart(6, '0'); ctx.fillRect(x, y, n, 1); } x += n; } });
   t.refresh(); return key;
 }
-/** INFERNO: the sketch's flame slash, drawn as a wipe that runs from the tail round to the burst, then its tail burns out; a flash at the hit point and embers on top */
+/** INFERNO: the sketch's flame slash, drawn as a wipe that runs from the tail round to the burst, then its tail burns out; */
 function infernoSweep(scene, g, img, sc, dir, e, P) {
   const H = INF.h, p = ease(Math.min(1, e / 0.3)), q = Math.max(0, Math.min(1, (e - 0.22) / 0.65)) , fade = e < 0.6 ? 1 : Math.max(0, 1 - (e - 0.6) / 0.4);
   const top = Math.round(q * H * p), ht = Math.max(0, Math.round(p * H) - top);
   if (ht < 1) img.setVisible(false); else img.setVisible(true).setCrop(0, top, INF.w, ht).setAlpha(fade);
-  g.clear();
-  const hx = dir * 40 * sc, hy = -29 * sc;      // the burst point, relative to the fighter
-  if (e < 0.4 && e > 0.12) { const k = 1 - (e - 0.12) / 0.28, R = 16 * sc * Math.max(0, k);      // star flash where it lands
-    for (let i = 0; i < 8; i++) { const an = i * 0.785 + 0.3, L = R * (i % 2 ? 0.55 : 1), w = Math.max(0.5, R * 0.09); g.fillStyle(i % 2 ? P[2] : P[3], Math.max(0, k)); g.fillTriangle(hx + Math.cos(an + 1.57) * w, hy + Math.sin(an + 1.57) * w, hx + Math.cos(an - 1.57) * w, hy + Math.sin(an - 1.57) * w, hx + Math.cos(an) * L, hy + Math.sin(an) * L); }
-    g.fillStyle(P[3], Math.max(0, k)); g.fillCircle(hx, hy, R * 0.22 + 1); }
-  if (e > 0.12) embers(g, P, hx, hy, 22 * sc, (e - 0.12) / 0.88, dir, 14, 0.8);
+  g.clear();      // (nothing else: the slash is just the arc. The fire that bursts on a hit is the separate 'firehit')
 }
 /** INFERNO HIT: the fire that bursts on whoever got hit: a hot flash, a ring and flame spikes in all directions. a = strength (1 normal, 1.6 finisher) */
 function fireHit(g, k, e, P) {
