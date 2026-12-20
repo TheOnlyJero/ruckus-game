@@ -508,7 +508,7 @@ export class LobbyScene extends Phaser.Scene {
     pv.t += dt; pv.acc += dt; if (pv.acc < 1 / 30 && pv.drew) return; const step = pv.acc; pv.acc = 0; pv.drew = true;
     ctx.clearRect(0, 0, PW, PH);
     const ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : (ch.wings ? 1 : 0), st = Math.max(0, ARC_STYLES.indexOf(tr.arcStyle));
-    const fire = st >= 4, swing = (x, y, r, slow) => { this.vfxDepth = 200; this.vfxMask = pv.mask; this.vfxDur = slow; this.vfxLive = this.vfxLive || []; playVfx(this, 'arc', fire ? x - 24 : x, fire ? y + 10 : y, 1, fire ? 18 : r, col, st); this.vfxDepth = 0; this.vfxMask = null; this.vfxDur = 1; };
+    const fire = st >= 4, swing = (x, y, r, slow) => { this.vfxDepth = 200; this.vfxMask = pv.mask; this.vfxDur = slow; this.vfxLive = this.vfxLive || []; playVfx(this, 'arc', fire ? x - 24 : x, fire ? y + 10 : y, 1, fire ? 18 : r, col, st + (fire && (pv.cyc & 1) ? 1 : 0)); this.vfxDepth = 0; this.vfxMask = null; this.vfxDur = 1; };
     const want = hatMode ? (pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE HAT') : (pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE SLASH'); if (pv.lblTxt !== want) { pv.lblTxt = want; pv.lbl.setTexture(pixelText(this, want, GREY, 1, 0)); }
     if (!hatMode && !pv.mode) {      // your fighter swings: wind-up, strike (the arc appears), recover, a short rest
       const Q = 0.4, m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.5, at = (pv.t * Q) % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
