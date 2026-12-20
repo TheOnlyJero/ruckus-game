@@ -35,9 +35,18 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => { if (e.repeat) return; const tag = e.target && e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA') return; press(e.code); });
   window.addEventListener('keyup', (e) => release(e.code));
   // pointer events, not mouse events: the touch layer calls preventDefault on pointerdown, which would swallow the plain mouse events
-  window.addEventListener('pointerdown', (e) => { const t = e.target; if (e.pointerType === 'mouse' && t && t.tagName === 'CANVAS') press(`Mouse${e.button}`); }, true);      // (clicks on the menus are not hits)
-  window.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') release(`Mouse${e.button}`); }, true);
-  window.addEventListener('blur', () => held.clear());
+  // the browser only reports the FIRST button down and the LAST button up, so every pointer event re-reads the whole button mask (e.buttons)
+  const sync = (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const onCanvas = e.target && e.target.tagName === 'CANVAS';      // (clicks on the menus are not hits)
+    for (const [bit, code] of [[1, 'Mouse0'], [4, 'Mouse1'], [2, 'Mouse2']]) {
+      if (e.buttons & bit) { if (onCanvas || held.has(code)) press(code); } else release(code);
+    }
+  };
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(ev, sync, true);
+  document.addEventListener('mouseleave', () => { for (const c of ['Mouse0', 'Mouse1', 'Mouse2']) release(c); });
+  document.addEventListener('visibilitychange', () => held.clear());
+  window.addEventListener('mouseup', (e) => release(`Mouse${e.button}`), true);
   window.addEventListener('contextmenu', (e) => { if (e.target && e.target.tagName === 'CANVAS') e.preventDefault(); });      // right click is the shield, not a menu
 }
 
