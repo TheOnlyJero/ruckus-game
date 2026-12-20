@@ -3,6 +3,7 @@
  * Everything is one call, `vfx(scene, kind, x, y, dir, a, b)`, so GameScene.vfx can be sent to the online guest like spark() / fx().
  * Colours: 0 = white, 1 = gold (the ANGEL), 2 = cyan.
  */
+import { INF } from './infernoSprite.js';
 const COLS = [[0xffffff, 0xcfe6ff], [0xfff1a8, 0xffc83c], [0xc8fbff, 0x4ad8ff], [0xffd0c8, 0xff3a30], [0xffe0f4, 0xff4fb8], [0xe8dcff, 0x9a5cff], [0xdfffd0, 0x4fd84a], [0xfff0c0, 0xff8a1e]];
 export const FX_COLORS = ['white', 'gold', 'cyan', 'red', 'pink', 'violet', 'green', 'orange'];      // (the index is the `b` of vfx; the custom screen's ids)
 export const fxHex = (i) => (COLS[i] || COLS[0])[0];      // (the bright core colour, for the ghosts)
@@ -34,36 +35,24 @@ function embers(g, P, cx, cy, R, e, dir, n, up) {
     g.fillStyle(k % 2 ? P[2] : P[3], Math.min(1, life * 1.3)); g.fillRect(Math.round(x), Math.round(y), sz, sz);
   }
 }
-/** INFERNO: ONE big flame slash. A fat crescent that sweeps round the swing (red edge, orange body, yellow core, white-hot front), its outer edge ragged and shedding flame tongues backwards,
- *  a star flash at the front as it lands, embers behind it. Reads as a swing that hits, not as particles. */
-export function inferno(g, r, dir, e, P) {
-  const A0 = -1.45, A1 = 1.2, lead = A0 + (A1 - A0) * ease(Math.min(1, e / 0.34)), tail = A0 + (A1 - A0) * Math.max(0, Math.min(1, (e - 0.2) / 0.65)), fade = e < 0.5 ? 1 : Math.max(0, 1 - (e - 0.5) / 0.5);
-  const X = (a, rad) => dir * Math.cos(a) * rad, Y = (a, rad) => Math.sin(a) * rad, n = 22;
-  if (lead - tail > 0.04) {
-    const layers = [[1, 1, P[0]], [0.74, 0.96, P[1]], [0.46, 0.92, P[2]], [0.17, 0.89, P[3]]];      // [thickness, reach, colour]
-    for (const [tk, rc, col] of layers) {
-      const out = [], inn = [];
-      for (let i = 0; i <= n; i++) {
-        const q = i / n, a = tail + (lead - tail) * q, bell = Math.pow(Math.sin(Math.PI * q), 0.9), jag = 1 + (tk === 1 ? 0.045 : 0.025) * Math.sin(a * 23 - e * 48);
-        const ro = r * (0.2 + 0.9 * rc) * jag, ri = ro - r * 0.7 * tk * bell * (0.6 + 0.4 * fade);
-        out.push({ x: X(a, ro), y: Y(a, ro) }); inn.push({ x: X(a, ri), y: Y(a, ri) });
-      }
-      g.fillStyle(col, 0.97 * fade); g.fillPoints(out.concat(inn.reverse()), true);
-    }
-    for (let j = 0; j < 11; j++) {      // flame tongues peel off the outer edge and stream backwards (against the swing)
-      const q = (j + 0.5) / 11, a = tail + (lead - tail) * q, ro = r * 1.14, len = r * (0.3 + 0.22 * Math.sin(j * 2.3 + 1)) * (1 - e * 0.45) * (0.4 + 0.6 * Math.sin(Math.PI * q)), w = r * 0.075;
-      const ca = Math.cos(a), sa = Math.sin(a), tx = -sa, ty = ca;      // outward = (ca, sa); along the sweep = (tx, ty); the tongue streams back: outward and against the sweep (x mirrored by dir)
-      const P1 = (px, py) => ({ x: dir * px, y: py }), bx = ca * ro, by = sa * ro, tpx = bx + (ca * 0.8 - tx * 0.9) * len, tpy = by + (sa * 0.8 - ty * 0.9) * len;
-      const tri = (k, col, tipk) => { const A = P1(bx + tx * w * k, by + ty * w * k), B = P1(bx - tx * w * k, by - ty * w * k), T = P1(bx + (tpx - bx) * tipk, by + (tpy - by) * tipk); g.fillStyle(col, 0.95 * fade); g.fillTriangle(A.x, A.y, B.x, B.y, T.x, T.y); };
-      tri(1, P[0], 1); tri(0.5, P[1], 0.7);
-    }
-  }
-  if (e < 0.4) {      // the strike flash at the front: a star that pops and shrinks
-    const k = 1 - e / 0.4, fx = X(lead, r * 1.0), fy = Y(lead, r * 1.0), sp = 8;
-    for (let i = 0; i < sp; i++) { const a = (i / sp) * Math.PI * 2 + 0.4, L = r * (i % 2 ? 0.42 : 0.7) * k, w = r * 0.07 * k; g.fillStyle(i % 2 ? P[2] : P[3], k); g.fillTriangle(fx + Math.cos(a + 1.57) * w, fy + Math.sin(a + 1.57) * w, fx + Math.cos(a - 1.57) * w, fy + Math.sin(a - 1.57) * w, fx + Math.cos(a) * L, fy + Math.sin(a) * L); }
-    g.fillStyle(P[3], k); g.fillCircle(fx, fy, r * 0.17 * k + 1);
-  }
-  embers(g, P, 0, 0, r * 1.1, e, dir, 14, 0.6);
+/** the INFERNO slash picture (src/fx/infernoSprite.js, from the notebook "Fire Sword" sketch) as a texture in the arc's colours; built once per colour */
+function infernoTex(scene, b) {
+  const key = `inf_${b}`; if (scene.textures.exists(key)) return key;
+  const P = firePal(b), t = scene.textures.createCanvas(key, INF.w, INF.h), ctx = t.getContext();
+  INF.rows.forEach((row, y) => { let x = 0; for (const m of row.matchAll(/(\d*)([a-d.])/g)) { const n = m[1] ? +m[1] : 1; if (m[2] !== '.') { ctx.fillStyle = '#' + P['abcd'.indexOf(m[2])].toString(16).padStart(6, '0'); ctx.fillRect(x, y, n, 1); } x += n; } });
+  t.refresh(); return key;
+}
+/** INFERNO: the sketch's flame slash, drawn as a wipe that runs from the tail round to the burst, then its tail burns out; a flash at the hit point and embers on top */
+function infernoSweep(scene, g, img, sc, dir, e, P) {
+  const H = INF.h, p = ease(Math.min(1, e / 0.3)), q = Math.max(0, Math.min(1, (e - 0.22) / 0.65)) , fade = e < 0.6 ? 1 : Math.max(0, 1 - (e - 0.6) / 0.4);
+  const top = Math.round(q * H * p), ht = Math.max(0, Math.round(p * H) - top);
+  if (ht < 1) img.setVisible(false); else img.setVisible(true).setCrop(0, top, INF.w, ht).setAlpha(fade);
+  g.clear();
+  const hx = dir * 40 * sc, hy = -29 * sc;      // the burst point, relative to the fighter
+  if (e < 0.4 && e > 0.12) { const k = 1 - (e - 0.12) / 0.28, R = 16 * sc * Math.max(0, k);      // star flash where it lands
+    for (let i = 0; i < 8; i++) { const an = i * 0.785 + 0.3, L = R * (i % 2 ? 0.55 : 1), w = Math.max(0.5, R * 0.09); g.fillStyle(i % 2 ? P[2] : P[3], Math.max(0, k)); g.fillTriangle(hx + Math.cos(an + 1.57) * w, hy + Math.sin(an + 1.57) * w, hx + Math.cos(an - 1.57) * w, hy + Math.sin(an - 1.57) * w, hx + Math.cos(an) * L, hy + Math.sin(an) * L); }
+    g.fillStyle(P[3], Math.max(0, k)); g.fillCircle(hx, hy, R * 0.22 + 1); }
+  if (e > 0.12) embers(g, P, hx, hy, 22 * sc, (e - 0.12) / 0.88, dir, 14, 0.8);
 }
 /** INFERNO HIT: the fire that bursts on whoever got hit: a hot flash, a ring and flame spikes in all directions. a = strength (1 normal, 1.6 finisher) */
 function fireHit(g, k, e, P) {
@@ -90,11 +79,13 @@ function crescent(g, x, y, r, a0, a1, thick, color, alpha) {
 
 export function vfx(scene, kind, x, y, dir = 1, a = 0, b = 0, c = 0) {
   const C = COLS[b] || COLS[0], D = scene.vfxDepth || 74;
-  if (kind === 'arc' && c >= 4) {      // INFERNO: bigger than the swing it comes from
-    const r = Math.max(a || 30, 26) * 1.6, P = firePal(b), g = scene.add.graphics().setDepth(D), st = { t: 0 };
-    g.setPosition(x, y); if (scene.vfxMask) g.setMask(scene.vfxMask);
-    const tw = scene.tweens.add({ targets: st, t: 1, duration: 460 * (scene.vfxDur || 1), onUpdate: () => { if (!g.active) return; g.clear(); inferno(g, r, dir, st.t, P); }, onComplete: () => g.destroy() });
-    if (scene.vfxMask && scene.vfxLive) scene.vfxLive.push({ g, tw });      // (the lobby preview: closed together with its mask)
+  if (kind === 'arc' && c >= 4) {      // INFERNO
+    const P = firePal(b), sc = Math.max(1, Math.round(Math.max(a || 30, 22) * 1.5 / 40 * 4) / 4), key = infernoTex(scene, b), st = { t: 0 };
+    const img = scene.add.image(x, y, key).setOrigin(INF.px / INF.w, INF.py / INF.h).setScale(sc).setFlipX(dir < 0).setDepth(D), g = scene.add.graphics().setDepth(D + 0.5);
+    g.setPosition(x, y); if (scene.vfxMask) { img.setMask(scene.vfxMask); g.setMask(scene.vfxMask); }
+    const done = () => { img.destroy(); g.destroy(); };
+    const tw = scene.tweens.add({ targets: st, t: 1, duration: 440 * (scene.vfxDur || 1), onUpdate: () => { if (!g.active) return; infernoSweep(scene, g, img, sc, dir, st.t, P); }, onComplete: done });
+    if (scene.vfxMask && scene.vfxLive) scene.vfxLive.push({ g: { destroy: done }, tw });      // (the lobby preview: closed together with its mask)
   } else if (kind === 'firehit') {      // the burst on the victim of an INFERNO slash. a = strength, b = colour
     const g = scene.add.graphics().setDepth(D + 1), P = firePal(b), st = { t: 0 };
     g.setPosition(x, y); scene.tweens.add({ targets: st, t: 1, duration: 340, onUpdate: () => { if (!g.active) return; g.clear(); fireHit(g, a || 1, st.t, P); }, onComplete: () => g.destroy() });
