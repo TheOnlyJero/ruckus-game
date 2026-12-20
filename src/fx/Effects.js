@@ -7,8 +7,8 @@ const COLS = [[0xffffff, 0xcfe6ff], [0xfff1a8, 0xffc83c], [0xc8fbff, 0x4ad8ff], 
 export const FX_COLORS = ['white', 'gold', 'cyan', 'red', 'pink', 'violet', 'green', 'orange'];      // (the index is the `b` of vfx; the custom screen's ids)
 export const fxHex = (i) => (COLS[i] || COLS[0])[0];      // (the bright core colour, for the ghosts)
 const rnd = (a, b) => a + Math.random() * (b - a);
-/** every arc style, by index (the `c` of vfx('arc')). The first four are the classic slashes, the last three are the big fire ones drawn from the notebook sketch */
-export const ARC_STYLES = ['crescent', 'blade', 'twin', 'sparks', 'inferno', 'firewave', 'blaze'];
+/** every arc style, by index (the `c` of vfx('arc')). The first four are the classic slashes, INFERNO is the big flame slash (with a fire burst on whoever it hits) */
+export const ARC_STYLES = ['crescent', 'blade', 'twin', 'sparks', 'inferno'];
 
 // ---- fire arcs: layered flame shapes (dark red edge, orange body, yellow core) like the sketch. All of them are pure functions of the progress e (0..1), so the lobby can show them slowly.
 const FIRE = [0xd92b17, 0xff8a1c, 0xffd83a, 0xfff6b4];
@@ -34,54 +34,49 @@ function embers(g, P, cx, cy, R, e, dir, n, up) {
     g.fillStyle(k % 2 ? P[2] : P[3], Math.min(1, life * 1.3)); g.fillRect(Math.round(x), Math.round(y), sz, sz);
   }
 }
-/** INFERNO: a spinning vortex of three flame arms (the swirl pages of the sketch) with a hot core and embers */
-function inferno(g, R, dir, e, P) {
-  const grow = Math.min(1, e / 0.3), fade = e < 0.62 ? 1 : Math.max(0, 1 - (e - 0.62) / 0.38), cut = Math.max(0, (e - 0.42) * 1.5), spin = ease(e) * 5.4, cx = dir * R * 0.42, cy = 0, n = 26;
-  const sc = [1, 0.66, 0.34], col = [P[0], P[1], P[2]];
-  for (let l = 0; l < 3; l++) for (let i = 0; i < 3; i++) {
-    const pts = [], wid = [];
-    for (let k = 0; k <= n; k++) {
-      const s = k / n; if (s > grow || s < cut) continue;
-      const th = i * 2.094 - spin + s * 3.7, rho = R * (0.1 + 0.9 * s), wob = l === 0 ? 1 + 0.24 * Math.sin(s * 40 + e * 46 + i * 2.1) : 1;
-      pts.push([cx + Math.cos(th) * rho * dir, cy + Math.sin(th) * rho * 0.86]); wid.push(R * 0.3 * Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.04)), 0.7) * sc[l] * wob * (0.55 + 0.45 * fade));
-    }
-    ribbon(g, pts, wid, col[l], 0.96 * fade);
-  }
-  const cr = R * 0.2 * (1 - e * 0.6); g.fillStyle(P[1], 0.9 * fade); g.fillCircle(cx, cy, cr * 1.3); g.fillStyle(P[2], fade); g.fillCircle(cx, cy, cr); g.fillStyle(P[3], fade); g.fillCircle(cx, cy, cr * 0.5);
-  embers(g, P, cx, cy, R, e, dir, 18, 0.5);
-}
-/** FIREWAVE: a roaring jet of flame that rushes forward and curls up at the tip (the breath / wave pages) */
-function firewave(g, r, dir, e, P) {
-  const L = r * 2.5 * ease(Math.min(1, e / 0.5)), tail = Math.max(0, (e - 0.45) / 0.55) * L * 0.95, fade = e < 0.7 ? 1 : Math.max(0, 1 - (e - 0.7) / 0.3), H = r * 0.6, sc = [1, 0.66, 0.36], col = [P[0], P[1], P[2]], m = 30;
-  for (let l = 0; l < 3; l++) {
-    const top = [], bot = [];
-    for (let k = 0; k <= m; k++) {
-      const x = tail + (L - tail) * (k / m), u = L > 0 ? x / L : 0, prof = Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)), 0.75), jag = 1 + (l === 0 ? 0.28 : 0.14) * Math.sin(u * 28 - e * 52 + l * 1.7);
-      const back = tail > 0 ? Math.min(1, (k / m) * 4) : 1, h = H * prof * sc[l] * jag * back * (0.6 + 0.4 * fade), yo = -u * u * H * 1.05 * (0.4 + 0.6 * ease(e));      // the tip curls upward
-      top.push({ x: dir * (x + r * 0.15), y: yo - h }); bot.push({ x: dir * (x + r * 0.15), y: yo + h * 0.5 });
-    }
-    g.fillStyle(col[l], 0.96 * fade); g.fillPoints(top.concat(bot.reverse()), true);
-  }
-  embers(g, P, dir * L * 0.55, -H * 0.3, L * 0.5, e, dir, 16, 0.9);
-}
-/** BLAZE: a fan of curling flame petals bursting up from a burning ground line (the explosion pages) */
-function blaze(g, r, dir, e, P) {
-  const R = r * 1.55, grow = ease(Math.min(1, e / 0.38)), fade = e < 0.6 ? 1 : Math.max(0, 1 - (e - 0.6) / 0.4), cx = dir * r * 0.5, cy = r * 0.3, N = 7, sc = [1, 0.66, 0.34], col = [P[0], P[1], P[2]];
-  for (let l = 0; l < 3; l++) {
-    for (let k = 0; k < N; k++) {      // the petals: curved teardrops fanning over the top
-      const phi = -Math.PI + ((k + 0.5) / N) * Math.PI, len = R * (0.7 + 0.45 * (((k * 7) % 5) / 5)) * grow, curl = (k % 2 ? 1 : -1) * 0.42, pts = [], wid = [];
-      for (let s = 0; s <= 1.001; s += 1 / 14) {
-        const a = phi + curl * s * s, d = len * s;
-        pts.push([cx + Math.cos(a) * d * dir, cy + Math.sin(a) * d]); wid.push(len * 0.135 * Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.02)), 0.8) * sc[l] * (0.6 + 0.4 * fade) * (1 + 0.15 * Math.sin(s * 20 + e * 40 + k)));
+/** INFERNO: ONE big flame slash. A fat crescent that sweeps round the swing (red edge, orange body, yellow core, white-hot front), its outer edge ragged and shedding flame tongues backwards,
+ *  a star flash at the front as it lands, embers behind it. Reads as a swing that hits, not as particles. */
+function inferno(g, r, dir, e, P) {
+  const A0 = -1.3, A1 = 1.05, lead = A0 + (A1 - A0) * ease(Math.min(1, e / 0.34)), tail = A0 + (A1 - A0) * Math.max(0, Math.min(1, (e - 0.2) / 0.65)), fade = e < 0.5 ? 1 : Math.max(0, 1 - (e - 0.5) / 0.5);
+  const X = (a, rad) => dir * Math.cos(a) * rad, Y = (a, rad) => Math.sin(a) * rad, n = 22;
+  if (lead - tail > 0.04) {
+    const layers = [[1, 1, P[0]], [0.7, 0.78, P[1]], [0.42, 0.55, P[2]], [0.14, 0.34, P[3]]];      // [thickness, reach, colour]
+    for (const [tk, rc, col] of layers) {
+      const out = [], inn = [];
+      for (let i = 0; i <= n; i++) {
+        const q = i / n, a = tail + (lead - tail) * q, bell = Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + q * 0.94)), 0.8), jag = 1 + (tk === 1 ? 0.13 : 0.06) * Math.sin(a * 19 - e * 48) + 0.05 * Math.sin(a * 41 + e * 30);
+        const ro = r * (0.62 + 0.52 * rc) * jag, ri = ro - r * 0.62 * tk * bell * (0.55 + 0.45 * fade);
+        out.push({ x: X(a, ro), y: Y(a, ro) }); inn.push({ x: X(a, ri), y: Y(a, ri) });
       }
-      ribbon(g, pts, wid, col[l], 0.95 * fade);
+      g.fillStyle(col, 0.97 * fade); g.fillPoints(out.concat(inn.reverse()), true);
     }
-    for (let k = -5; k <= 5; k++) {      // the burning ground: little tongues along the floor
-      const x = cx + dir * k * R * 0.17, h = R * 0.3 * grow * (0.55 + 0.45 * Math.sin(k * 5 + e * 34)) * sc[l] * fade, w = R * 0.07 * (1.1 - l * 0.25);
-      g.fillStyle(col[l], 0.95 * fade); g.fillTriangle(x - w, cy, x + w, cy, x + dir * w * 0.4, cy - h);
+    for (let j = 0; j < 11; j++) {      // flame tongues peel off the outer edge and stream backwards (against the swing)
+      const q = (j + 0.5) / 11, a = tail + (lead - tail) * q, ro = r * 1.14, len = r * (0.3 + 0.22 * Math.sin(j * 2.3 + 1)) * (1 - e * 0.45) * (0.4 + 0.6 * Math.sin(Math.PI * q)), w = r * 0.075;
+      const ca = Math.cos(a), sa = Math.sin(a), tx = -sa, ty = ca;      // outward = (ca, sa); along the sweep = (tx, ty); the tongue streams back: outward and against the sweep (x mirrored by dir)
+      const P1 = (px, py) => ({ x: dir * px, y: py }), bx = ca * ro, by = sa * ro, tpx = bx + (ca * 0.8 - tx * 0.9) * len, tpy = by + (sa * 0.8 - ty * 0.9) * len;
+      const tri = (k, col, tipk) => { const A = P1(bx + tx * w * k, by + ty * w * k), B = P1(bx - tx * w * k, by - ty * w * k), T = P1(bx + (tpx - bx) * tipk, by + (tpy - by) * tipk); g.fillStyle(col, 0.95 * fade); g.fillTriangle(A.x, A.y, B.x, B.y, T.x, T.y); };
+      tri(1, P[0], 1); tri(0.5, P[1], 0.7);
     }
   }
-  embers(g, P, cx, cy - R * 0.3, R, e, dir, 20, 1.1);
+  if (e < 0.4) {      // the strike flash at the front: a star that pops and shrinks
+    const k = 1 - e / 0.4, fx = X(lead, r * 1.0), fy = Y(lead, r * 1.0), sp = 8;
+    for (let i = 0; i < sp; i++) { const a = (i / sp) * Math.PI * 2 + 0.4, L = r * (i % 2 ? 0.42 : 0.7) * k, w = r * 0.07 * k; g.fillStyle(i % 2 ? P[2] : P[3], k); g.fillTriangle(fx + Math.cos(a + 1.57) * w, fy + Math.sin(a + 1.57) * w, fx + Math.cos(a - 1.57) * w, fy + Math.sin(a - 1.57) * w, fx + Math.cos(a) * L, fy + Math.sin(a) * L); }
+    g.fillStyle(P[3], k); g.fillCircle(fx, fy, r * 0.17 * k + 1);
+  }
+  embers(g, P, 0, 0, r * 1.1, e, dir, 14, 0.6);
+}
+/** INFERNO HIT: the fire that bursts on whoever got hit: a hot flash, a ring and flame spikes in all directions. a = strength (1 normal, 1.6 finisher) */
+function fireHit(g, k, e, P) {
+  const R = 22 * k, fade = 1 - e, flash = Math.max(0, 1 - e / 0.3);
+  g.fillStyle(P[3], flash); g.fillCircle(0, 0, R * 0.8 * (0.5 + e));
+  g.lineStyle(Math.max(1, 3 * fade), P[1], fade); g.strokeCircle(0, 0, R * (0.4 + 1.1 * ease(e)));
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.698 + 0.3, L = R * (i % 2 ? 1.0 : 1.5) * ease(Math.min(1, e / 0.5)) * (1 - e * 0.5), w = R * 0.16 * fade, d0 = R * 0.3 * ease(e);
+    const bx = Math.cos(a) * d0, by = Math.sin(a) * d0;
+    g.fillStyle(i % 2 ? P[1] : P[0], fade); g.fillTriangle(bx + Math.cos(a + 1.57) * w, by + Math.sin(a + 1.57) * w, bx + Math.cos(a - 1.57) * w, by + Math.sin(a - 1.57) * w, Math.cos(a) * (d0 + L), Math.sin(a) * (d0 + L));
+    g.fillStyle(P[2], fade); g.fillTriangle(bx + Math.cos(a + 1.57) * w * 0.45, by + Math.sin(a + 1.57) * w * 0.45, bx + Math.cos(a - 1.57) * w * 0.45, by + Math.sin(a - 1.57) * w * 0.45, Math.cos(a) * (d0 + L * 0.7), Math.sin(a) * (d0 + L * 0.7));
+  }
+  embers(g, P, 0, 0, R * 1.4, e, 1, 10, 1.2);
 }
 
 /** a crescent: the outer edge is a circle of radius r, the inner edge is the same circle pushed over by `thick`, so it is thick in the middle and sharp at the ends */
@@ -95,10 +90,14 @@ function crescent(g, x, y, r, a0, a1, thick, color, alpha) {
 
 export function vfx(scene, kind, x, y, dir = 1, a = 0, b = 0, c = 0) {
   const C = COLS[b] || COLS[0], D = scene.vfxDepth || 74;
-  if (kind === 'arc' && c >= 4) {      // the fire arcs: bigger than the swing they come from, and they linger
-    const r = Math.max(a || 30, 26) * 1.35, P = firePal(b), dur = ([520, 480, 580][c - 4] || 520) * (scene.vfxDur || 1), g = scene.add.graphics().setDepth(D), st = { t: 0 }, fn = [inferno, firewave, blaze][c - 4] || inferno;
+  if (kind === 'arc' && c >= 4) {      // INFERNO: bigger than the swing it comes from
+    const r = Math.max(a || 30, 26) * 1.6, P = firePal(b), g = scene.add.graphics().setDepth(D), st = { t: 0 };
     g.setPosition(x, y); if (scene.vfxMask) g.setMask(scene.vfxMask);
-    scene.tweens.add({ targets: st, t: 1, duration: dur, onUpdate: () => { g.clear(); fn(g, r, dir, st.t, P); }, onComplete: () => g.destroy() });
+    const tw = scene.tweens.add({ targets: st, t: 1, duration: 460 * (scene.vfxDur || 1), onUpdate: () => { if (!g.active) return; g.clear(); inferno(g, r, dir, st.t, P); }, onComplete: () => g.destroy() });
+    if (scene.vfxMask && scene.vfxLive) scene.vfxLive.push({ g, tw });      // (the lobby preview: closed together with its mask)
+  } else if (kind === 'firehit') {      // the burst on the victim of an INFERNO slash. a = strength, b = colour
+    const g = scene.add.graphics().setDepth(D + 1), P = firePal(b), st = { t: 0 };
+    g.setPosition(x, y); scene.tweens.add({ targets: st, t: 1, duration: 340, onUpdate: () => { if (!g.active) return; g.clear(); fireHit(g, a || 1, st.t, P); }, onComplete: () => g.destroy() });
   } else if (kind === 'arc') {      // a swing. a = radius, b = colour, c = style: 0 crescent, 1 blade (thin and long), 2 twin (two arcs), 3 sparks (a trail of dots)
     const r = a || 30, g = scene.add.graphics().setDepth(D), wide = c === 1 ? 1.35 : 1, s0 = dir > 0 ? -1.15 * wide : Math.PI + 1.15 * wide, s1 = dir > 0 ? 0.95 * wide : Math.PI - 0.95 * wide;
     g.setPosition(x, y); if (scene.vfxMask) g.setMask(scene.vfxMask);      // (the lobby's preview box clips it)

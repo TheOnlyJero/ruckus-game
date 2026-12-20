@@ -41,9 +41,7 @@ export const TRAIT_CATEGORIES = [
       { id: 'blade', name: 'BLADE', col: [160, 230, 255], text: 'THIN, LONG AND SHARP.' },
       { id: 'twin', name: 'TWIN', col: [255, 211, 74], text: 'TWO ARCS, ONE INSIDE THE OTHER.' },
       { id: 'sparks', name: 'SPARKS', col: [255, 150, 214], text: 'A TRAIL OF GLOWING DOTS.' },
-      { id: 'inferno', name: 'INFERNO', col: [255, 138, 30], text: 'A SPINNING VORTEX OF FLAME.' },
-      { id: 'firewave', name: 'FIREWAVE', col: [255, 90, 40], text: 'A ROARING JET OF FIRE.' },
-      { id: 'blaze', name: 'BLAZE', col: [255, 216, 58], text: 'A FAN OF FLAME PETALS.' },
+      { id: 'inferno', name: 'INFERNO', col: [255, 138, 30], text: 'A BLAZING FLAME SLASH THAT BURSTS ON HIT.' },
     ],
   },
 ];

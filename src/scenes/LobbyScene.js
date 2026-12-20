@@ -40,7 +40,7 @@ export class LobbyScene extends Phaser.Scene {
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
-    this.events.once('shutdown', () => { this.touch.onTap = null; this.touch.show(true); });
+    this.events.once('shutdown', () => { this.vfxLive = []; this.vfxMask = null; this.touch.onTap = null; this.touch.show(true); });
     const bw = this.scale.width, bh = this.scale.height;      // (only a real change of the game size rebuilds the lobby)
     this.onResize = () => { if (this.going) { if (this.resizeGo) return; this.resizeGo = true; this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene'); return; } if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
     this.scale.on('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
@@ -343,7 +343,7 @@ export class LobbyScene extends Phaser.Scene {
     this.ov = { objs: [], dyn: [], hits: [], sel: ITEMS.indexOf(this.items[this.ed]) + 1 };      // sel: 0 = NONE, 1.. = the items (the one in hand is always the selected one)
     this.buildItemList(); this.sfx.play('color');
   }
-  closeItems() { if (!this.ov) return; if (this.ov.pv) { this.vfxMask = null; this.ov.pv.mask.destroy(); this.ov.pv.mg.destroy(); this.ov.pv.tex.destroy(); if (this.textures.exists('cust_pv')) this.textures.remove('cust_pv'); } for (const o of [...this.ov.objs, ...this.ov.dyn]) o.destroy(); this.ov = null; this.sfx.play('color'); }
+  closeItems() { if (!this.ov) return; if (this.ov.pv) { this.vfxMask = null; for (const q of (this.vfxLive || [])) { try { q.tw.stop(); q.g.destroy(); } catch (e) { /* gone already */ } } this.vfxLive = []; this.ov.pv.mask.destroy(); this.ov.pv.mg.destroy(); this.ov.pv.tex.destroy(); if (this.textures.exists('cust_pv')) this.textures.remove('cust_pv'); } for (const o of [...this.ov.objs, ...this.ov.dyn]) o.destroy(); this.ov = null; this.sfx.play('color'); }
   ovAdd(o, depth, dyn = false) { o.setDepth(depth); (dyn ? this.ov.dyn : this.ov.objs).push(o); return o; }
   ovRect(x, y, w, h, col, a = 1, depth = 82, dyn = false) { return this.ovAdd(this.add.rectangle(x, y, w, h, col, a).setOrigin(0, 0), depth, dyn); }
   ovText(x, y, str, col = WHITE, scale = 1, shadow = 0, ox = 0, oy = 0, dyn = false) { return this.ovAdd(this.add.image(x, y, pixelText(this, safeText(str), col, scale, shadow)).setOrigin(ox, oy), 85, dyn); }
@@ -508,7 +508,7 @@ export class LobbyScene extends Phaser.Scene {
     pv.t += dt; pv.acc += dt; if (pv.acc < 1 / 30 && pv.drew) return; const step = pv.acc; pv.acc = 0; pv.drew = true;
     ctx.clearRect(0, 0, PW, PH);
     const ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : (ch.wings ? 1 : 0), st = Math.max(0, ARC_STYLES.indexOf(tr.arcStyle));
-    const fire = st >= 4, swing = (x, y, r, slow) => { this.vfxDepth = 200; this.vfxMask = pv.mask; this.vfxDur = slow; playVfx(this, 'arc', st === 5 ? x - Math.round(PW * 0.3) : x, y, 1, fire ? Math.round(r * (st === 5 ? 0.42 : 0.55)) : r, col, st); this.vfxDepth = 0; this.vfxMask = null; this.vfxDur = 1; };
+    const fire = st >= 4, swing = (x, y, r, slow) => { this.vfxDepth = 200; this.vfxMask = pv.mask; this.vfxDur = slow; this.vfxLive = this.vfxLive || []; playVfx(this, 'arc', x, y, 1, fire ? Math.round(r * 0.6) : r, col, st); this.vfxDepth = 0; this.vfxMask = null; this.vfxDur = 1; };
     const want = hatMode ? (pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE HAT') : (pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE SLASH'); if (pv.lblTxt !== want) { pv.lblTxt = want; pv.lbl.setTexture(pixelText(this, want, GREY, 1, 0)); }
     if (!hatMode && !pv.mode) {      // your fighter swings: wind-up, strike (the arc appears), recover, a short rest
       const Q = 0.4, m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.5, at = (pv.t * Q) % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
