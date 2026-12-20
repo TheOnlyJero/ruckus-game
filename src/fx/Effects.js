@@ -1,11 +1,11 @@
 /**
  * Fight effects (the "epic" layer): slash arcs, ground shockwaves, rings, light pillars, speed lines, falling feathers.
  * Everything is one call, `vfx(scene, kind, x, y, dir, a, b)`, so GameScene.vfx can be sent to the online guest like spark() / fx().
- * Colours: 0 = white, 1 = gold (the ANGEL), 2 = cyan.
+ * Colours: 0 = white, 1 = gold (the ANGEL), 2 = cyan ... 8 = dark. b = 99 is the INFERNO's own fire (an arc colour left on AUTO).
  */
 import { INF } from './infernoSprite.js';
-const COLS = [[0xffffff, 0xcfe6ff], [0xfff1a8, 0xffc83c], [0xc8fbff, 0x4ad8ff], [0xffd0c8, 0xff3a30], [0xffe0f4, 0xff4fb8], [0xe8dcff, 0x9a5cff], [0xdfffd0, 0x4fd84a], [0xfff0c0, 0xff8a1e]];
-export const FX_COLORS = ['white', 'gold', 'cyan', 'red', 'pink', 'violet', 'green', 'orange'];      // (the index is the `b` of vfx; the custom screen's ids)
+const COLS = [[0xffffff, 0xcfe6ff], [0xfff1a8, 0xffc83c], [0xc8fbff, 0x4ad8ff], [0xffd0c8, 0xff3a30], [0xffe0f4, 0xff4fb8], [0xe8dcff, 0x9a5cff], [0xdfffd0, 0x4fd84a], [0xfff0c0, 0xff8a1e], [0x8a7aae, 0x241f38]];
+export const FX_COLORS = ['white', 'gold', 'cyan', 'red', 'pink', 'violet', 'green', 'orange', 'dark'];      // (the index is the `b` of vfx; the custom screen's ids)
 export const fxHex = (i) => (COLS[i] || COLS[0])[0];      // (the bright core colour, for the ghosts)
 const rnd = (a, b) => a + Math.random() * (b - a);
 /** every arc style, by index (the `c` of vfx('arc')). The first four are the classic slashes, INFERNO is the big flame slash (with a fire burst on whoever it hits) */
@@ -14,8 +14,9 @@ export const ARC_STYLES = ['crescent', 'blade', 'twin', 'sparks', 'inferno'];   
 // ---- fire arcs: layered flame shapes (dark red edge, orange body, yellow core) like the sketch. All of them are pure functions of the progress e (0..1), so the lobby can show them slowly.
 const FIRE = [0xd92b17, 0xff8a1c, 0xffd83a, 0xfff6b4];
 const shade = (c, k) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
-/** [edge, body, core, hot]: the classic fire unless the player picked a colour for their arcs (index 0 = white / auto = fire) */
-const firePal = (b) => { if (!b) return FIRE; const C = COLS[b] || COLS[0]; return [shade(C[1], 0.62), C[1], C[0], 0xffffff]; };
+/** [edge, body, core, hot]: the classic fire when the colour is left on AUTO (b = 99), otherwise the colour picked (0 = a real white now) */
+const DARKF = [0x0b0912, 0x2a2340, 0x5b4c85, 0x9a8ac8];
+const firePal = (b) => { if (b === 99) return FIRE; if (b === 8) return DARKF; const C = COLS[b] || COLS[0]; return [shade(C[1], b ? 0.62 : 0.5), C[1], C[0], 0xffffff]; };
 const ease = (t) => 1 - (1 - t) * (1 - t);
 /** a tapered ribbon along a centre line: pts[i] = [x, y], wid[i] = half width. Filled as one polygon */
 function ribbon(g, pts, wid, color, alpha) {
@@ -42,6 +43,9 @@ function infernoTex(scene, b, up) {
   S.frames.forEach((rows, f) => { rows.forEach((row, y) => { let x = 0; for (const m of row.matchAll(/(\d*)([a-c.])/g)) { const k = m[1] ? +m[1] : 1; if (m[2] !== '.') { ctx.fillStyle = '#' + P['abc'.indexOf(m[2])].toString(16).padStart(6, '0'); ctx.fillRect(f * INF.w + x, y, k, 1); } x += k; } }); t.add(f, 0, f * INF.w, 0, INF.w, INF.h); });
   t.refresh(); return key;
 }
+/** how big the slash is drawn for a radius a, and how long it lasts (a hard hit is bigger and hangs a little longer, a jab is quick) */
+const infernoScale = (a) => Math.max(1, Math.round(Math.max(a || 30, 22) * 1.5 / 40 * 4) / 4);
+const infernoDur = (a) => Math.max(250, Math.min(370, 230 + (a || 30) * 2.4));
 /** which frame is showing at e (0..1 of the swing): the frames hold for their own times (INF.delays), then it is gone */
 const INF_TOT = INF.delays.reduce((a, b) => a + b, 0);
 function infernoFrame(e) { let acc = 0; const k = e * INF_TOT; for (let i = 0; i < INF.delays.length; i++) { acc += INF.delays[i]; if (k < acc) return i; } return INF.delays.length - 1; }
@@ -71,11 +75,12 @@ function crescent(g, x, y, r, a0, a1, thick, color, alpha) {
 export function vfx(scene, kind, x, y, dir = 1, a = 0, b = 0, c = 0) {
   const C = COLS[b] || COLS[0], D = scene.vfxDepth || 74;
   if (kind === 'arc' && c >= 4) {      // INFERNO. c = 4 swings downward, 5 swings upward
-    const up = c >= 5, sc = Math.max(1, Math.round(Math.max(a || 30, 22) * 1.5 / 40 * 4) / 4), key = infernoTex(scene, b, up), S = up ? INF.up : INF.down, st = { t: 0 };
-    const img = scene.add.image(x, y, key, 0).setOrigin(S.px / INF.w, S.py / INF.h).setScale(sc).setFlipX(dir < 0).setDepth(D);
+    const up = c >= 5, sc = infernoScale(a), key = infernoTex(scene, b, up), S = up ? INF.up : INF.down, st = { t: 0 }, fol = scene.vfxFollow;
+    if (!scene.vfxMask) x += dir * (S.px - 8) * sc;      // x is the FRONT of the fighter: the slash starts there and sweeps out ahead, not around the fighter
+    const img = scene.add.image(x, y, key, 0).setOrigin(S.px / INF.w, S.py / INF.h).setScale(sc).setFlipX(dir < 0).setDepth(D), ox = fol ? x - fol.x : 0, oy = fol ? y - fol.y : 0;
     if (scene.vfxMask) img.setMask(scene.vfxMask);
     const done = () => { img.destroy(); };
-    const tw = scene.tweens.add({ targets: st, t: 1, duration: 440 * (scene.vfxDur || 1), onUpdate: () => { if (img.active) img.setFrame(infernoFrame(st.t)); }, onComplete: done });
+    const tw = scene.tweens.add({ targets: st, t: 1, duration: infernoDur(a) * (scene.vfxDur || 1), onUpdate: () => { if (!img.active) return; img.setFrame(infernoFrame(st.t)); if (fol && fol.active) img.setPosition(fol.x + ox, fol.y + oy); }, onComplete: done });      // (it rides along with a fighter who is running)
     if (scene.vfxMask && scene.vfxLive) scene.vfxLive.push({ g: { destroy: done }, tw });      // (the lobby preview: closed together with its mask)
   } else if (kind === 'firehit') {      // the burst on the victim of an INFERNO slash. a = strength, b = colour
     const g = scene.add.graphics().setDepth(D + 1), P = firePal(b), st = { t: 0 };

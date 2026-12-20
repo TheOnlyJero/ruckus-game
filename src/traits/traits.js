@@ -31,7 +31,7 @@ export const TRAIT_CATEGORIES = [
       { id: 'white', name: 'WHITE', col: [255, 255, 255], text: '' }, { id: 'gold', name: 'GOLD', col: [255, 200, 60], text: '' },
       { id: 'cyan', name: 'CYAN', col: [74, 216, 255], text: '' }, { id: 'red', name: 'RED', col: [255, 58, 48], text: '' },
       { id: 'pink', name: 'PINK', col: [255, 79, 184], text: '' }, { id: 'violet', name: 'VIOLET', col: [154, 92, 255], text: '' },
-      { id: 'green', name: 'GREEN', col: [79, 216, 74], text: '' }, { id: 'orange', name: 'ORANGE', col: [255, 138, 30], text: '' },
+      { id: 'green', name: 'GREEN', col: [79, 216, 74], text: '' }, { id: 'orange', name: 'ORANGE', col: [255, 138, 30], text: '' }, { id: 'dark', name: 'DARK', col: [110, 96, 160], text: 'SHADOWY, ALMOST BLACK SLASHES.' },
     ],
   },
   {

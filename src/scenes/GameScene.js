@@ -462,7 +462,7 @@ export class GameScene extends Phaser.Scene {
       }
       const fin = att.isFinisherMove(m);
       if (fin || (att.isHeavyMove(m) && heavy > 0.4)) this.critBurst(px, py, dir, fin);
-      if (att.traits && att.traits.arcStyle === 'inferno') this.vfx('firehit', px, py, dir, fin ? 1.7 : 0.8 + 0.7 * Math.min(1, heavy), att.fxColor());      // INFERNO: the slash bursts into fire where it lands
+      if (att.traits && att.traits.arcStyle === 'inferno') this.vfx('firehit', px, py, dir, fin ? 1.7 : 0.8 + 0.7 * Math.min(1, heavy), (att.traits.arcColor && att.traits.arcColor !== 'auto') || att.wings ? att.fxColor() : 99);      // INFERNO: the slash bursts into fire where it lands
       if (m.crit) this.spark(px, py, [[255, 226, 96], [255, 255, 255], [63, 209, 198]], 12);
       if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {

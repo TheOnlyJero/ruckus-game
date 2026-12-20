@@ -404,7 +404,12 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   strikeFx(m, feet, f, z) {
     const sc = this.scene; if (!sc.vfx) return;
     const col = this.fxColor(), style = ARC_STYLES.indexOf(this.traits.arcStyle), hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0), x = Math.round(this.x), cy = Math.round(feet + (hb.y0 + hb.y1) / 2 * z);
-    if (reach >= 24 && !m.dive) sc.vfx('arc', Math.round(this.x + f * hb.x0 * 0.35 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z), col, Math.max(0, style) + (style >= 4 && m.knock && m.knock.angle >= 0.8 ? 1 : 0));      // INFERNO swings up on the launchers (uppercut, up kick, sweep)
+    if (reach >= 24 && !m.dive) {
+      if (style >= 4) {      // INFERNO: starts at the front of the fighter, grows with how hard the move hits, rides along while running; AUTO colour keeps the fire palette
+        const k = Math.max(0.85, Math.min(1.7, 0.75 + (m.dmg || 8) * 0.06)), fc = this.traits.arcColor && this.traits.arcColor !== 'auto' ? col : this.wings ? col : 99;
+        sc.vfxFollow = this; sc.vfx('arc', Math.round(this.x + f * 7 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z * k), fc, 4 + (m.knock && m.knock.angle >= 0.8 ? 1 : 0)); sc.vfxFollow = null;
+      } else sc.vfx('arc', Math.round(this.x + f * hb.x0 * 0.35 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z), col, Math.max(0, style));
+    }
     if (m.lunge >= 110 * UNITS || m.wing === 'glide') sc.vfx('streak', x, Math.round(feet - 16), f, 0, col);
     if (m.slam) sc.vfx('wave', x + f * 14, Math.round(feet), f, 2, 0);
     if (m.wing === 'glide') sc.vfx('wave', x, Math.round(feet), f, 1, col);
