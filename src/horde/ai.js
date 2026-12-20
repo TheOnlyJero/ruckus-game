@@ -170,12 +170,13 @@ const spiderS = {
     }
     if (s.mode === 'run') {
       e.facing = dir; e.vx = dir * e.speed; e.play('move');
-      if (e.onGround && e.cd <= 0 && Math.abs(dx) < 50 && Math.abs(tgt.y - e.y) < 30) { s.mode = 'crouch'; s.t = 0; e.vx = 0; warn(e, 0.2, 'blink', 0xffe27a); aim(e, 'attack', 3, 0.2); }
+      s.nip = (s.nip || 0) - dt; if (s.nip <= 0 && e.onGround) { if (touchHit(e, {}, 0.7)) s.nip = 0.6; }        // a scuttling nip when it runs into you
+      if (e.onGround && e.cd <= 0 && Math.abs(dx) < 62 && Math.abs(tgt.y - e.y) < 40) { s.mode = 'crouch'; s.t = 0; e.vx = 0; warn(e, 0.2, 'blink', 0xffe27a); aim(e, 'attack', 3, 0.2); }
     } else if (s.mode === 'crouch') {                                                          // tiny telegraph: a crouch and a flash
       s.t += dt; e.vx *= Math.max(0, 1 - 12 * dt);
       if (s.t >= 0.2) { s.mode = 'hop'; s.t = 0; s.hit = {}; e.facing = dir; e.vy = -170; e.vx = dir * 175; sc.sfx.play('whoosh', { x: e.x, vol: 0.3, rate: 1.9 }); }
     } else {
-      s.t += dt; touchHit(e, s.hit, 1);
+      s.t += dt; touchHit(e, s.hit, 1.5);
       if (s.t > 0.12 && e.onGround) { s.mode = 'run'; e.cd = rnd(0.5, 1.0); e.vx = 0; e.play('move', true); }
     }
   },
