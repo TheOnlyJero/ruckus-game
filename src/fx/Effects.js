@@ -36,16 +36,16 @@ function embers(g, P, cx, cy, R, e, dir, n, up) {
 }
 /** INFERNO: ONE big flame slash. A fat crescent that sweeps round the swing (red edge, orange body, yellow core, white-hot front), its outer edge ragged and shedding flame tongues backwards,
  *  a star flash at the front as it lands, embers behind it. Reads as a swing that hits, not as particles. */
-function inferno(g, r, dir, e, P) {
-  const A0 = -1.3, A1 = 1.05, lead = A0 + (A1 - A0) * ease(Math.min(1, e / 0.34)), tail = A0 + (A1 - A0) * Math.max(0, Math.min(1, (e - 0.2) / 0.65)), fade = e < 0.5 ? 1 : Math.max(0, 1 - (e - 0.5) / 0.5);
+export function inferno(g, r, dir, e, P) {
+  const A0 = -1.45, A1 = 1.2, lead = A0 + (A1 - A0) * ease(Math.min(1, e / 0.34)), tail = A0 + (A1 - A0) * Math.max(0, Math.min(1, (e - 0.2) / 0.65)), fade = e < 0.5 ? 1 : Math.max(0, 1 - (e - 0.5) / 0.5);
   const X = (a, rad) => dir * Math.cos(a) * rad, Y = (a, rad) => Math.sin(a) * rad, n = 22;
   if (lead - tail > 0.04) {
-    const layers = [[1, 1, P[0]], [0.7, 0.78, P[1]], [0.42, 0.55, P[2]], [0.14, 0.34, P[3]]];      // [thickness, reach, colour]
+    const layers = [[1, 1, P[0]], [0.74, 0.96, P[1]], [0.46, 0.92, P[2]], [0.17, 0.89, P[3]]];      // [thickness, reach, colour]
     for (const [tk, rc, col] of layers) {
       const out = [], inn = [];
       for (let i = 0; i <= n; i++) {
-        const q = i / n, a = tail + (lead - tail) * q, bell = Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + q * 0.94)), 0.8), jag = 1 + (tk === 1 ? 0.13 : 0.06) * Math.sin(a * 19 - e * 48) + 0.05 * Math.sin(a * 41 + e * 30);
-        const ro = r * (0.62 + 0.52 * rc) * jag, ri = ro - r * 0.62 * tk * bell * (0.55 + 0.45 * fade);
+        const q = i / n, a = tail + (lead - tail) * q, bell = Math.pow(Math.sin(Math.PI * q), 0.9), jag = 1 + (tk === 1 ? 0.045 : 0.025) * Math.sin(a * 23 - e * 48);
+        const ro = r * (0.2 + 0.9 * rc) * jag, ri = ro - r * 0.7 * tk * bell * (0.6 + 0.4 * fade);
         out.push({ x: X(a, ro), y: Y(a, ro) }); inn.push({ x: X(a, ri), y: Y(a, ri) });
       }
       g.fillStyle(col, 0.97 * fade); g.fillPoints(out.concat(inn.reverse()), true);
