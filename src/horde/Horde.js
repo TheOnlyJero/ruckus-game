@@ -1,3 +1,4 @@
+import { HpBar } from '../ui/HpBar.js';
 import { UNITS } from '../config.js';
 import { pixelText } from '../ui/PixelText.js';
 import { Enemy, registerEnemyAnims } from './Enemy.js';
@@ -73,10 +74,11 @@ export class Horde {
   }
   hudTick() {
     const b = this.bossRef, g = this.bossBar; g.clear();
-    if (b && !b.dead && !b.dying) {
-      const W = this.s.arena.w, w = 150, x = Math.round(W / 2 - w / 2), y = 64, f = Math.max(0, b.hp / b.hpMax);
+    if (b && !b.dead) {
+      if (this.bossHpFor !== b) { this.bossHpFor = b; this.bossHp = new HpBar(this.s, 'boss'); }      // (a fresh bar, and a fresh trail, for every boss)
+      const W = this.s.arena.w, w = 150, x = Math.round(W / 2 - w / 2), y = 66;
       this.bossName.setVisible(true).setTexture(pixelText(this.s, b.boss.name, RED, 2, 1)).setPosition(W / 2, 52);
-      g.fillStyle(0x16101a, 1).fillRect(x - 1, y - 1, w + 2, 7); g.fillStyle(0x5a1620, 1).fillRect(x, y, w, 5); g.fillStyle(f < 0.4 ? 0xff5a3c : 0xe03040, 1).fillRect(x, y, Math.round(w * f), 5); g.fillStyle(0xffffff, 0.35).fillRect(x, y, Math.round(w * f), 1);
+      this.bossHp.draw(g, x, y, w, 6, b.hp, b.hpMax);
     } else this.bossName.setVisible(false);
   }
 
@@ -279,9 +281,9 @@ export class Horde {
   drawBars() {
     const g = this.bars; g.clear();
     for (const e of this.enemies) {
-      if (e.dying || e.boss || e.hp >= e.hpMax) continue;
-      const w = 16, x = Math.round(e.x - w / 2), y = Math.round(e.y - e.h - 5), f = Math.max(0, e.hp / e.hpMax);
-      g.fillStyle(0x16101a, 0.9).fillRect(x - 1, y - 1, w + 2, 4); g.fillStyle(f < 0.35 ? 0xff5a3c : 0x6be36b, 1).fillRect(x, y, Math.round(w * f), 2);
+      if (e.dying || e.boss || e.hp >= e.hpMax && !(e.hpBar && e.hpBar.trail > e.hp / e.hpMax + 0.003)) continue;
+      const w = 18, x = Math.round(e.x - w / 2), y = Math.round(e.y - e.h - 6);
+      (e.hpBar || (e.hpBar = new HpBar(this.s, 'enemy'))).draw(g, x, y, w, 3, e.hp, e.hpMax);
     }
   }
 

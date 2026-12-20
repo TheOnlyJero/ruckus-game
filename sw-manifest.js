@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "f48e28fc01",
+ "version": "5f95baa95f",
  "files": [
   "index.html",
   "style.css",
@@ -80,6 +80,7 @@ self.PRECACHE = {
   "src/scenes/LobbyScene.js",
   "src/scenes/OnlineScene.js",
   "src/traits/traits.js",
+  "src/ui/HpBar.js",
   "src/ui/PixelText.js",
   "src/ui/Portrait.js",
   "assets/character/stickman_idle.png",
