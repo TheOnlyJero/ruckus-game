@@ -71,7 +71,7 @@ export class HpBar {
     for (const p of this.parts) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; }
     this.parts = this.parts.filter((p) => p.age < p.life);
     for (const p of this.parts) { const a = 1 - p.age / p.life, s = big && a > 0.5 ? 2 : 1; g.fillStyle(p.c, Math.min(1, a * 1.6)).fillRect(Math.round(p.x), Math.round(p.y), s, s); }
-    // --- boss studs: 5x5, flush with the corners of the frame (the frame is w+6 by h+6, from x-3 to x+w+2)
-    if (big) { for (const [cx, cy] of [[x - 3, y - 3], [x + w - 2, y - 3], [x - 3, y + h - 2], [x + w - 2, y + h - 2]]) { g.fillStyle(INK, 1).fillRect(cx, cy, 5, 5); g.fillStyle(GOLD, 1).fillRect(cx + 1, cy + 1, 3, 3); g.fillStyle(0xffffff, 0.7).fillRect(cx + 1, cy + 1, 1, 1); } }
+    // --- boss studs: 5x5, poking out of the frame corners by 1 pixel, the same on the left and the right (the frame is w+6 by h+6, from x-3 to x+w+2)
+    if (big) { for (const [cx, cy] of [[x - 4, y - 4], [x + w - 1, y - 4], [x - 4, y + h - 1], [x + w - 1, y + h - 1]]) { g.fillStyle(INK, 1).fillRect(cx, cy, 5, 5); g.fillStyle(GOLD, 1).fillRect(cx + 1, cy + 1, 3, 3); g.fillStyle(0xffffff, 0.7).fillRect(cx + 1, cy + 1, 1, 1); } }
   }
 }
