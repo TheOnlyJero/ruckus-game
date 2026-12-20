@@ -41,6 +41,7 @@ const game = new Phaser.Game({
   scene: [LobbyScene, GameScene, OnlineScene],      // the lobby comes first; READY starts the match, BACK TO LOBBY on the win screen comes back
   callbacks: { preBoot: (g) => { const { settings, direct } = loadSettings(); g.settings = settings; g.direct = direct; } },      // map + bot chosen in the lobby (or in the address)
 });
+window.__ruckus = game;      // (for tests and the console: the running Phaser game)
 
 // Re-measure the screen. Entering fullscreen makes browsers report a few in-between sizes (sometimes 0, sometimes the old size, with the final one arriving late and without
 // another resize event), so: ignore silly sizes, only resize when the size really changed, wait for it to settle, and check again a little later.

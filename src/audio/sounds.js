@@ -129,6 +129,45 @@ export const SOUNDS = {
     tone({ f: 70, to: 220, att: 0.004, sus: 0.05, rel: 0.25, vol: 1 }),
     tone({ shape: 4, f: 600, att: 0.01, sus: 0.05, rel: 0.25, filter: 1500, noise: 0.2, vol: 0.8 }),
   ] },
+
+  // ---- feedback (parry reward, telegraphs, crits, Horde)
+  parryChime: { gain: 0.95, gap: 0.12, layers: [                 // a metallic ring: a bell and its fifth, a tiny click on top
+    tone({ at: 0, f: 1568, to: 1560, att: 0.001, sus: 0.03, rel: 0.45, vol: 0.9 }),
+    tone({ at: 0, f: 2349, to: 2340, att: 0.001, sus: 0.02, rel: 0.32, vol: 0.55 }),
+    tone({ at: 0.015, shape: 5, curve: 0.3, f: 3136, to: 3100, rel: 0.2, filter: 6000, vol: 0.25 }),
+    tone({ shape: 4, f: 3000, rel: 0.02, filter: -3500, vol: 0.5 }),
+  ] },
+  tell: { gain: 0.5, gap: 0.2, layers: [                         // the wind-up of a heavy strike: a short rising shimmer
+    tone({ shape: 1, f: 420, to: 1250, att: 0.01, sus: 0.05, rel: 0.1, vol: 0.7 }),
+    tone({ shape: 4, f: 1800, att: 0.02, sus: 0.03, rel: 0.08, filter: -2000, vol: 0.25 }),
+  ] },
+  critPop: { gain: 0.9, gap: 0.08, layers: [                     // a critical spark: a bright crack and a high ping
+    tone({ shape: 4, f: 2500, rel: 0.05, filter: -2200, vol: 0.8 }),
+    tone({ shape: 5, curve: 0.4, f: 1900, to: 700, rel: 0.1, vol: 0.5 }),
+    tone({ f: 120, to: 50, rel: 0.12, vol: 0.6 }),
+  ] },
+  pickup: { gain: 0.6, gap: 0.05, layers: [
+    tone({ shape: 5, curve: 0.5, f: note(7), att: 0.002, sus: 0.03, rel: 0.05, vol: 0.6 }),
+    tone({ at: 0.06, shape: 5, curve: 0.5, f: note(14), att: 0.002, sus: 0.04, rel: 0.12, vol: 0.6 }),
+  ] },
+  waveStart: { gain: 0.7, gap: 0.3, layers: [
+    tone({ shape: 5, curve: 0.4, f: note(0), sus: 0.08, rel: 0.1, vol: 0.6 }),
+    tone({ at: 0.11, shape: 5, curve: 0.4, f: note(4), sus: 0.08, rel: 0.1, vol: 0.6 }),
+    tone({ at: 0.22, shape: 5, curve: 0.4, f: note(7), sus: 0.1, rel: 0.2, vol: 0.7 }),
+  ] },
+  waveClear: { gain: 0.7, gap: 0.3, layers: [
+    tone({ at: 0, shape: 1, f: note(0), sus: 0.06, rel: 0.12, vol: 0.6 }),
+    tone({ at: 0.09, shape: 1, f: note(7), sus: 0.06, rel: 0.12, vol: 0.6 }),
+    tone({ at: 0.18, shape: 1, f: note(12), sus: 0.12, rel: 0.3, vol: 0.8 }),
+  ] },
+  enemyDie: { gain: 0.7, gap: 0.03, layers: [
+    tone({ f: 260, to: 60, att: 0.001, sus: 0.03, rel: 0.16, vol: 0.9 }),
+    tone({ shape: 4, f: 800, rel: 0.08, filter: -900, vol: 0.5 }),
+  ] },
+  bossIn: { gain: 0.9, gap: 0.5, layers: [
+    tone({ shape: 2, f: 70, to: 45, att: 0.02, sus: 0.4, rel: 0.5, filter: 600, vol: 1 }),
+    tone({ shape: 4, f: 200, att: 0.1, sus: 0.3, rel: 0.4, filter: -300, vol: 0.4 }),
+  ] },
 };
 
 /** one rendering of a sound (a Float32Array at SAMPLE_RATE). Every call is slightly different (the pitch of each layer varies a little). */

@@ -5,6 +5,9 @@ import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
 import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
+import { extendPainted, extendChamber } from '../levels/extend.js';
+import { Horde } from '../horde/Horde.js';
+import { ENEMY_SHEETS } from '../horde/enemies.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain, InsaneBrain } from '../ai/Brain.js';
@@ -53,8 +56,14 @@ export class GameScene extends Phaser.Scene {
     for (const n of FX_NAMES) for (let i = 0; i < 3; i++) this.load.image(`fx_${n}_${i}`, `assets/fx/fx_${n}_${i}.png`);
     for (const [k, e] of Object.entries(EXPLOSIONS)) this.load.spritesheet('boom_' + k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the bomb's blast and fire pillar
     for (const [k, e] of Object.entries({ fx_burst: MOLOTOV_FX.fire, fx_glass: MOLOTOV_FX.glass, fx_patch: MOLOTOV_FX.patch })) this.load.spritesheet(k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the molotov's break
+    for (const k of ENEMY_SHEETS) { this.load.spritesheet('en_' + k, `assets/enemies/${k}.png`, this.sheetFrame(k)); this.load.json('en_' + k + '_json', `assets/enemies/${k}.json`); }
     for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
+
+  /** the frame size of an enemy sheet (the hand-made JSONs next to the PNGs say it too; these numbers are checked against them when the Horde starts) */
+  sheetFrame(k) { return { zombie: { frameWidth: 64, frameHeight: 64 }, goblin: { frameWidth: 32, frameHeight: 32 }, hornet: { frameWidth: 56, frameHeight: 56 } }[k]; }
+  /** everything a hit can land on: the fighters, and in the Horde the enemies too (bombs, boomerangs, the yo-yo... all go through this) */
+  get targets() { return this.horde ? this.fighters.concat(this.horde.enemies) : this.fighters; }
 
   create() {
     this.netSession = this.game.net || null;                           // online match (src/net/NetSession.js): the host runs the fight, the guest shows it
@@ -80,6 +89,7 @@ export class GameScene extends Phaser.Scene {
       const build = st.art === 'scorched' ? buildScorched : buildDesert;
       P.blit(build(W, H, gy, { sky: !st.clouds }), tex.getContext(), 0, 0); tex.refresh();
       this.add.image(0, 0, key).setOrigin(0, 0).setDepth(-20);
+      extendPainted(this, key, W, H, -20);                  // carried on past every edge, so the camera never shows the plain background
       if (st.clouds) {
         // clouds float between the sky and the mountains, so the scenery is drawn without its sky and the sky goes behind
         const skyKey = 'sky_live';
@@ -87,6 +97,7 @@ export class GameScene extends Phaser.Scene {
         const sk = this.textures.createCanvas(skyKey, W, H);
         P.blit(build(W, H, gy), sk.getContext(), 0, 0); sk.refresh();
         this.add.image(0, 0, skyKey).setOrigin(0, 0).setDepth(-22);
+        extendPainted(this, skyKey, W, H, -22);
         this.clouds = new Clouds(this, W, H - HORIZON_ABOVE_BOTTOM, -21, st.cloudTint ?? null);
       }
       if (st.art === 'scorched') {
@@ -100,12 +111,7 @@ export class GameScene extends Phaser.Scene {
       this.addSolid(-300, gy, W + 600, H - gy + 40);        // runs past the edges so you walk off the side (and lose a stock) instead of dropping
     } else {
       // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
-      const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);
-      back.tilePositionY = ((-gy % T) + T) % T;
-
-      // floor: same tiles, shaded, with an outline where it meets the room
-      this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
-      this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
+      extendChamber(this, W, gy, FLOOR_H, T, INK);        // the tiles carry on well past the blast zones in all four directions
       this.addSolid(0, gy, W, FLOOR_H + 40);
     }
 
@@ -121,8 +127,9 @@ export class GameScene extends Phaser.Scene {
     // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot || 'normal';
-    this.two = which === 'p2';                                          // local 2-player: a second human on the same keyboard, no brain
-    this.brain = this.two || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    this.horde = null; this.isHorde = which === 'horde' || which === 'horde2';
+    this.two = which === 'p2' || which === 'horde2';                                          // local 2-player: a second human on the same keyboard, no brain
+    this.brain = this.two || this.isHorde || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
     this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
     if (lo) {
@@ -130,15 +137,21 @@ export class GameScene extends Phaser.Scene {
       this.fighters = lo.players.map((pl, i) => { const x = Math.round(W * (i + 1) / (n + 1)); return new Fighter(this, x, this.standY, { name: 'P' + (i + 1), colors: SKINS[pl.skin], facing: x < W / 2 ? 1 : -1, character: pl.character, hat: hatById(pl.hat), item: itemById(pl.item), traits: cleanTraits(pl.traits) }); });
     } else {
       this.skinIx = savedSkin();                       // your colour (remembered); the opponent gets another one
-      this.botSkinIx = this.two ? savedSkin(2) : [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)];
+      // the opponent's look is rolled once; a REMATCH reuses exactly the same colour, fighter, hat and item (this.game.rematchLoad is set by Match.go)
+      const re = this.game.rematchLoad && this.game.rematchLoad.bot === which ? this.game.rematchLoad : null; this.game.rematchLoad = null;
+      const roll = re ? re.roll : { skin: [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)], character: CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: ITEMS[Math.floor(Math.random() * ITEMS.length)] };
+      this.botRoll = roll; this.botWhich = which;
+      this.botSkinIx = this.two ? savedSkin(2) : roll.skin;
       if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
       const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1), traits: lo ? cleanTraits(lo.p1.traits) : savedTraits(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : ITEMS[Math.floor(Math.random() * ITEMS.length)], traits: lo ? cleanTraits(lo.p2.traits) : this.two ? savedTraits(2) : null });
-      this.fighters = [p1, p2];
+      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : roll.character, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : roll.hat, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : roll.item, traits: lo ? cleanTraits(lo.p2.traits) : this.two ? savedTraits(2) : null });
+      this.fighters = this.isHorde && !this.two ? [p1] : [p1, p2];
+      if (this.isHorde && !this.two) p2.destroy();
     }
     this.player = this.fighters[0]; this.bot = this.fighters[1];
-    this.fighters.forEach((f, i) => { f.slot = i; f.team = this.teams ? (i < 2 ? 0 : 1) : f.uid; });      // (alone, every fighter is his own team)
-    if (this.fighters.length > 2) this.titleImg.setVisible(false);      // (the HUD of 3 or 4 fighters uses the whole top)
+    if (this.isHorde) this.fighters.forEach((f) => { f.hordePower = 1; });      // Horde: every human is on one team (team 0, set just below): no friendly fire
+    this.fighters.forEach((f, i) => { f.slot = i; f.team = this.isHorde ? 0 : this.teams ? (i < 2 ? 0 : 1) : f.uid; });      // (alone, every fighter is his own team)
+    if (this.fighters.length > 2 || this.isHorde) this.titleImg.setVisible(false);      // (the HUD of 3 or 4 fighters uses the whole top)
     this.slotBrains = {};                                              // online: a player who left is played by a bot from then on
     this.tags = this.fighters.length > 2 ? this.fighters.map((f) => this.add.image(0, 0, pixelText(this, 'P' + (f.slot + 1), this.teams ? (f.team ? [255, 150, 60] : [90, 160, 255]) : [244, 246, 250], 1, 1)).setOrigin(0.5, 1).setDepth(54)) : null;
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
@@ -150,6 +163,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, e] of Object.entries(EXPLOSIONS)) if (!this.anims.exists('boom_' + k)) this.anims.create({ key: 'boom_' + k, frames: this.anims.generateFrameNumbers('boom_' + k, { start: 0, end: e.frames - 1 }), frameRate: e.fps, repeat: 0 });
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
     this.match = new Match(this, this.fighters, { client: this.guest });
+    if (this.isHorde) this.horde = new Horde(this);
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
     this.touch.setPlayers(this.two ? 2 : 1);
@@ -186,6 +200,8 @@ export class GameScene extends Phaser.Scene {
       this.trainImg = this.add.image(this.scale.width / 2, 6, pixelText(this, 'TRAINING', [255, 236, 40], 2, 1)).setOrigin(0.5, 0).setDepth(70).setAlpha(0.85);
       this.readImg = this.add.image(this.scale.width / 2, 24, pixelText(this, 'HITS 0   BEST 0', [244, 246, 250], 2, 1)).setOrigin(0.5, 0).setDepth(70); this.readKey = ''; this.bestCombo = 0; this.cmb = 0; this.cmbT = 0;
     }
+    this.rKey = this.input.keyboard.addKey('R'); this.lKey = this.input.keyboard.addKey('L');      // on the results screen: R = rematch, L = back to the lobby
+    this.edgeG = this.add.graphics().setDepth(85); this.edge = [];                  // screen-edge tension sparks (150%+)
     Loading.hide();
     const pm = this.game.pauseMenu; if (pm) { pm.attach(this); this.events.once('shutdown', () => pm.detach()); }
   }
@@ -205,8 +221,31 @@ export class GameScene extends Phaser.Scene {
       const key = `HITS ${this.cmb}   BEST ${this.bestCombo}   DAMAGE ${Math.round(foe ? foe.percent : 0)}%`; if (key !== this.readKey) { this.readKey = key; this.readImg.setTexture(pixelText(this, key, [244, 246, 250], 2, 1)); }
       if (foe && foe.percent > 250) foe.percent = 0;
     }
+    this.edgeTick(rdt);
     if (!this.kc && this.match.state === 'finish') this.killcam();
     if (this.guest) { this.pingT -= rdt; if (this.pingT <= 0) { this.pingT = 2; this.netSession.client.send({ k: 'ping', t: Math.round(performance.now()) }); } }
+  }
+  /** SCREEN-EDGE TENSION: once anybody is past 150% a faint red-orange glow breathes along the left and right edges and a few sparks crawl up them. Stronger the higher the highest percent. */
+  edgeTick(rdt) {
+    const g = this.edgeG; if (!g) return; g.clear();
+    const live = this.fighters.filter((f) => !f.dead), top = live.length ? Math.max(...live.map((f) => f.percent)) : 0;
+    if (top < 150 || this.match.state === 'over') { this.edge.length = 0; return; }
+    const k = Math.min(1, (top - 150) / 120), W = this.scale.width, H = this.scale.height, t = this.time.now / 1000, pulse = 0.5 + 0.5 * Math.sin(t * (4 + 4 * k));
+    const col = k > 0.5 ? 0xff3a1e : 0xff8a1e;
+    for (let i = 0; i < 4; i++) { const a = (0.05 + 0.04 * pulse + 0.04 * k) * (1 - i / 4); g.fillStyle(col, a); g.fillRect(i * 3, 0, 3, H); g.fillRect(W - i * 3 - 3, 0, 3, H); }
+    if (Math.random() < rdt * (4 + 14 * k) && this.edge.length < 16) this.edge.push({ side: Math.random() < 0.5 ? 0 : 1, y: H * (0.2 + 0.7 * Math.random()), life: 0.35 + Math.random() * 0.3, vy: -(20 + Math.random() * 40) });
+    for (const e of this.edge) {
+      e.life -= rdt; e.y += e.vy * rdt; const x = e.side ? W - 2 - Math.round(Math.random() * 3) : 1 + Math.round(Math.random() * 3), a = Math.min(1, e.life * 3);
+      g.fillStyle(0xffffff, a * 0.8).fillRect(x, Math.round(e.y), 1, 3); g.fillStyle(col, a * 0.7).fillRect(x + (e.side ? -1 : 1), Math.round(e.y) + 1, 1, 2);
+    }
+    this.edge = this.edge.filter((e) => e.life > 0);
+  }
+  /** CRITICAL SPARK: the burst on a 5th-hit finisher or a heavy hit: a ring, a star of sparks, a crack of sound */
+  critBurst(px, py, dir, fin) {
+    this.vfx('ring', px, py, dir, fin ? 36 : 24, fin ? 1 : 0);
+    this.spark(px, py, fin ? [[255, 255, 255], [255, 210, 60], [255, 120, 40]] : [[255, 255, 255], [255, 226, 96]], fin ? 16 : 9);
+    this.sfx.play('critPop', { x: px, vol: fin ? 1.1 : 0.8 });
+    if (fin) this.cameras.main.shake(140, 0.006);
   }
   /** the last K.O.: a short punch-in on where it happened, back to normal before the results */
   killcam() {
@@ -291,14 +330,16 @@ export class GameScene extends Phaser.Scene {
       if (f.acc >= 1 / 12) { f.acc = 0; f.buf.px.fill(0); f.maker.draw(f.buf, f.t); P.blit(f.buf, f.tex.getContext(), 0, 0); f.tex.refresh(); }
     }
     const [p1, p2] = this.fighters;
+    if (this.horde) this.horde.update(dt, rdt);
     if (this.netSession) this.updateNetTag();
     this.updateTags();
     if (this.guest) { this.updateGuest(rdt, dt); return; }
     // Only the win screen needs these. Reading a one-shot press USES IT UP, so reading them during the fight stole the jump press from the fighter.
     const over = this.match.state === 'over';
     const kb = this.keyboard2 ? [this.keyboard, this.keyboard2] : [this.keyboard];
-    this.match.pressed = over && (this.touch.hitPressed || this.touch.jumpPressed || (this.touch.p2 && (this.touch.p2.hitPressed || this.touch.p2.jumpPressed)) || kb.some((k) => k.hitPressed || k.jumpPressed));
-    this.match.lobbyKey = over && kb.some((k) => k.guardPressed);
+    const rk = over && Phaser.Input.Keyboard.JustDown(this.rKey), lk = over && Phaser.Input.Keyboard.JustDown(this.lKey);
+    this.match.pressed = rk || over && (this.touch.hitPressed || this.touch.jumpPressed || (this.touch.p2 && (this.touch.p2.hitPressed || this.touch.p2.jumpPressed)) || kb.some((k) => k.hitPressed || k.jumpPressed));
+    this.match.lobbyKey = lk || over && kb.some((k) => k.guardPressed);
     if (this.brain) this.brain.think(p2, p1, dt, this.arena);
     for (const b of this.bombs) b.update(dt);
     this.bombs = this.bombs.filter((b) => { if (b.dead) b.destroy(); return !b.dead; });
@@ -312,7 +353,7 @@ export class GameScene extends Phaser.Scene {
       });
     } else {
       p1.step([this.touch, this.keyboard], dt);
-      p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
+      if (p2) p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
     }
     if (this.match.fighting && !frozen) for (const a of this.fighters) for (const v of this.fighters) if (a !== v && a.team !== v.team) this.resolve(a, v);
     this.showCombos(); this.qolTick(rdt);
@@ -419,6 +460,8 @@ export class GameScene extends Phaser.Scene {
           : (pc >= 110 && mul >= 1.1) || pc >= 160 || (m.fx === 'big' && att.combo.count >= 5 && pc >= 70) ? 'heavy' : null;   // a normal launch
         if (kind) { this.impactCd = this.time.now + (kind === 'crit' ? 900 : 1800); this.impactFrame(px, py, dir, kind); }
       }
+      const fin = att.isFinisherMove(m);
+      if (fin || (att.isHeavyMove(m) && heavy > 0.4)) this.critBurst(px, py, dir, fin);
       if (m.crit) this.spark(px, py, [[255, 226, 96], [255, 255, 255], [63, 209, 198]], 12);
       if (heavy > 0.55) { this.match.flash(0.16 + 0.12 * heavy, 0.1); this.spark(px, py, [[255, 255, 255], [255, 226, 96]], 6); }
     } else {
@@ -443,7 +486,11 @@ export class GameScene extends Phaser.Scene {
     vic.parryOpen = 0; vic.invuln = Math.max(vic.invuln, 0.5); vic.flash = 0.18;
     this.fx('big', px, py, dir); this.spark(px, py, [[255, 255, 255], [90, 240, 255], [255, 226, 96]], 14);
     this.hitStop(0.2); this.cameras.main.shake(230, 0.012); this.sfx.play('block', { x: px, vol: 1.3 }); this.sfx.hit(mv || att.move || MOVES.cross, { x: px, heavy: 1, combo: 0 });
-    this.match.flash(0.35, 0.12);
+    this.match.flash(0.5, 0.16, 0xcff6ff);
+    this.sfx.play('parryChime', { x: px, vol: 1.2 });
+    this.vfx('ring', px, py, dir, 44, 2); this.vfx('ring', px, py, dir, 26, 0);
+    att.stun = Math.max(att.stun, 0.8); att.flash = 0.2;
+    this.match.slow(0.3, 0.34);                                         // a brief slow-mo pop on the reward
     this.parryPop(vic.x, vic.y - 30);
     this.impactCd = this.time.now + 1200; this.impactFrame(px, py, dir, 'crit');
   }
@@ -523,14 +570,14 @@ export class GameScene extends Phaser.Scene {
       f.setVelocity(f.body.velocity.x * 0.5 + Math.sign(moveX || 0) * 90 * U, -JUMP_BLAST * 1.2 * U); f.blastUsed = true;
       this.sfx.play('blastJump', { x: f.x, rate: 1.25 });
       this.splashFx(Math.round(f.x), Math.round(f.body.bottom), 18);
-      for (const v of this.fighters) {                                                      // whoever is right under the jet gets pushed down and out
+      for (const v of this.targets) {                                                      // whoever is right under the jet gets pushed down and out
         if (v === f || v.dead || Math.abs(v.x - f.x) > 22 || v.body.top < f.body.bottom - 6 || v.body.top > f.body.bottom + 40) continue;
         this.waterBurst(f, v, { dmg: 5, angle: -0.5, mul: 0.6, dir: Math.sign(v.x - f.x) || f.facing });
       }
     } else if (kind === 'wsplash') {                                     // flood splash: a wide wave along the floor round his feet pushes everyone near away
       this.sfx.play('bombSet', { x: f.x, rate: 1.4 });
       this.splashFx(Math.round(f.x), Math.round(f.body.bottom), 70);
-      for (const v of this.fighters) {
+      for (const v of this.targets) {
         if (v === f || v.dead || Math.abs(v.x - f.x) > 74 || Math.abs(v.body.bottom - f.body.bottom) > 30) continue;
         this.waterBurst(f, v, { dmg: 6, angle: 0.75, mul: 1.0, dir: Math.sign(v.x - f.x) || f.facing });
       }
@@ -623,7 +670,7 @@ export class GameScene extends Phaser.Scene {
     const pillar = kind === 'pillar', R = radius ?? 32, D = dmg ?? (pillar ? 13 : 11);      // ('blastS' = the small blast of the blast jump)
     this.boom(x, y, kind);
     let hurt = 0;
-    for (const v of this.fighters) {
+    for (const v of this.targets) {
       if (v === owner || v.dead) continue;
       const b = v.body;
       let hit, dir, knock, reaction;

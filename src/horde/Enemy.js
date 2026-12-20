@@ -1,0 +1,171 @@
+import { UNITS, COMBAT } from '../config.js';
+import { ENEMY_TYPES } from './enemies.js';
+
+let UID = 5000;                                   // (fighters count up from 1: enemies never share a uid with one)
+const GRAV = 640 * UNITS;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/** build the Phaser animations of one enemy sheet from its JSON (rows, frame counts, per frame delays) once */
+export function registerEnemyAnims(scene) {
+  for (const k of ['hornet', 'goblin', 'zombie']) {
+    const j = scene.cache.json.get('en_' + k + '_json'); if (!j) continue;
+    for (const [name, a] of Object.entries(j.animations)) {
+      const key = `${k}_${name}`; if (scene.anims.exists(key)) continue;
+      const frames = []; for (let i = 0; i < a.frames; i++) frames.push({ key: 'en_' + k, frame: a.row * j.columns + i, duration: a.delaysMs[i] });
+      scene.anims.create({ key, frames, repeat: a.loop ? -1 : 0 });
+    }
+  }
+}
+/** how long an animation lasts (s), and when frame n starts (s) */
+export function animTimes(scene, sheet, name, strikeFrame = 0) {
+  const j = scene.cache.json.get('en_' + sheet + '_json'), a = j && j.animations[name]; if (!a) return { total: 0.6, strike: 0.22 };
+  let t = 0, s = 0; a.delaysMs.forEach((d, i) => { if (i < strikeFrame) s += d; t += d; });
+  return { total: t / 1000, strike: s / 1000 };
+}
+
+/**
+ * One enemy. It is NOT a Fighter: a light sprite with its own tiny physics (the floor is the line `arena.gy`). It looks enough like one (x, y, facing, body box, receive, dead, uid)
+ * that bombs, boomerangs, the yo-yo, doors and water (which go through scene.targets) hurt it with no extra code.
+ */
+export class Enemy {
+  constructor(scene, type, x, y, { wave = 1, boss = null, tier = 0 } = {}) {
+    const d = this.d = ENEMY_TYPES[type];
+    this.scene = scene; this.type = type; this.boss = boss; this.uid = UID++; this.team = -1; this.fname = boss ? boss.name : type.toUpperCase();
+    const hpMul = (1 + 0.07 * (wave - 1)) * (1 + 0.4 * tier), spMul = Math.min(1.4, 1 + 0.015 * wave);
+    this.hpMax = this.hp = Math.round((boss ? boss.hp : d.hp) * hpMul);
+    this.speed = d.speed * spMul * (boss ? boss.speed : 1); this.dmgMul = Math.min(1.6, 1 + 0.02 * wave) * (boss ? boss.dmg : 1);
+    this.armor = boss ? boss.armor : d.armor; this.weight = boss ? boss.weight : d.weight; this.pts = boss ? boss.pts : d.pts; this.sc = boss ? boss.scale : d.scale;
+    this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.facing = x < scene.arena.w / 2 ? 1 : -1; this.dead = false; this.dying = false; this.dyingT = 0;
+    this.stats = { hits: 0, dealt: 0, taken: 0 }; this._pc = 0; this.stun = 0; this.move = null; this.hitBuf = 0; this.flash = 0;       // (what thorns and the item code expect of a fighter)
+    this.hitBy = {}; this.state = 'move'; this.t = 0; this.cd = rnd(0.4, 1.0); this.stunT = 0; this.atk = null; this.struck = false; this.flashT = 0; this.summonT = boss && boss.summon ? boss.summon.every * 0.6 : 99; this.phase = Math.random() * 6.3; this.alt = rnd(60, 105);
+    this.sprite = scene.add.sprite(x, y, 'en_' + d.sheet, 0).setOrigin(d.origin[0], d.origin[1]).setScale(this.sc).setDepth(-0.5);
+    this.w = d.w * this.sc; this.h = d.h * this.sc; this.body = { left: 0, right: 0, top: 0, bottom: 0, velocity: { x: 0, y: 0 } };
+    this.sync(); this.play(d.walk, true);
+    this.tint();
+  }
+  get percent() { return this._pc; }
+  set percent(v) { const dv = v - this._pc; this._pc = v; if (dv > 0) this.hurtBy(dv, null, 0); }      // THORNS adds percent to whoever hit the shield
+  setVelocityX(v) { this.vx = v; }
+  setVelocityY(v) { this.vy = v; }
+  get pctLost() { return 100 * (1 - Math.max(0, this.hp) / this.hpMax); }
+  tint() { if (this.boss) this.sprite.setTint(this.boss.tint); else this.sprite.clearTint(); }
+  play(name, force = false) {
+    const key = `${this.d.sheet}_${name}`; if (this.cur === key && !force) return; this.cur = key; this.sprite.play(key, !force);
+  }
+  sync() {
+    const hw = this.w / 2; this.body.left = this.x - hw; this.body.right = this.x + hw; this.body.top = this.y - this.h; this.body.bottom = this.y; this.body.velocity.x = this.vx; this.body.velocity.y = this.vy;
+    this.sprite.setPosition(Math.round(this.x), Math.round(this.y)).setFlipX(this.facing < 0);
+  }
+  get onGround() { return !this.d.fly && this.y >= this.scene.arena.gy - 0.5; }
+
+  /** damage from a fighter's blow or an item (the same call a Fighter gets: scene.targets). Returns 'hit' or 'none'. */
+  receive(hit) {
+    if (this.dead || this.dying) return 'none';
+    const src = hit.src, dmg = hit.dmg * (src && src.hordePower ? src.hordePower : 1), big = dmg >= this.armor;
+    const dir = hit.dir || 1;
+    this.hurtBy(dmg, src, dir);
+    if (this.dying) { this.launch(dir, hit.knock, 1.7); return 'hit'; }
+    // knock-back grows as its health goes down, like percent does for a fighter
+    const speed = Math.min(COMBAT.knockBase * 14, (COMBAT.knockBase + COMBAT.knockGrowth * this.pctLost * 0.9) * (hit.knock ? hit.knock.mul : 1) / this.weight) * (big ? 1 : 0.3);
+    const ang = hit.knock ? hit.knock.angle : 0.5;
+    this.vx = dir * Math.cos(ang) * speed; this.vy = this.d.fly ? -Math.sin(ang) * speed * 0.6 : (big ? Math.min(-Math.sin(ang) * speed, -60 * UNITS) : this.vy);
+    if (big) { this.state = 'hurt'; this.stunT = 0.25 + speed * 0.0011; this.atk = null; this.struck = false; this.play(this.d.hurt, true); }
+    this.facing = -dir;
+    return 'hit';
+  }
+  hurtBy(dmg, src, dir) {
+    if (this.dead || this.dying) return;
+    this.hp -= dmg; this.flashT = 0.09; this.stats.taken += dmg; this.lastSrc = src || this.lastSrc;
+    if (src && src.stats) { /* the caller counts hits and damage dealt on its own */ }
+    if (this.hp <= 0) { this.dying = true; this.dyingT = 0; this.state = 'dying'; this.scene.horde.onKill(this, this.lastSrc); }
+  }
+  /** thrown out of the fight: spinning away */
+  launch(dir, knock, mult = 1.6) {
+    const ang = knock ? Math.max(0.35, knock.angle) : 0.7, sp = (COMBAT.knockBase * 3.2 + 40) * mult * (knock ? Math.min(1.5, knock.mul) : 1) / Math.sqrt(this.weight);
+    this.vx = dir * Math.cos(ang) * sp; this.vy = -Math.sin(ang) * sp; this.spin = dir * (500 + Math.random() * 300); this.sprite.play(`${this.d.sheet}_${this.d.hurt}`);
+  }
+
+  update(dt, players) {
+    const sc = this.scene, a = sc.arena;
+    this.flashT = Math.max(0, this.flashT - dt);
+    if (this.dying) {
+      this.dyingT += dt; this.vy += GRAV * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.sprite.angle += (this.spin || 300) * dt;
+      if (this.y >= a.gy && this.vy > 0) { this.y = a.gy; this.vy *= -0.35; this.vx *= 0.6; if (Math.abs(this.vy) < 40) this.vy = 0; }
+      this.sprite.setAlpha(Math.max(0, 1 - Math.max(0, this.dyingT - 0.45) / 0.35));
+      this.sync(); this.tintFlash(); if (this.dyingT > 0.8 || this.x < -140 || this.x > a.w + 140 || this.y > a.h + 100) this.dead = true; return;
+    }
+    this.t += dt; this.cd -= dt; this.phase += dt;
+    // who it goes after: the nearest human still in the fight
+    let tgt = null, bd = 1e9; for (const p of players) { if (p.dead) continue; const d = Math.abs(p.x - this.x) + Math.abs(p.y - this.y) * 0.5; if (d < bd) { bd = d; tgt = p; } }
+    if (this.state === 'hurt') {
+      this.stunT -= dt;
+      if (this.d.fly) { this.vx *= Math.max(0, 1 - 3 * dt); this.vy *= Math.max(0, 1 - 3 * dt); } else { this.vy += GRAV * dt; if (this.onGround) this.vx *= Math.max(0, 1 - 7 * dt); }
+      if (this.stunT <= 0) { this.state = 'move'; this.play(this.d.walk, true); }
+    } else if (this.state === 'atk') this.attack(dt, tgt);
+    else this.chase(dt, tgt);
+    // summoners call help now and then
+    const sm = this.boss && this.boss.summon;
+    if (sm && this.state !== 'hurt' && (this.summonT -= dt) <= 0) { this.summonT = sm.every; sc.horde.summon(sm.type, sm.n, this); }
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    if (!this.d.fly) { if (this.y >= a.gy) { this.y = a.gy; if (this.vy > 0) this.vy = 0; } else if (this.state !== 'hurt') this.vy += GRAV * dt; }
+    else { if (this.y > a.gy - 12) { this.y = a.gy - 12; if (this.vy > 0) this.vy = 0; } if (this.y < 18 && this.state !== 'hurt') { this.y = 18; if (this.vy < 0) this.vy = 0; } }      // fliers stay between the ceiling and the floor
+    // a stunned one thrown past the edge of the arena is out for good (same rule as a fighter)
+    if (this.state === 'hurt' && (this.x < -70 || this.x > a.w + 70 || this.y < -150)) { this.hp = 0; this.dying = true; this.dyingT = 0; this.state = 'dying'; this.spin = 600; this.ringOut = true; sc.horde.onKill(this, this.lastSrc); }
+    this.sync(); this.tintFlash();
+  }
+  tintFlash() {
+    const s = this.sprite;
+    if (this.flashT > 0) s.setTintFill(0xffffff);
+    else if (this.state === 'atk' && this.atk && this.t < this.atk.strike && this.t > this.atk.strike * 0.35 && Math.floor(this.t * 16) % 2) s.setTintFill(this.warnCol());      // TELEGRAPH: it blinks (pale gold, red for a boss) in the second half of its wind-up
+    else if (this.boss && this.hp < this.hpMax * 0.4 && Math.floor(this.scene.time.now / 160) % 2) s.setTint(0xff6a6a);                                    // a hurt boss glows angry
+    else this.tint();
+  }
+  warnCol() { return this.boss ? 0xff5a3c : 0xffe27a; }
+
+  chase(dt, tgt) {
+    const d = this.d, sc = this.scene;
+    if (!tgt) { this.vx *= 0.9; if (!d.fly) this.play(d.idle); return; }
+    const dx = tgt.x - this.x, dir = Math.sign(dx) || this.facing;
+    this.facing = dir;
+    if (d.fly) {
+      const hover = sc.arena.gy - this.alt + Math.sin(this.phase * 2.2) * 8, side = dx > 0 ? -1 : 1;
+      const wantX = tgt.x + side * 46 * (this.boss ? 1.5 : 1), wantY = hover;
+      const k = Math.min(1, dt * 2.6); this.vx += (Math.max(-this.speed, Math.min(this.speed, (wantX - this.x) * 1.6)) - this.vx) * k; this.vy += (Math.max(-this.speed, Math.min(this.speed, (wantY - this.y) * 2)) - this.vy) * k;
+      this.play(d.walk);
+      if (this.cd <= 0 && Math.abs(dx) < 140 * (this.boss ? 1.3 : 1) && !tgt.dead) this.startAttack(d.atks[0], tgt);
+      return;
+    }
+    const reach = this.d.atks[0].reach * (this.boss ? this.boss.reach : 1);
+    const near = Math.abs(dx) < reach * 0.75 && Math.abs(tgt.y - this.y) < 38 * this.sc;
+    this.vx = near ? this.vx * Math.max(0, 1 - 12 * dt) : dir * this.speed;
+    this.play(near || Math.abs(this.vx) < 4 ? d.idle : d.walk);
+    if (this.cd <= 0 && Math.abs(dx) < reach * 1.05 && Math.abs(tgt.y - this.y) < 44 * this.sc && !tgt.dead) this.startAttack(d.atks[Math.floor(Math.random() * d.atks.length)], tgt);
+  }
+  startAttack(def, tgt) {
+    const tm = animTimes(this.scene, this.d.sheet, def.anim, def.strike);
+    this.atk = { def, anim: def.anim, strike: this.d.fly ? tm.strike : tm.strike, total: tm.total, dir: this.facing, tx: tgt.x, ty: tgt.y - 14 };
+    this.state = 'atk'; this.t = 0; this.struck = false; this.play(def.anim, true);
+    if (!this.boss || Math.random() < 0.5) this.scene.sfx.play('tell', { x: this.x, vol: this.boss ? 0.9 : 0.35, rate: this.d.fly ? 1.4 : 0.9 });
+    if (this.d.fly) { this.vx *= 0.2; this.vy *= 0.2; }
+  }
+  attack(dt, tgt) {
+    const A = this.atk, d = this.d, sc = this.scene;
+    if (!A) { this.state = 'move'; return; }
+    if (d.fly) {                                                                         // the sting: wind up in place, dart at where the target WAS, then back off
+      if (this.t < A.strike) { this.vx *= Math.max(0, 1 - 6 * dt); this.vy *= Math.max(0, 1 - 6 * dt); if (tgt) { A.tx = tgt.x; A.ty = tgt.y - 14; } }
+      else {
+        if (!this.struck) { this.struck = true; const dx = A.tx - this.x, dy = A.ty - this.y, L = Math.hypot(dx, dy) || 1, sp = 330 * (this.boss ? 0.85 : 1); this.vx = dx / L * sp; this.vy = dy / L * sp; this.facing = Math.sign(dx) || this.facing; this.dartT = 0.2; sc.sfx.play('dive', { x: this.x, vol: 0.5 }); }
+        this.dartT -= dt;
+        if (this.dartT > 0) { const hitP = sc.horde.enemyTouch(this, A.def.dmg); if (hitP) this.dartT = 0; } else { this.vx *= Math.max(0, 1 - 5 * dt); this.vy -= 40 * dt; }
+      }
+    } else {
+      this.vx *= Math.max(0, 1 - 10 * dt);
+      if (!this.struck && this.t >= A.strike) {
+        this.struck = true; this.vx = A.dir * (A.def.lunge || 0) * (this.boss ? 1.4 : 1);
+        sc.horde.enemyStrike(this, A.def);
+      }
+    }
+    if (this.t >= A.total) { this.state = 'move'; this.atk = null; this.cd = this.d.cd * (this.boss ? 0.6 : 1) * rnd(0.8, 1.25); this.play(d.walk, true); }
+  }
+  destroy() { this.sprite.destroy(); }
+}

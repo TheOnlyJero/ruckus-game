@@ -57,7 +57,7 @@ export class Bomb {
     if (this.facing !== Math.sign(this.vx) && Math.abs(this.vx) > 20) this.facing = Math.sign(this.vx);
     // goes off: on contact with an opponent (a thrown bomb), when one gets close (an armed mine), or when the fuse runs out
     let boom = this.fuse <= 0;
-    for (const f of s.fighters) {
+    for (const f of s.targets) {
       if (boom || f.dead || f === this.owner) continue;
       const b = f.body;
       if (this.kind === 'throw' && this.t > 0.05 && this.x > b.left - R && this.x < b.right + R && this.y > b.top - R && this.y < b.bottom + R) boom = true;

@@ -167,7 +167,44 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);      // blinks while it cannot be hurt
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(b.top - 4));
-    this.shieldFx();
+    this.shieldFx(); this.feel(dt);
+  }
+
+  // ---------------------------------------------------------------- feel: telegraphs and the high-% overdrive (visuals only, drawn from state both sides can see)
+  /** a heavy strike: the finisher (every 5th hit), a dive, a slam or an armoured charge */
+  isHeavyMove(m) { return !!m && !m.special && (m.fx === 'big' || m.dive || m.slam || m.armor); }
+  isFinisherMove(m) { return !!m && (m === MOVES[this.set.finisher] || m.name === this.set.finisher); }
+  /**
+   * TELEGRAPH: during the wind-up of a finisher or a heavy / dive attack the fighter blinks gold and a ring closes in on the fist, so it can be read and answered (guard, parry, dodge).
+   * OVERDRIVE (150%+): a pulsing aura and a few sparks orbiting the body, hotter the higher the percent. Subtle on purpose.
+   */
+  feel(dt) {
+    const sc = this.scene; if (!sc || !sc.add) return;
+    if (!this.fg) this.fg = sc.add.graphics().setDepth(this.depth + 0.4);
+    const g = this.fg; g.clear();
+    if (this.dead || !this.visible) return;
+    const m = this.move, t = sc.time.now / 1000;
+    // --- telegraph
+    if (m && !m.special && (this.isFinisherMove(m) || this.isHeavyMove(m)) && this.moveAt < m.t[0]) {
+      const k = Math.max(0, Math.min(1, this.moveAt / m.t[0])), fin = this.isFinisherMove(m), col = fin ? 0xffd23c : 0xffffff;
+      if (this.tellId !== this.moveId) { this.tellId = this.moveId; if (!this.puppet) sc.sfx.play('tell', { x: this.x, vol: fin ? 1 : 0.7 }); }
+      if (Math.floor(k * 9) % 2 === 0) this.setTintFill(fin ? 0xffe27a : 0xffffff);                       // the blink
+      const fx = this.x + this.facing * 12, fy = this.y - 8, r = 4 + (1 - k) * 18;
+      g.lineStyle(1, col, 0.35 + 0.65 * k).strokeCircle(fx, fy, r); g.fillStyle(col, 0.9).fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 2, 2);
+      if (fin) { g.lineStyle(1, col, 0.5 * k).strokeCircle(fx, fy, r * 0.55); }
+    } else if (!m) this.tellId = -1;
+    // --- overdrive
+    if (this.percent >= 150) {
+      const hot = Math.min(1, (this.percent - 150) / 120), pulse = 0.5 + 0.5 * Math.sin(t * (7 + 5 * hot) + this.uid), cx = this.x, cy = this.y - 2;
+      const col = hot > 0.55 ? 0xff4a2a : hot > 0.2 ? 0xff9a2e : 0xffd23c;
+      g.lineStyle(1, col, 0.3 + 0.2 * pulse + 0.2 * hot); g.strokeEllipse(cx, cy, 24 + 3 * pulse, 40 + 3 * pulse); g.lineStyle(1, col, 0.12 + 0.1 * pulse); g.strokeEllipse(cx, cy, 30 + 5 * pulse, 48 + 5 * pulse);
+      for (let i = 0; i < 4; i++) {                                                                    // sparks orbit and flicker
+        const a = t * (3 + 2 * hot) + i * 1.57 + this.uid, rr = 15 + 3 * Math.sin(t * 9 + i), on = Math.sin(t * 17 + i * 2.3) > -0.2;
+        if (on) g.fillStyle(i % 2 ? 0xffffff : col, 0.9).fillRect(Math.round(cx + Math.cos(a) * rr * 0.9), Math.round(cy + Math.sin(a) * rr * 1.3), 2, i % 2 ? 2 : 1);
+      }
+      if (Math.random() < dt * (3 + 6 * hot)) { const x = cx + (Math.random() - 0.5) * 16, y = cy + 10 - Math.random() * 30; this.zap = { x, y, life: 0.12 }; }
+      if (this.zap) { const z = this.zap; z.life -= dt; if (z.life <= 0) this.zap = null; else { g.lineStyle(1, 0xffffff, 0.9); g.beginPath(); g.moveTo(z.x, z.y); g.lineTo(z.x + (Math.random() - 0.5) * 7, z.y - 4 - Math.random() * 4); g.lineTo(z.x + (Math.random() - 0.5) * 9, z.y - 9 - Math.random() * 4); g.strokePath(); } }
+    }
   }
 
   /** a point in the rig's design space (centre 32, feet row 60) to the world. The old code used the 64 frame's centre; the frame is bigger now, so it goes through the real mapping (item offsets are already in sprite pixels, raw = true) */
@@ -335,7 +372,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.flash > 0) this.setTintFill(0xffffff); else this.clearTint();
     this.setAlpha(this.invuln > 0 && Math.floor(this.invuln * 18) % 2 === 0 ? 0.3 : 1);
     if (this.comboLabel.visible) this.comboLabel.setPosition(Math.round(this.x), Math.round(this.y - 22));
-    this.shieldFx();
+    this.shieldFx(); this.feel(dt);
   }
 
   /** the BUBBLE shield's picture: a ring round the fighter while he guards (it flares when it takes a hit and fades toward red as it wears down) */
@@ -401,11 +438,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** out of the match for a moment (knocked out) */
-  die() { this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
+  die() { if (this.fg) this.fg.clear(); this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
     this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
-  destroy(fromScene) { if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
+  destroy(fromScene) { if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.fg) this.fg.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

@@ -1,0 +1,34 @@
+# Horde mode
+
+Waves of enemies walk and fly in from both sides. Solo or two players on one screen (lobby: pick **HORDE**, then **SOLO** or **CO-OP**; `?bot=horde` / `?bot=horde2` in the address starts one straight away).
+
+## Rules
+- Your damage is the normal percent: the higher it is, the further enemy blows throw you. 3 stocks each. The run ends when every human is out of stocks.
+- A wave ends when everything that was going to spawn is dead. 4 seconds of calm (a little healing) follow, and a pickup drops.
+- Every 5th wave is a mini-boss wave: Goblin King (5), Zombie Brute (10), Queen Hornet (15), then again, tougher.
+- Score = enemy points x a streak multiplier (3 kills in a row = x1.25 ... up to x3), plus a wave bonus. KOs and score are in the HUD; the **best wave** is saved in `localStorage` (`ruckus_horde_solo` / `ruckus_horde_coop`).
+- Pickups: heart (-35% damage), star (POWER: 1.6x damage to enemies for 14s), shield (6s untouchable).
+- Everything you own works on enemies: punches, finishers, dives, the bomb, mines, boomerang, bottle, yo-yo, door, water gun. Perfect parries stun enemies and give the same reward as against a fighter. Enemies blink before they strike: guard or parry.
+- Results screen: **REMATCH** (or R) restarts the run, **BACK TO LOBBY** (or L).
+
+## Files
+| file | what |
+|---|---|
+| `src/horde/enemies.js` | **data**: enemy stats, attacks, bosses, and `waveList(n)` (what spawns in wave n) |
+| `src/horde/Enemy.js` | one enemy: light sprite with its own physics and AI (walk / attack / hurt / die) |
+| `src/horde/Horde.js` | the mode: waves, spawning, melee against enemies, enemy attacks, pickups, score, HUD, best wave |
+| `assets/enemies/*.png/.json` | sprite sheets and their JSON (frame size, rows, per frame delays) |
+| `tools/enemies/` | how the hornet sheet was rigged and packed (`pack_hornet.js`) |
+
+## Adding an enemy (the plan for tomorrow's textures)
+1. Put `name.png` + `name.json` in `assets/enemies/` (same JSON format as the others: `frameWidth`, `frameHeight`, `columns`, `animations: { idle|walk|attack|hurt: { row, frames, delaysMs, loop } }`, sprites facing right).
+2. Add the name to `ENEMY_SHEETS` in `src/horde/enemies.js` and its frame size to `sheetFrame()` in `GameScene.js`, and to the list in `registerEnemyAnims` (`Enemy.js`).
+3. Add an entry to `ENEMY_TYPES` (hp, speed, dmg, box size, `atks` with the frame the hit lands on) and, if it should spawn, a weight in `waveList`.
+4. A new mini-boss is one line in `BOSSES` (a type, a scale and a tint, or its own sheet later).
+
+## Testing checklist
+- Lobby: B (or the arrows) cycles ... P2, **HORDE SOLO**, **HORDE CO-OP**, online. READY starts it; co-op shows two HUDs and uses the 2-player keys / second touch pad.
+- Wave 1 starts after FIGHT!; goblins first, hornets from wave 2, zombies from wave 3. Wave 5 = Goblin King with a boss bar under the HUD.
+- Kill a few: score and KOS go up; hearts / stars / shields drop; walking into one picks it up.
+- Get hit while guarding with the PARRY trait just in time: the enemy is stunned, slow-mo pop, chime.
+- Run out of stocks: GAME OVER, results with WAVE / KOS / SCORE, "NEW BEST WAVE" when you beat it; REMATCH or R starts a fresh run, BACK TO LOBBY or L leaves.

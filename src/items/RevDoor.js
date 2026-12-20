@@ -43,7 +43,7 @@ export class RevDoor {
   }
   hits(f, pad = 0) { const b = f.body, r = this.box(); return b.right > r.x0 - pad && b.left < r.x1 + pad && b.bottom > r.y0 && b.top < r.y1; }
   strike(every, hit) {
-    for (const f of this.scene.fighters) {
+    for (const f of this.scene.targets) {
       if (f === this.owner || f.dead || (this.cd[f.uid] || 0) > this.t || !this.hits(f)) continue;
       this.cd[f.uid] = this.t + every; this.scene.doorHit(this, f, hit);
     }
@@ -67,11 +67,11 @@ export class RevDoor {
       else if (!this.landed) {                                                          // it crashes down: dust, a shake and a shockwave just in front
         this.landed = true; s.sfx.play('land', { x: this.x, vol: 1.5 }); s.cameras.main.shake(200, 0.008);
         for (const sg of [-1, 1]) s.spark(Math.round(this.x + this.facing * 24 + sg * 18), Math.round(this.y + 6), [[214, 196, 164], [255, 255, 255], [246, 220, 138]], 8);
-        this.cd = {}; for (const f of s.fighters) if (f !== o && !f.dead && Math.abs(f.x - (this.x + this.facing * 40)) < 52 && Math.abs(f.body.bottom - (this.y)) < 30) s.doorHit(this, f, { dmg: 22, angle: 1.0, mul: 1.25, dir: this.facing, big: true });
+        this.cd = {}; for (const f of s.targets) if (f !== o && !f.dead && Math.abs(f.x - (this.x + this.facing * 40)) < 52 && Math.abs(f.body.bottom - (this.y)) < 30) s.doorHit(this, f, { dmg: 22, angle: 1.0, mul: 1.25, dir: this.facing, big: true });
       }
       if (this.t >= SLAM_LIFE || (o.dead)) { this.end(); return; }
     } else {                                                                            // trap
-      for (const f of s.fighters) {
+      for (const f of s.targets) {
         if (f === o || f.dead || (this.cd[f.uid] || 0) > this.t) continue;
         if (Math.abs(f.x - this.x) > TRAP_R + 6 || Math.abs(f.body.bottom - (this.y)) > 46) continue;
         this.cd[f.uid] = this.t + 0.22; s.doorHit(this, f, { dmg: 7.5, angle: 0.5, mul: 0.25, dir: Math.sign(f.x - this.x) || this.facing });

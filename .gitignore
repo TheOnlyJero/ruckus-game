@@ -1,3 +1,13 @@
 .DS_Store
 node_modules/
 __pycache__/
+
+# pixel-art working files (previews, stock references, API request dumps) stay out of the repo
+tools/enemies/preview/
+tools/enemies/sf/
+tools/enemies/reference/bee_*.png
+tools/enemies/reference/goblin_b.gif
+tools/enemies/step[1-4]_*.js
+tools/enemies/step[7-9]_*.js
+tools/enemies/check*.js
+tools/enemies/dump*.js

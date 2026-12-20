@@ -170,7 +170,9 @@ export class Match {
   go() {
     const n = this.s.netSession;
     if (n && !this.restarting) n.client.send({ k: 'restart' });
-    if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1); this.s.scene.restart(); }
+    if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1);
+    if (!n && this.s.botRoll) this.s.game.rematchLoad = { bot: this.s.botWhich, roll: this.s.botRoll };      // a rematch: same rules, stage, fighters, traits and cosmetics (the opponent's look is kept)
+    this.s.scene.restart(); }
   toLobby() {
     const n = this.s.netSession;
     if (n && !this.restarting) { if (n.host) n.client.send({ k: 'lobby' }); this.restarting = true; this.leave(); this.s.setSlow(1); n.end(); this.s.scene.start('LobbyScene'); return; }
@@ -189,8 +191,13 @@ export class Match {
     const ex = clamp(f.x, 0, this.W), ey = clamp(f.y, 0, this.H);
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
-    { const fin = this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < this.W / 2 ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
+    { const fin = !this.s.horde && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < this.W / 2 ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
     const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
+    if (this.s.horde) {                                                           // HORDE: it ends when every human is out of stocks, not when one side is left
+      if (alive.length === 0) { this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = this.f.slice().sort((x, y) => (y.stats.dealt || 0) - (x.stats.dealt || 0))[0]; this.f.forEach((o) => { o.locked = true; }); this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver(); }
+      else { this.banner(`P${this.f.indexOf(f) + 1} OUT`, RED, 3, 0.9, 0.3); this.slow(0.35, 0.55); this.s.hitStop(0.12); }
+      return;
+    }
     if (sides.size <= 1) {
       this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = alive[0] || f;
       const s = this.s; if (s.teams) this.winLabel = this.winner.team ? 'ORANGE TEAM WINS' : 'BLUE TEAM WINS';

@@ -1,0 +1,50 @@
+{
+  "frameWidth": 56,
+  "frameHeight": 56,
+  "columns": 8,
+  "rows": 3,
+  "facing": "right",
+  "animations": {
+    "hover": {
+      "row": 0,
+      "frames": 8,
+      "delaysMs": [
+        90,
+        90,
+        90,
+        90,
+        90,
+        90,
+        90,
+        90
+      ],
+      "loop": true
+    },
+    "sting": {
+      "row": 1,
+      "frames": 8,
+      "delaysMs": [
+        110,
+        110,
+        140,
+        50,
+        50,
+        80,
+        90,
+        100
+      ],
+      "loop": false
+    },
+    "hurt": {
+      "row": 2,
+      "frames": 4,
+      "delaysMs": [
+        90,
+        90,
+        90,
+        90
+      ],
+      "loop": false
+    }
+  }
+}

@@ -46,7 +46,7 @@ export class Bottle {
     const s = this.scene, a = s.arena, R = BOTTLE_R;
     this.t += dt; this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
     let hit = null, broke = false;
-    for (const f of s.fighters) {
+    for (const f of s.targets) {
       if (f.dead || f === this.owner || this.t < 0.05) continue;
       const b = f.body;
       if (this.x > b.left - R && this.x < b.right + R && this.y > b.top - R && this.y < b.bottom + R) { hit = f; break; }
@@ -80,7 +80,7 @@ export class FirePatch {
     if (!this.sim || this.tick > 0) return;
     this.tick = PATCH_TICK;
     const gy = this.scene.arena.gy;
-    for (const f of this.scene.fighters) {
+    for (const f of this.scene.targets) {
       if (f === this.owner || f.dead) continue;
       const b = f.body;
       if (b.right > this.x - PATCH_HALF && b.left < this.x + PATCH_HALF && b.bottom > gy - 24) this.scene.burn(f, this);

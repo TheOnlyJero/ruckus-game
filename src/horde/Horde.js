@@ -1,0 +1,298 @@
+import { UNITS } from '../config.js';
+import { pixelText } from '../ui/PixelText.js';
+import { Enemy, registerEnemyAnims } from './Enemy.js';
+import { waveList } from './enemies.js';
+
+const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY = [190, 196, 210], GREEN = [120, 255, 140];
+const BREATHER = 4.2;                       // seconds of calm between two waves
+const KEY = (two) => `ruckus_horde_${two ? 'coop' : 'solo'}`;
+
+// pickups: little pixel icons made once. '.' empty, letters are colours (see ICON_COLS); the outline is added around them.
+const ICONS = {
+  hz_heart: { rows: ['.rr.rr.', 'rwrrrrr', 'rrrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], cols: { r: [255, 74, 90], w: [255, 190, 200] } },
+  hz_star: { rows: ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '..yyy..', '.yy.yy.', '.y...y.'], cols: { y: [255, 214, 70] } },
+  hz_shield: { rows: ['ccccccc', 'cwccccc', 'ccccccc', 'ccccccc', '.ccccc.', '..ccc..', '...c...'], cols: { c: [90, 200, 255], w: [215, 245, 255] } },
+};
+const DROPS = { heart: { icon: 'hz_heart', text: 'HEAL!', col: [255, 110, 120] }, star: { icon: 'hz_star', text: 'POWER!', col: GOLD }, shield: { icon: 'hz_shield', text: 'SHIELD!', col: [120, 215, 255] } };
+
+function makeIcons(scene) {
+  for (const [key, ic] of Object.entries(ICONS)) {
+    if (scene.textures.exists(key)) continue;
+    const h = ic.rows.length, w = ic.rows[0].length, tex = scene.textures.createCanvas(key, w + 2, h + 2), c = tex.getContext();
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && ic.rows[y][x] !== '.';
+    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+      if (on(x, y)) { const col = ic.cols[ic.rows[y][x]]; c.fillStyle = `rgb(${col})`; c.fillRect(x + 1, y + 1, 1, 1); }
+      else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) { c.fillStyle = 'rgb(22,16,26)'; c.fillRect(x + 1, y + 1, 1, 1); }
+    }
+    tex.refresh();
+  }
+}
+
+/** a row of single-glyph images (so a score that changes every second never makes a new texture each time) */
+class Glyphs {
+  constructor(scene, x, y, scale, col, align = 'center', depth = 60) { this.s = scene; this.x = x; this.y = y; this.scale = scale; this.col = col; this.align = align; this.depth = depth; this.pool = []; this.str = null; }
+  set(str) {
+    if (str === this.str) return; this.str = str;
+    const sc = this.scale, adv = 4 * sc, total = str.length * adv - sc, x0 = this.align === 'center' ? Math.round(this.x - total / 2) : this.align === 'right' ? Math.round(this.x - total) : this.x;
+    while (this.pool.length < str.length) this.pool.push(this.s.add.image(0, 0, pixelText(this.s, '0', this.col, sc, 1)).setOrigin(0, 0).setDepth(this.depth));
+    this.pool.forEach((im, i) => { if (i < str.length) im.setVisible(true).setTexture(pixelText(this.s, str[i], this.col, sc, 1)).setPosition(x0 + i * adv, this.y); else im.setVisible(false); });
+  }
+  hide() { this.pool.forEach((im) => im.setVisible(false)); this.str = null; }
+}
+
+/**
+ * HORDE MODE (solo, or two players on the same screen). Waves of enemies walk and fly in from the sides; you hit them with the normal moves, items and finishers.
+ * Everything about the rules is here: the wave list (enemies.js), spawning, the breather between waves, pickups, score, the HUD and the best wave (localStorage).
+ * The fight itself (health = percent, stocks, K.O.s, the results screen) is the normal Match; Match.knockOut ends the run when every human is out of stocks.
+ */
+export class Horde {
+  constructor(scene) {
+    this.s = scene; this.enemies = []; this.drops = []; this.queue = []; this.wave = 0; this.kos = 0; this.score = 0; this.streak = 0; this.streakT = 0; this.state = 'wait'; this.t = 0; this.spawnT = 0; this.cap = 7; this.over = false; this.bossRef = null;
+    this.two = scene.two; this.best = this.load();
+    registerEnemyAnims(scene); makeIcons(scene);
+    this.bars = scene.add.graphics().setDepth(40); this.gfx = scene.add.graphics().setDepth(41);
+    this.buildHud();
+  }
+  load() { try { return JSON.parse(localStorage.getItem(KEY(this.two))) || { wave: 0, score: 0 }; } catch (e) { return { wave: 0, score: 0 }; } }
+  save() { try { const b = this.best; localStorage.setItem(KEY(this.two), JSON.stringify(b)); } catch (e) { /* private mode: no memory */ } }
+  get humans() { return this.s.fighters; }
+
+  // ---------------------------------------------------------------- HUD
+  buildHud() {
+    const s = this.s, W = s.arena.w;
+    this.waveG = new Glyphs(s, W / 2, 6, 3, GOLD, 'center', 60); this.waveG.set('WAVE 1');
+    this.kosG = new Glyphs(s, W / 2 - 4, 27, 2, WHITE, 'right', 60); this.scoreG = new Glyphs(s, W / 2 + 4, 27, 2, GOLD, 'left', 60);
+    this.bestG = new Glyphs(s, W / 2, 41, 1, GREY, 'center', 60);
+    this.bossName = s.add.image(W / 2, 50, pixelText(s, 'BOSS', RED, 2, 1)).setOrigin(0.5, 0).setDepth(61).setVisible(false);
+    this.bossBar = s.add.graphics().setDepth(61);
+    this.refreshHud();
+  }
+  refreshHud() {
+    this.waveG.set(`WAVE ${Math.max(1, this.wave)}`); this.kosG.set(`KOS ${this.kos}`); this.scoreG.set(`${this.score}`);
+    this.bestG.set(this.best.wave ? `BEST WAVE ${this.best.wave}` : 'NO BEST YET');
+  }
+  hudTick() {
+    const b = this.bossRef, g = this.bossBar; g.clear();
+    if (b && !b.dead && !b.dying) {
+      const W = this.s.arena.w, w = 150, x = Math.round(W / 2 - w / 2), y = 64, f = Math.max(0, b.hp / b.hpMax);
+      this.bossName.setVisible(true).setTexture(pixelText(this.s, b.boss.name, RED, 2, 1)).setPosition(W / 2, 52);
+      g.fillStyle(0x16101a, 1).fillRect(x - 1, y - 1, w + 2, 7); g.fillStyle(0x5a1620, 1).fillRect(x, y, w, 5); g.fillStyle(f < 0.4 ? 0xff5a3c : 0xe03040, 1).fillRect(x, y, Math.round(w * f), 5); g.fillStyle(0xffffff, 0.35).fillRect(x, y, Math.round(w * f), 1);
+    } else this.bossName.setVisible(false);
+  }
+
+  // ---------------------------------------------------------------- waves
+  update(dt, rdt) {
+    const s = this.s, m = s.match;
+    this.hudTick();
+    if (this.state === 'wait') { if (m.fighting) { this.state = 'breather'; this.t = 1.0; this.wave = 0; } else return; }
+    // enemies and pickups always move (a K.O. slow-mo is already in dt)
+    const players = this.humans;
+    for (const e of this.enemies) e.update(dt, players);
+    this.separate(dt);
+    this.enemies = this.enemies.filter((e) => { if (e.dead) { e.destroy(); return false; } return true; });
+    if (!m.fighting) { this.drawBars(); return; }
+    this.meleeTick();
+    this.dropsTick(dt, rdt);
+    this.boostTick(dt);
+    this.streakT -= dt; if (this.streakT <= 0) this.streak = 0;
+    if (this.state === 'breather') {
+      this.t -= dt;
+      if (this.t <= 0) this.startWave();
+    } else if (this.state === 'fight') {
+      this.spawnT -= dt;
+      if (this.queue.length && this.spawnT <= 0 && this.alive() < this.cap) { this.spawnNext(); this.spawnT = Math.max(0.35, 1.0 - 0.025 * this.wave) * (0.8 + Math.random() * 0.5); }
+      if (!this.queue.length && this.alive() === 0) this.clearWave();
+    }
+    this.drawBars();
+  }
+  alive() { return this.enemies.filter((e) => !e.dying).length; }
+  startWave() {
+    const s = this.s; this.wave++; this.queue = waveList(this.wave); this.state = 'fight'; this.spawnT = 0.2;
+    this.cap = 6 + Math.min(6, Math.floor(this.wave / 2)) + (this.two ? 2 : 0);
+    const boss = this.queue.find((q) => typeof q === 'object');
+    if (boss) { s.match.banner(`BOSS WAVE ${this.wave}`, RED, 5, 1.1, 0.34); s.sfx.play('bossIn'); s.cameras.main.shake(300, 0.006); }
+    else { s.match.banner(`WAVE ${this.wave}`, GOLD, 6, 0.8, 0.34); s.sfx.play('waveStart'); }
+    this.refreshHud();
+  }
+  clearWave() {
+    const s = this.s; this.state = 'breather'; this.t = BREATHER;
+    const bonus = 100 * this.wave; this.score += bonus; this.bossRef = null;
+    s.match.banner('WAVE CLEAR', GREEN, 4, 1.0, 0.3); s.sfx.play('waveClear');
+    for (const p of this.humans) if (!p.dead) p.percent = Math.max(0, p.percent - 12);          // a breather heals a little
+    const needs = this.humans.some((p) => !p.dead && p.percent > 90);
+    this.dropAt(s.arena.w / 2 + (Math.random() - 0.5) * 120, needs ? 'heart' : this.pickKind());
+    if (this.wave % 3 === 0) this.dropAt(s.arena.w / 2 + (Math.random() - 0.5) * 160, this.pickKind());
+    for (const p of this.humans) if (p.dead && p.stocks > 0) { /* respawns on its own */ }
+    this.refreshHud();
+  }
+  pickKind() { const r = Math.random(); return r < 0.4 ? 'heart' : r < 0.75 ? 'star' : 'shield'; }
+
+  spawnNext() {
+    const q = this.queue.shift(), s = this.s, W = s.arena.w, gy = s.arena.gy, side = Math.random() < 0.5 ? -1 : 1;
+    const x = side < 0 ? -22 : W + 22;
+    if (typeof q === 'object') {
+      const e = new Enemy(s, q.boss.type, side < 0 ? -50 : W + 50, q.boss.type === 'hornet' ? 60 : gy, { wave: this.wave, boss: q.boss, tier: q.tier });
+      this.enemies.push(e); this.bossRef = e; s.match.banner(q.boss.name, RED, 3, 1.0, 0.5); return;
+    }
+    this.enemies.push(new Enemy(s, q, x, q === 'hornet' ? 24 + Math.random() * 50 : gy, { wave: this.wave }));
+  }
+  summon(type, n, from) {
+    for (let i = 0; i < n; i++) { const e = new Enemy(this.s, type, from.x + (i ? 26 : -26), type === 'hornet' ? Math.max(30, from.y - 40) : this.s.arena.gy, { wave: this.wave }); this.enemies.push(e); }
+    this.s.spark(Math.round(from.x), Math.round(from.y - 20), [[255, 255, 255], [255, 120, 80]], 10); this.s.sfx.play('tell', { x: from.x, vol: 0.9, rate: 0.7 });
+  }
+  /** keep the crowd from stacking on one pixel */
+  separate(dt) {
+    const L = this.enemies;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j]; if (a.dying || b.dying || a.d.fly !== b.d.fly) continue;
+      const min = (a.w + b.w) * 0.45, dx = b.x - a.x; if (Math.abs(dx) >= min || Math.abs(a.y - b.y) > 24) continue;
+      const push = (min - Math.abs(dx)) * Math.min(1, dt * 6) * 0.5, d = Math.sign(dx) || (i % 2 ? 1 : -1);
+      a.x -= d * push; b.x += d * push;
+    }
+  }
+
+  // ---------------------------------------------------------------- the player hits enemies
+  meleeTick() {
+    const s = this.s;
+    for (const p of this.humans) {
+      if (p.dead) continue; const hb = p.hitbox(); if (!hb) continue;
+      for (const e of this.enemies) {
+        if (e.dying) continue; const b = e.body;
+        if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) continue;
+        if (e.hitBy[p.uid] === p.moveId) continue; e.hitBy[p.uid] = p.moveId;
+        this.playerHit(p, e, hb);
+      }
+    }
+  }
+  playerHit(p, e, hb) {
+    const s = this.s, m = p.move, dir = p.facing, mul = p.combo.damageMul, counter = p.counterT > 0 && !m.grab && !m.special, dmg = m.dmg * mul * p.stat.power * (counter ? 1.5 : 1);
+    const wasPct = e.pctLost;
+    const res = e.receive({ id: p.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: p, melee: true });
+    if (res === 'none') return;
+    if (counter) { p.counterT = 0; s.popText(p.x, p.y - 34, 'COUNTER!', [255, 110, 90]); }
+    p.combo.landed(); p.stats.hits++; p.stats.dealt += dmg; p.stats.maxCombo = Math.max(p.stats.maxCombo, p.combo.count);
+    const px = Math.round(dir > 0 ? e.body.left : e.body.right), py = Math.round(hb.y + hb.h / 2), big = m.fx === 'big' || p.combo.count >= 4;
+    s.fx(big ? 'big' : m.fx, px, py, dir);
+    if (m.dive) { p.setVelocityY(-230 * UNITS); p.endActive(); }
+    s.spark(px, py, [[255, 226, 96], [255, 150, 50]], 3 + Math.min(4, p.combo.count));
+    const heavy = Math.min(1, p.combo.count / 6 + wasPct / 220 + (m.fx === 'big' ? 0.35 : 0) + (m.shake ? 0.3 : 0));
+    s.hitStop(0.03 + 0.06 * heavy); s.cameras.main.shake(70 + 80 * heavy, 0.0015 + 0.005 * heavy); s.sfx.hit(m, { x: px, heavy, combo: p.combo.count });
+    const fin = p.isFinisherMove(m);
+    if (fin || (p.isHeavyMove(m) && heavy > 0.4)) s.critBurst(px, py, dir, fin);
+    if (m.crit) s.spark(px, py, [[255, 226, 96], [255, 255, 255], [63, 209, 198]], 12);
+  }
+
+  // ---------------------------------------------------------------- enemies hit the players
+  enemyStrike(en, def) {
+    const reach = def.reach * (en.boss ? en.boss.reach : 1), dir = en.facing, y0 = en.y - en.h, y1 = en.y, slam = en.boss && en.boss.slam;
+    let x0 = dir > 0 ? en.x - 6 : en.x - reach, x1 = dir > 0 ? en.x + reach : en.x + 6;
+    if (slam) { x0 = en.x - reach * 1.5; x1 = en.x + reach * 1.5; this.s.vfx('wave', Math.round(en.x), Math.round(en.y), 1, 2, 0); this.s.cameras.main.shake(240, 0.009); this.s.sfx.play('land', { x: en.x, vol: 1.4 }); }
+    else if (en.boss) this.s.sfx.play('whooshLow', { x: en.x, vol: 1 });
+    else this.s.sfx.play('whoosh', { x: en.x, rate: 0.8, vol: 0.7 });
+    for (const p of this.humans) {
+      if (p.dead) continue; const b = p.body;
+      if (x0 > b.right || x1 < b.left || y0 > b.bottom || y1 < b.top) continue;
+      if (slam && Math.abs(b.bottom - this.s.arena.gy) > 14) continue;                    // the brute's shockwave runs along the floor: jump it
+      this.hurtPlayer(en, p, def, Math.sign(p.x - en.x) || dir);
+    }
+  }
+  /** a diving hornet: touching a fighter is the hit */
+  enemyTouch(en, dmgMul) {
+    for (const p of this.humans) {
+      if (p.dead) continue; const b = p.body, e = en.body;
+      if (e.left - 3 > b.right || e.right + 3 < b.left || e.top - 3 > b.bottom || e.bottom + 3 < b.top) continue;
+      this.hurtPlayer(en, p, { dmg: dmgMul }, Math.sign(p.x - en.x) || en.facing); return true;
+    }
+    return false;
+  }
+  hurtPlayer(en, p, def, dir) {
+    const s = this.s, dmg = en.d.dmg * en.dmgMul * (def.dmg || 1);
+    const res = p.receive({ id: ++s.bombId + 9000, dmg, dir, knock: { angle: 0.55, mul: en.d.knock * (en.boss ? 1.2 : 1) }, reaction: 'back', src: en, melee: true });
+    const px = Math.round(p.x - dir * 6), py = Math.round(p.y - 12);
+    if (res === 'hit') {
+      en.stats.hits++; en.stats.dealt += dmg; s.spark(px, py, [[255, 90, 70], [255, 226, 96]], 6); s.fx(en.boss ? 'big' : 'small', px, py, dir); s.hitStop(0.05); s.cameras.main.shake(100, 0.004 + (en.boss ? 0.004 : 0)); s.sfx.play(en.boss ? 'hitBig' : 'hitMed', { x: px });
+      this.streak = 0;
+    } else if (res === 'blocked') { s.fx('block', px, py, dir); s.sfx.play('block', { x: px }); en.vx = -dir * 70; en.cd += 0.35; }
+    else if (res === 'parried') this.parryEnemy(en, p, dir, px, py);
+  }
+  /** a perfect parry on an enemy's blow: it is thrown back and left stunned, you counter with an uppercut (same reward as against a fighter) */
+  parryEnemy(en, p, dir, px, py) {
+    const s = this.s, mv = p.set.upkick;
+    en.hitBy[p.uid] = -1;
+    en.receive({ id: -1, dmg: 14 * (p.hordePower || 1), dir: -dir, knock: { angle: 0.62, mul: 2.2 }, src: p, melee: true });
+    if (!en.dying) { en.state = 'hurt'; en.stunT = Math.max(en.stunT, en.boss ? 0.9 : 1.3); en.atk = null; en.play(en.d.hurt, true); }
+    p.stats.hits++; p.stats.dealt += 14;
+    if (mv) { p.move = mv; p.moveT = 0; p.moveSpeed = 1.5; p.moveId++; p.hitBuf = 0; p.lunged = true; p.guarding = false; en.hitBy[p.uid] = p.moveId; }
+    p.parryOpen = 0; p.invuln = Math.max(p.invuln, 0.5); p.flash = 0.18;
+    s.fx('big', px, py, dir); s.spark(px, py, [[255, 255, 255], [90, 240, 255], [255, 226, 96]], 14);
+    s.hitStop(0.18); s.cameras.main.shake(220, 0.011); s.sfx.play('block', { x: px, vol: 1.3 }); s.sfx.play('parryChime', { x: px, vol: 1.2 });
+    s.match.flash(0.5, 0.16, 0xcff6ff); s.vfx('ring', px, py, dir, 44, 2); s.vfx('ring', px, py, dir, 26, 0); s.match.slow(0.3, 0.34); s.parryPop(p.x, p.y - 30);
+  }
+
+  // ---------------------------------------------------------------- kills, score, pickups
+  onKill(en, src) {
+    const s = this.s; this.kos++; this.streak++; this.streakT = 4;
+    const mult = 1 + 0.25 * Math.min(8, Math.floor(this.streak / 3)), pts = Math.round(en.pts * mult * (en.ringOut ? 1.5 : 1)); this.score += pts;
+    const x = Math.round(en.x), y = Math.round(en.y - en.h / 2);
+    s.sfx.play('enemyDie', { x }); s.spark(x, y, en.boss ? [[255, 255, 255], [255, 210, 60], [255, 90, 60]] : [[255, 255, 255], [255, 226, 96], [200, 80, 60]], en.boss ? 30 : 10);
+    s.popText(x, y - 14, String(pts), GOLD);
+    if (src && src.stats) src.stats.dealt = src.stats.dealt || 0;
+    if (en.boss) {
+      s.match.banner('BOSS DOWN!', GOLD, 5, 1.0, 0.34); s.match.flash(0.7, 0.25); s.match.slow(0.25, 0.9); s.cameras.main.shake(400, 0.012); s.hitStop(0.15);
+      this.dropAt(x - 14, 'heart'); this.dropAt(x + 14, Math.random() < 0.5 ? 'star' : 'shield'); this.score += 100;
+    } else if (Math.random() < (en.type === 'zombie' ? 0.16 : 0.07)) this.dropAt(x, this.pickKind());
+    this.refreshHud();
+  }
+  dropAt(x, kind) {
+    const s = this.s, d = DROPS[kind], img = s.add.image(Math.round(x), Math.round(s.arena.gy - 60), d.icon).setScale(2).setDepth(30);
+    this.drops.push({ img, kind, x, y: s.arena.gy - 60, vy: -80, t: 0, life: 14 });
+  }
+  dropsTick(dt, rdt) {
+    const gy = this.s.arena.gy;
+    for (const d of this.drops) {
+      d.t += rdt; d.life -= rdt; d.vy += 420 * dt; d.y += d.vy * dt; if (d.y > gy - 12) { d.y = gy - 12; d.vy = d.vy > 60 ? -d.vy * 0.35 : 0; }
+      const bob = d.vy === 0 ? Math.sin(d.t * 5) * 2 : 0; d.img.setPosition(Math.round(d.x), Math.round(d.y + bob)); d.img.setAlpha(d.life < 3 ? (Math.floor(d.life * 8) % 2 ? 0.35 : 1) : 1);
+      for (const p of this.humans) {
+        if (p.dead || d.taken) continue; const b = p.body;
+        if (d.x > b.left - 8 && d.x < b.right + 8 && d.y > b.top - 8 && d.y < b.bottom + 8) { d.taken = true; this.collect(p, d.kind); }
+      }
+    }
+    this.drops = this.drops.filter((d) => { if (d.taken || d.life <= 0) { d.img.destroy(); return false; } return true; });
+  }
+  collect(p, kind) {
+    const s = this.s, d = DROPS[kind];
+    if (kind === 'heart') p.percent = Math.max(0, p.percent - 35);
+    else if (kind === 'star') { p.hordePower = 1.6; p.powerT = 14; }
+    else if (kind === 'shield') p.invuln = Math.max(p.invuln, 6);
+    s.sfx.play('pickup', { x: p.x }); s.popText(p.x, p.y - 34, d.text, d.col); s.spark(Math.round(p.x), Math.round(p.y - 10), [[255, 255, 255], d.col], 10);
+  }
+  /** the POWER boost: a gold ring while it lasts */
+  boostTick(dt) {
+    const g = this.gfx; g.clear(); const t = this.s.time.now / 1000;
+    for (const p of this.humans) {
+      if (p.powerT > 0) {
+        p.powerT -= dt; if (p.powerT <= 0) p.hordePower = 1;
+        if (!p.dead && (p.powerT > 3 || Math.floor(p.powerT * 6) % 2)) { g.lineStyle(1, 0xffd23c, 0.55 + 0.25 * Math.sin(t * 10)); g.strokeEllipse(p.x, p.y + 2, 30, 46); g.fillStyle(0xffd23c, 0.9).fillRect(Math.round(p.x + Math.cos(t * 6) * 15), Math.round(p.y - 8 + Math.sin(t * 6) * 22), 2, 2); }
+      }
+    }
+  }
+  drawBars() {
+    const g = this.bars; g.clear();
+    for (const e of this.enemies) {
+      if (e.dying || e.boss || e.hp >= e.hpMax) continue;
+      const w = 16, x = Math.round(e.x - w / 2), y = Math.round(e.y - e.h - 5), f = Math.max(0, e.hp / e.hpMax);
+      g.fillStyle(0x16101a, 0.9).fillRect(x - 1, y - 1, w + 2, 4); g.fillStyle(f < 0.35 ? 0xff5a3c : 0x6be36b, 1).fillRect(x, y, Math.round(w * f), 2);
+    }
+  }
+
+  // ---------------------------------------------------------------- the end
+  /** every human is out of stocks (called by Match.knockOut): fill in the results screen and remember the best run */
+  onOver() {
+    if (this.over) return; this.over = true;
+    const m = this.s.match, wave = Math.max(1, this.wave), newBest = wave > this.best.wave || (wave === this.best.wave && this.score > this.best.score);
+    if (newBest) { this.best = { wave, score: this.score }; this.save(); }
+    m.titleText = 'HORDE'; m.rankText = String(wave); m.winLabel = newBest ? `NEW BEST WAVE ${wave}` : `BEST WAVE ${this.best.wave}`;
+    m.statLines = [`WAVE ${wave}`, `KOS ${this.kos}`, `SCORE ${this.score}`];
+    this.queue = []; this.bossRef = null;
+  }
+}

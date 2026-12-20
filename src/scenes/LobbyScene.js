@@ -36,7 +36,7 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const game = this.game;
     if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
-    this.st = game.settings; this.two = this.st.bot === 'p2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.traits = [savedTraits(1), savedTraits(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
+    this.st = game.settings; this.two = this.st.bot === 'p2' || this.st.bot === 'horde2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.traits = [savedTraits(1), savedTraits(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
@@ -187,7 +187,7 @@ export class LobbyScene extends Phaser.Scene {
   buildPlayPanel() {
     const x = M, w = THUMB_W + 8, h = 90, y = this.H - M - h;
     this.panel(x, y, w, h);
-    this.label(x + 9, y + 5, 'VERSUS', GOLD);
+    this.modeLbl = this.label(x + 9, y + 5, 'VERSUS', GOLD);
     this.arrow(x + 5, y + 19, '<', () => this.setBot(-1));
     this.arrow(x + w - 21, y + 19, '>', () => this.setBot(1));
     this.botName = this.label(x + w / 2, y + 27, 'NORMAL', WHITE, 2, 0, 0.5, 0.5);
@@ -264,7 +264,9 @@ export class LobbyScene extends Phaser.Scene {
     if (this.textures.exists(key)) { this.thumb.setTexture(key).setVisible(true); this.thumbBlank.setVisible(false); } else { this.thumb.setVisible(false); this.thumbBlank.setVisible(true); }
     this.mapName.setTexture(pixelText(this, m.name, WHITE, 2, 0));
     this.readyLbl.setTexture(this.st.bot === 'online' ? pixelText(this, 'ONLINE', DARK, 3, 0) : pixelText(this, 'READY', DARK, 4, 0));
-    const botTxt = this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot.toUpperCase(), botCol = this.st.bot === 'p2' || this.st.bot === 'online' ? GOLD : WHITE;
+    const hz = this.st.bot === 'horde' || this.st.bot === 'horde2';
+    this.modeLbl.setTexture(pixelText(this, hz ? 'HORDE' : 'VERSUS', GOLD, 2, 2));
+    const botTxt = this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot === 'horde' ? 'SOLO' : this.st.bot === 'horde2' ? 'CO-OP' : this.st.bot.toUpperCase(), botCol = this.st.bot === 'p2' || this.st.bot === 'online' || hz ? GOLD : WHITE;
     let botKey = pixelText(this, botTxt, botCol, 2, 0);
     if (this.textures.get(botKey).getSourceImage().width > THUMB_W + 8 - 46) botKey = pixelText(this, botTxt, botCol, 1, 0);      // too wide for the space between the arrows: smaller letters
     this.botName.setTexture(botKey);
@@ -306,7 +308,7 @@ export class LobbyScene extends Phaser.Scene {
   setBot(d) {
     const was = this.two, i = (BOTS.indexOf(this.st.bot) + d + BOTS.length) % BOTS.length;
     this.st.bot = BOTS[i]; saveSettings(this.st); this.sfx.play('color');
-    if ((this.st.bot === 'p2') !== was) this.scene.restart(); else this.refresh();      // one fighter or two: lay the lobby out again
+    if ((this.st.bot === 'p2' || this.st.bot === 'horde2') !== was) this.scene.restart(); else this.refresh();      // one fighter or two: lay the lobby out again
   }
   pick(i) { if (!this.two || i === this.ed) return; this.ed = i; this.refresh(); this.sfx.play('color'); }
   setSkin(i) {

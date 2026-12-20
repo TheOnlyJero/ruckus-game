@@ -62,7 +62,7 @@ export class YoYo {
   touching(f, r = YO_R) { const b = f.body; return this.x > b.left - r && this.x < b.right + r && this.y > b.top - r && this.y < b.bottom + r; }
   /** hurt whoever it touches, each fighter at most once per `every` seconds */
   strike(every, hit) {
-    for (const f of this.scene.fighters) {
+    for (const f of this.scene.targets) {
       if (f === this.owner || f.dead || (this.cd[f.uid] || 0) > this.t || !this.touching(f)) continue;
       this.cd[f.uid] = this.t + every; this.scene.yoHit(this, f, hit);
     }

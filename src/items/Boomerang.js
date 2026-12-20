@@ -44,7 +44,7 @@ export class Boomerang {
     }
     if (this.x < -140 || this.x > a.w + 140 || this.y < -160 || this.y > a.h + 160 || this.t > MAX_LIFE) { this.end(false); return; }
     const pass = this.t < OUT ? 0 : 1;
-    for (const f of s.fighters) {
+    for (const f of s.targets) {
       if (f === o || f.dead || this.hits[f.uid] === pass + 1) continue;
       const b = f.body;
       if (this.x > b.left - R && this.x < b.right + R && this.y > b.top - R && this.y < b.bottom + R) { this.hits[f.uid] = pass + 1; s.boomHit(this, f, pass); }

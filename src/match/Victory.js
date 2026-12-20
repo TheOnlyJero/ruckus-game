@@ -88,14 +88,14 @@ export class Victory {
     this.banner = [
       add(scene.add.image(bx, by, 'vic_banner').setOrigin(0, 0).setDepth(D + 20)),
       add(scene.add.image(ringX, by + BH / 2, 'vic_ring').setDepth(D + 21)),
-      add(scene.add.image(ringX, by + BH / 2 + 1, pixelText(scene, '1', WHITE, 7, 2)).setDepth(D + 22)),
-      add(scene.add.image(bx + 30 + 80, by + 14, pixelText(scene, 'CHAMPION', WHITE, 3, 2)).setDepth(D + 22)),
+      add(scene.add.image(ringX, by + BH / 2 + 1, pixelText(scene, match.rankText || '1', WHITE, match.rankText && match.rankText.length > 1 ? 5 : 7, 2)).setDepth(D + 22)),
+      add(scene.add.image(bx + 30 + 80, by + 14, pixelText(scene, match.titleText || 'CHAMPION', WHITE, 3, 2)).setDepth(D + 22)),
       add(scene.add.image(bx + 30 + 80, by + 31, pixelText(scene, (match.winLabel || `${winner.fname} WINS`), [255, 226, 96], 2, 0)).setDepth(D + 22)),
     ];
     this.banner.forEach((o, i) => { o.setAlpha(0); scene.tweens.add({ targets: o, alpha: 1, scale: { from: 1.7, to: 1 }, delay: 350 + i * 40, duration: 220, ease: 'Quad.easeOut' }); });
 
     // --- stats box (bottom left) ---
-    const st = winner.stats, lines = [`HITS ${st.hits}`, `BEST COMBO ${st.maxCombo}`, `DAMAGE ${Math.round(st.dealt)}`];
+    const st = winner.stats, lines = match.statLines || [`HITS ${st.hits}`, `BEST COMBO ${st.maxCombo}`, `DAMAGE ${Math.round(st.dealt)}`];
     add(scene.add.rectangle(8, H - 54, 110, 46, 0x120a30, 0.72).setOrigin(0, 0).setDepth(D + 20));
     add(scene.add.rectangle(8, H - 54, 3, 46, 0xffe45a).setOrigin(0, 0).setDepth(D + 21));
     lines.forEach((l, i) => add(scene.add.image(17, H - 49 + i * 13, pixelText(scene, l, WHITE, 2, 0)).setOrigin(0, 0).setDepth(D + 22)));

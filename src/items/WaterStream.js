@@ -68,7 +68,7 @@ export class WaterStream {
       else { this.t += dt; if (this.t >= MAX || (this.t >= MIN && !o.specialHeld)) this.end(); }
     }
     if (o && !o.dead) this.follow();
-    this.step(dt, !this.ending, s.fighters);
+    this.step(dt, !this.ending, s.targets);
     this.tick -= dt;
     if (this.tick <= 0) {
       this.tick = TICK;
@@ -78,6 +78,6 @@ export class WaterStream {
     this.look();
     if (this.ending && !this.drops.length) { this.dead = true; }
   }
-  view(dt) { this.t += dt; this.follow(); this.ending = this.aux === 0; this.step(dt, !this.ending, this.scene.fighters); this.struck.clear(); this.look(); }
+  view(dt) { this.t += dt; this.follow(); this.ending = this.aux === 0; this.step(dt, !this.ending, this.scene.targets); this.struck.clear(); this.look(); }
   destroy() { this.dead = true; const o = this.owner; if (o && o.tether === this) o.tether = null; this.g.destroy(); }
 }

@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "27b2e30049",
+ "version": "09537655c3",
  "files": [
   "index.html",
   "style.css",
@@ -39,6 +39,9 @@ self.PRECACHE = {
   "src/cosmetics/hats.js",
   "src/entities/Fighter.js",
   "src/fx/Effects.js",
+  "src/horde/Enemy.js",
+  "src/horde/Horde.js",
+  "src/horde/enemies.js",
   "src/input/KeyboardControls.js",
   "src/input/TouchControls.js",
   "src/input/device.js",
@@ -57,6 +60,7 @@ self.PRECACHE = {
   "src/levels/arena.js",
   "src/levels/clouds.js",
   "src/levels/desert.js",
+  "src/levels/extend.js",
   "src/levels/scorched.js",
   "src/main.js",
   "src/match/Match.js",
@@ -91,6 +95,12 @@ self.PRECACHE = {
   "assets/cosmetics/hats/tophat.png",
   "assets/cosmetics/hats/viking.png",
   "assets/cosmetics/hats/wizard.png",
+  "assets/enemies/goblin.json",
+  "assets/enemies/goblin.png",
+  "assets/enemies/hornet.json",
+  "assets/enemies/hornet.png",
+  "assets/enemies/zombie.json",
+  "assets/enemies/zombie.png",
   "assets/fx/bomb_blast.png",
   "assets/fx/bomb_blast_small.png",
   "assets/fx/bomb_pillar.png",
