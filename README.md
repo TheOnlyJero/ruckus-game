@@ -43,7 +43,7 @@ Small steps, always playable, mobile and PC both, no systems before they are nee
 The game is 480x270 and is scaled only by whole numbers of SCREEN pixels (on a 3x phone that is 1.33 CSS px per game pixel), so every pixel is the same size. Never scale sprites by fractions. Place everything on whole pixels.
 
 ## Horde mode and game feel (new)
-- **Horde** (lobby: HORDE > SOLO / CO-OP): endless waves of hornets, goblins and zombies with a mini-boss every 5th wave. See [docs/HORDE.md](docs/HORDE.md).
+- **Horde** (lobby: HORDE > SOLO / CO-OP): endless waves of hornets, goblins, zombies, spiders, slimes, paper planes, eyeballs, bombers, golems and ghosts with a mini-boss every 5th wave. See [docs/HORDE.md](docs/HORDE.md).
 - **Extended stages**: Chamber tiles continue 576px past every edge; Desert and Scorched are mirrored sideways and carried up and down (`src/levels/extend.js`), so a killcam or a pan past the blast zone never shows the plain background colour.
 - **150%+ overdrive**: a pulsing aura with orbiting sparks on the fighter, and faint sparks crawling up the screen edges that grow with the highest percent.
 - **Critical sparks**: finishers (every 5th hit) and heavy hits burst with a ring, a star of sparks and a crack of sound.

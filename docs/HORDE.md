@@ -32,3 +32,16 @@ Waves of enemies walk and fly in from both sides. Solo or two players on one scr
 - Kill a few: score and KOS go up; hearts / stars / shields drop; walking into one picks it up.
 - Get hit while guarding with the PARRY trait just in time: the enemy is stunned, slow-mo pop, chime.
 - Run out of stocks: GAME OVER, results with WAVE / KOS / SCORE, "NEW BEST WAVE" when you beat it; REMATCH or R starts a fresh run, BACK TO LOBBY or L leaves.
+
+## New enemies (waves unlock in order)
+| Enemy | From wave | Telegraph / notes |
+|---|---|---|
+| Small Spider (packs of 3-5) | 2 | crouch, hop-bite; may crawl on the ceiling on closed stages |
+| Slime | 2 | hops at you; splits into 2 tiny slimes on KO |
+| Paper Airplane | 3 | 0.4 s wobble at the edge, then flies fast; **parry reflects it** and it hurts enemies |
+| Angry Eyeball | 5 | 0.5 s flash, slow laser (parry reflects) |
+| Bomber | 6 | carries the real bomb item and throws it; explosions hurt players AND enemies |
+| Big Spider | 6 | stalk, 0.45 s crouch, pounce; web spit slows you |
+| Ghost | 7 | faint drift, solidifies 0.4 s, swipes, fades away |
+| Golem | 8 | super armor, 0.7 s smash wind-up, 0.8 s recover |
+| BIG EYE (boss, wave 10) | boss | tracking laser, summons, parryable anger dash, 1 s dizzy after each |

@@ -119,7 +119,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     } else {
       // --- horizontal: eased toward the target speed, never snapped ---
       const busy = this.move && onGround ? 0.3 : this.guarding && onGround ? COMBAT.guardMove : 1;
-      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed;
+      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed * (this.webT > 0 ? 0.45 : 1);      // (WEBBED by a big spider: slow)
       this.carryT = Math.max(0, (this.carryT || 0) - dt);
       if (this.carryT > 0 && Math.sign(moveX) === Math.sign(this.carryV) && Math.abs(moveX) > 0.05) target = Math.sign(moveX) * Math.max(Math.abs(target), Math.abs(this.carryV));      // the speed of the turn is kept for a moment, not eased back down to a walk
       this.runT = Math.max(0, (this.runT || 0) - dt);

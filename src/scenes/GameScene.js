@@ -61,7 +61,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** the frame size of an enemy sheet (the hand-made JSONs next to the PNGs say it too; these numbers are checked against them when the Horde starts) */
-  sheetFrame(k) { return { zombie: { frameWidth: 64, frameHeight: 64 }, goblin: { frameWidth: 32, frameHeight: 32 }, hornet: { frameWidth: 56, frameHeight: 56 } }[k]; }
+  sheetFrame(k) { return { zombie: { frameWidth: 64, frameHeight: 64 }, goblin: { frameWidth: 32, frameHeight: 32 }, hornet: { frameWidth: 56, frameHeight: 56 }, plane: { frameWidth: 40, frameHeight: 31 }, eye: { frameWidth: 64, frameHeight: 65 }, eye_boss: { frameWidth: 112, frameHeight: 113 }, spider_s: { frameWidth: 62, frameHeight: 54 }, spider_l: { frameWidth: 96, frameHeight: 79 }, slime: { frameWidth: 60, frameHeight: 64 }, bomber: { frameWidth: 54, frameHeight: 74 }, golem: { frameWidth: 173, frameHeight: 152 }, ghost: { frameWidth: 80, frameHeight: 82 } }[k]; }
   /** everything a hit can land on: the fighters, and in the Horde the enemies too (bombs, boomerangs, the yo-yo... all go through this) */
   get targets() { return this.horde ? this.fighters.concat(this.horde.enemies) : this.fighters; }
 

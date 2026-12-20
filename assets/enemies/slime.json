@@ -1,0 +1,61 @@
+{
+ "frameWidth": 60,
+ "frameHeight": 64,
+ "columns": 8,
+ "rows": 4,
+ "facing": "right",
+ "animations": {
+  "idle": {
+   "row": 0,
+   "frames": 6,
+   "delaysMs": [
+    140,
+    140,
+    140,
+    140,
+    140,
+    140
+   ],
+   "loop": true
+  },
+  "move": {
+   "row": 1,
+   "frames": 8,
+   "delaysMs": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "loop": true
+  },
+  "attack": {
+   "row": 2,
+   "frames": 6,
+   "delaysMs": [
+    130,
+    110,
+    60,
+    60,
+    100,
+    130
+   ],
+   "loop": false
+  },
+  "hurt": {
+   "row": 3,
+   "frames": 4,
+   "delaysMs": [
+    90,
+    100,
+    100,
+    100
+   ],
+   "loop": false
+  }
+ }
+}
