@@ -1,5 +1,6 @@
 import { TOUCH, UI_CSS_PX } from '../config.js';
 import { prefs, savePrefs } from '../menu/prefs.js';
+import { isPC } from './device.js';
 
 /**
  * On-screen controls on their OWN layer: a transparent canvas laid over the game.
@@ -32,6 +33,7 @@ export class TouchControls {
   constructor() {
     this.pads = [new Pad()];          // pads[0] = player 1 (this object also reads as player 1); in local 2-player pads[1] = player 2, at the top of the screen
     this.two = false;
+    this.pc = isPC();      // on a computer there are no touch buttons at all: keyboard and mouse (src/input/KeyboardControls.js)
     this.ready = false; this.onTap = null; this.shown = true;     // onTap(fx, fy): while set, a touch is just a tap on the screen (menus), fractions of the screen
 
     const c = this.canvas = document.createElement('canvas');
@@ -119,7 +121,7 @@ export class TouchControls {
   pt(e) { return { x: Math.round(e.clientX * this.dpr), y: Math.round(e.clientY * this.dpr) }; }
 
   /** hide / show the on-screen controls (they stay able to catch taps) */
-  show(v) { this.shown = v; this.draw(); }
+  show(v) { this.shown = v && !this.pc; this.draw(); }
 
   /** the button editor (pause menu > EDIT BUTTONS): drag the stick and the four buttons where your thumbs like them. Saved when you let go. */
   setEdit(v) { this.edit = v; this.dragKey = null; this.releaseAll(); this.draw(); }
@@ -139,6 +141,7 @@ export class TouchControls {
 
   onDown(e) {
     if (this.edit) { this.editDown(e); return; }
+    if (this.pc && !this.onTap) return;      // (a mouse click in the match is a hit, read by the keyboard controls)
     if (this.onTap) {                                        // a tap on the screen (menus): as a fraction of the GAME's canvas, which is smaller than the window when the arena has bars
       const g = document.querySelector('#game canvas'), r = g ? g.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
       this.onTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); return;
@@ -207,7 +210,7 @@ export class TouchControls {
   draw() {
     if (!this.ready) return;
     const c = this.ctx; c.imageSmoothingEnabled = false; c.clearRect(0, 0, this.W, this.H);
-    if (!this.shown && !this.edit) return;
+    if (this.pc || (!this.shown && !this.edit)) return;
     for (const p of this.pads) {
       const on = p.stickId !== null;
       this.put(this.img.base, 24, 24, p.origin.x, p.origin.y, on ? 0.9 : 0.55);

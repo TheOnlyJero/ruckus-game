@@ -1,4 +1,6 @@
 import { prefs, savePrefs } from './prefs.js';
+import { isPC } from '../input/device.js';
+import { ACTIONS, binds, setBind, resetBinds, bindName } from '../input/KeyboardControls.js';
 
 const CSS = `
 #pausebtn{position:fixed;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;z-index:20;border:0;border-radius:6px;background:rgba(20,18,36,.55);color:#fff;font:bold 16px monospace;letter-spacing:1px;cursor:pointer;opacity:.55;display:none}
@@ -107,7 +109,7 @@ export class PauseMenu {
       const g = add(box, 'div', 'main');
       btn(g, 'RESUME', () => this.close(), 'hot');
       btn(g, 'SETTINGS', () => this.go('settings'));
-      btn(g, 'MOVE BUTTONS', () => this.edit());
+      if (!isPC()) btn(g, 'MOVE BUTTONS', () => this.edit());
       btn(g, this.confirm ? 'TAP AGAIN TO QUIT' : 'QUIT TO LOBBY', () => { if (!this.confirm) { this.confirm = true; this.render(); return; } this.close(true); this.scene.quitMatch(); }, 'bad');
       return;
     }
@@ -124,7 +126,13 @@ export class PauseMenu {
       const l = add(b, 'span', 'l', label); add(l, 'small', '', hint); add(b, 'b', on ? 'v on' : 'v', value);
       if (!dis) b.addEventListener('click', () => { fn(); b.blur(); });
     };
-    if (this.tab === 0) {
+    if (this.tab === 0 && isPC()) {      // on a computer: the keys and mouse buttons, each one rebindable (click a row, then press the key or mouse button you want)
+      for (const [a, name] of ACTIONS) {
+        const waiting = this.capturing === a;
+        row(name, a === 'left' || a === 'right' || a === 'up' || a === 'down' ? 'THE ARROW KEYS WORK TOO' : 'CLICK, THEN PRESS A KEY OR MOUSE BUTTON', waiting ? 'PRESS...' : bindName(binds[a]), () => this.capture(a), { on: waiting });
+      }
+      row('RESET CONTROLS', 'BACK TO THE STANDARD KEYS', 'RESET', () => { resetBinds(); this.render(); });
+    } else if (this.tab === 0) {
       row('LEFT-HANDED', 'MIRROR THE CONTROLS', prefs.left ? 'ON' : 'OFF', () => { prefs.left = !prefs.left; prefs.offs = {}; savePrefs(); if (t) t.layout(); this.render(); }, { on: prefs.left });
       row('BUTTON SIZE', 'HOW BIG THE TOUCH BUTTONS ARE', `${Math.round((prefs.size || 1) * 100)}%`, () => { prefs.size = cycle(SIZES, SIZES.includes(prefs.size) ? prefs.size : 1); savePrefs(); if (t) t.layout(); this.render(); });
       if (this.scene) row('MOVE BUTTONS', 'DRAG THEM WHERE YOUR THUMBS LIKE', 'EDIT', () => this.edit());
@@ -141,6 +149,19 @@ export class PauseMenu {
       if (guest) row('ITEM EACH LIFE', 'THE HOST CHOOSES THIS', 'HOST ONLY', () => {}, { dis: true });
       else row('ITEM EACH LIFE', 'KEEP YOURS, OR GET A RANDOM ONE', prefs.itemMode === 'random' ? 'RANDOM' : 'KEEP', () => { prefs.itemMode = prefs.itemMode === 'random' ? 'keep' : 'random'; savePrefs(); if (this.scene) this.scene.itemRandom = prefs.itemMode === 'random'; this.render(); });
     }
+  }
+
+  /** wait for the next key or mouse button and make it the control for `action` (Esc = never mind) */
+  capture(a) {
+    if (this.capturing) return;
+    this.capturing = a; this.render();
+    const done = (code) => {
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onMouse, true);
+      this.capturing = null; if (code) setBind(a, code); this.render();
+    };
+    const onKey = (e) => { e.preventDefault(); e.stopImmediatePropagation(); done(e.code === 'Escape' ? null : e.code); };
+    const onMouse = (e) => { e.preventDefault(); e.stopImmediatePropagation(); done(`Mouse${e.button}`); };
+    setTimeout(() => { if (this.capturing === a) { window.addEventListener('keydown', onKey, true); window.addEventListener('mousedown', onMouse, true); } }, 0);
   }
 
   /** the button editor: the menu steps aside, the controls get rings and can be dragged */

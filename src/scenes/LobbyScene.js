@@ -17,7 +17,6 @@ import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../trai
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings } from '../menu/settings.js';
-import { KEY_HELP } from '../input/KeyboardControls.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52];
 const INK = 0x14121a, PANEL = 0x120a30, T = 24, M = 10;          // T: wall tile size, M: margin
@@ -85,7 +84,6 @@ export class LobbyScene extends Phaser.Scene {
     this.add.rectangle(bx, by + 2, bw, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62);
     this.label(bx + bw / 2, by + 8, 'SETTINGS', DARK, 2, 0, 0.5, 0.5).setDepth(63);
     this.hit(bx - 3, by - 3, bw + 6, 22, () => { const pm = this.game.pauseMenu; if (pm) pm.openSettings(); });
-    if (!('ontouchstart' in window)) this.label(Math.round(this.W / 2), 10, this.two ? '< > MAP   W S COLOR   H HAT   I ITEM   T TRAITS   TAB P1/P2   B VS   ENTER PLAY' : '< > MAP   W S COLOR   H HAT   I ITEM   T TRAITS   B VS   ENTER PLAY', GREY, 1, 0, 0.5);   // PC only
   }
 
   buildMapCard() {
@@ -103,7 +101,7 @@ export class LobbyScene extends Phaser.Scene {
 
   buildLocker() {
     const w = 104, x = this.W - M - w, y = 30;
-    this.panel(x, y, w, 108);
+    this.panel(x, y, w, 76);
     this.colorLbl = this.label(x + 9, y + 5, 'COLOR', GOLD);
     this.swatches = SKINS.map((sk, i) => {
       const sx = x + 9 + (i % 4) * 22, sy = y + 19 + Math.floor(i / 4) * 20;
@@ -114,16 +112,11 @@ export class LobbyScene extends Phaser.Scene {
     });
     this.ring = this.add.rectangle(0, 0, 22, 22).setOrigin(0, 0).setDepth(63).setStrokeStyle(2, 0xffffff);
     this.skinName = this.label(x + w / 2 + 2, y + 66, 'SHADOW', WHITE, 2, 0, 0.5, 0.5);
-    // hats (cosmetics): < name > under the colours. NONE, then the hats in src/cosmetics/hats.js
-    this.hatLbl = this.label(x + 9, y + 76, 'HAT', GOLD);
-    this.arrow(x + 7, y + 89, '<', () => this.setHat(-1));
-    this.arrow(x + w - 23, y + 89, '>', () => this.setHat(1));
-    this.hatName = this.label(x + w / 2, y + 97, 'NONE', WHITE, 1, 0, 0.5, 0.5);      // (the name is drawn in the hat's rarity colour)
   }
 
   /** the item (secondary attack) card under the colour locker: a square tile with the item's picture, < name >, and its type. NONE = nothing in hand */
   buildItemPanel() {
-    const w = 104, x = this.W - M - w, y = 30 + 108 + 5, h = Math.min(98, this.H - M - y - 80), TILE = Math.max(24, Math.min(48, h - 47));
+    const w = 104, x = this.W - M - w, y = 30 + 76 + 5, h = Math.min(98, this.H - M - y - 80), TILE = Math.max(24, Math.min(48, h - 47));
     this.itemBottom = y + h; this.panel(x, y, w, h);
     this.itemLbl = this.label(x + 9, y + 5, 'ITEM', GOLD);
     const tx = x + Math.round((w - TILE) / 2) + 1, ty = y + 19;
@@ -214,7 +207,7 @@ export class LobbyScene extends Phaser.Scene {
       const pad = this.add.image(cx, py, key).setDepth(10).setScale(this.two ? 0.8 : 1);
       this.tweens.add({ targets: pad, alpha: { from: 1, to: 0.82 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       // the fighter: the same rig and animator as in the match, drawn big
-      const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] }); if (ch.wings) anim.renderer.wing = { open: 0.8 }; anim.floatIdle = !!ch.float;
+      const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size * (ch.wings ? 0.66 : 1), shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] }); if (ch.wings) anim.renderer.wing = { open: 0.8 }; anim.floatIdle = !!ch.float;
       const tk = `lobby_actor${i}`; if (this.textures.exists(tk)) this.textures.remove(tk);
       const tex = this.textures.createCanvas(tk, FRAME, FRAME), actor = this.add.image(cx, feetY - (FEET - FRAME / 2), tk).setDepth(20);
       // name tag above the head
@@ -227,7 +220,6 @@ export class LobbyScene extends Phaser.Scene {
       return { i, cx, anim, tex, actor, tag, tagDot, tagArrow, tagBase, pad, FRAME };
     });
     this.drawActor(0);
-    if (this.two && !('ontouchstart' in window)) this.label(Math.round(W / 2), 21, `P1 ${KEY_HELP.p1}     P2 ${KEY_HELP.p2}`, GOLD, 1, 0, 0.5, 0);
   }
 
   padTexture() {
@@ -277,20 +269,18 @@ export class LobbyScene extends Phaser.Scene {
     if (this.textures.get(botKey).getSourceImage().width > THUMB_W + 8 - 46) botKey = pixelText(this, botTxt, botCol, 1, 0);      // too wide for the space between the arrows: smaller letters
     this.botName.setTexture(botKey);
     this.colorLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} COLOR` : 'COLOR', GOLD, 2, 2));
-    this.hatLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} HAT` : 'HAT', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
-      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.floatIdle = !!ch.float; h.anim.renderer.S = this.S * ch.size;
+      const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.S = this.S * ch.size * (ch.wings ? 0.66 : 1); h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.floatIdle = !!ch.float; h.anim.renderer.S = this.S * ch.size;
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
-      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size - 1)) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
+      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size * (ch.wings ? 0.66 : 1) - 1)) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
       h.tagArrow.setVisible(on || !this.two); h.tag.setAlpha(on || !this.two ? 1 : 0.55); h.actor.setAlpha(on || !this.two ? 1 : 0.7);
     }
     if (this.charName) this.charName.setTexture(pixelText(this, CHARACTERS[this.chars[this.ed]].name, WHITE, 2, 0));
     const sx = this.swatches[this.skins[this.ed]], sk = SKINS[this.skins[this.ed]], hat = this.hats[this.ed];
     this.ring.setPosition(sx.sx - 2, sx.sy - 2);
     this.skinName.setTexture(pixelText(this, sk.name, WHITE, 2, 0));
-    this.hatName.setTexture(pixelText(this, hat ? hat.name : 'NONE', hat ? RARITY_COLOR[hat.rarity] : WHITE, 1, 0));
     const item = this.items[this.ed];
     this.itemLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} ITEM` : 'ITEM', GOLD, 2, 2));
     if (item) this.itemIcon.setTexture(this.itemIconFor(item)).setScale(Math.min(1, 40 / (item.frames[0].h * (item.frames[0].h * 2 > 40 ? 1 : 2)))).setVisible(true); else this.itemIcon.setVisible(false);
@@ -367,7 +357,6 @@ export class LobbyScene extends Phaser.Scene {
     this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
     this.ovText(M, 7, this.two ? `P${this.ed + 1} ITEMS` : 'ITEMS', GOLD, 3, 2);
     this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
-    if (!('ontouchstart' in window)) this.ovText(W - M - 68, 12, 'I OR ESC CLOSE', GREY, 1, 0, 1, 0);
     // left: the detail card
     o.DW = Math.min(230, Math.max(190, Math.round(W * 0.4))); o.py = py; o.ph = ph;
     this.ovPanel(M, py, o.DW, ph);
@@ -447,7 +436,6 @@ export class LobbyScene extends Phaser.Scene {
     this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
     this.ovText(M, 7, (this.two ? `P${this.ed + 1} ` : '') + (o.group === 'custom' ? 'CUSTOM' : 'TRAITS'), GOLD, 3, 2);
     this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
-    if (!('ontouchstart' in window)) this.ovText(W - M - 68, 12, 'T CLOSE   TAB NEXT SLOT', GREY, 1, 0, 1, 0);
     o.py = py; o.ph = ph; o.LW = 100;
     this.ovPanel(M, py, o.LW, ph);      // left: one button per category
     this.ovText(M + 9, py + 5, 'SLOTS', GOLD, 2, 2);
@@ -504,7 +492,7 @@ export class LobbyScene extends Phaser.Scene {
     const key = `${hatMode}|${pv.mode}|${this.chars[e]}|${this.skins[e]}|${hat ? hat.id : ''}|${tr.style}`;
     const PW = pv.w, PH = pv.h, ctx = pv.tex.getContext();
     if (key !== pv.key) {      // something changed: build the pieces again
-      pv.key = key; pv.t = 0; pv.fired = false; pv.cyc = 0; pv.anim = null; pv.rend = null;
+      pv.key = key; pv.t = 0; pv.last = 0; pv.fired = false; pv.cyc = 0; pv.anim = null; pv.rend = null;
       if (!hatMode && !pv.mode) {
         const S1 = PH * (ch.wings ? 0.44 : 0.58) / 50, FEET = Math.round(PH * 0.88); pv.S1 = S1; pv.FEET = FEET;
         pv.anim = new StickmanAnimator({ size: PH, scale: S1 * ch.size, shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[e]] });
@@ -520,10 +508,10 @@ export class LobbyScene extends Phaser.Scene {
     const ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : (ch.wings ? 1 : 0), st = Math.max(0, ['crescent', 'blade', 'twin', 'sparks'].indexOf(tr.arcStyle));
     const swing = (x, y, r) => { this.vfxDepth = 200; this.vfxMask = pv.mask; playVfx(this, 'arc', x, y, 1, r, col, st); this.vfxDepth = 0; this.vfxMask = null; };
     if (!hatMode && !pv.mode) {      // your fighter swings: wind-up, strike (the arc appears), recover, a short rest
-      const m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.45, at = pv.t % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
+      const Q = 0.4, m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.5, at = (pv.t * Q) % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
       if (at < pv.last) { pv.cyc++; pv.fired = false; } pv.last = at;
       if (!pv.fired && at >= m.t[0]) { pv.fired = true; if (reach >= 24) swing(Math.round(pv.x + PW / 2 + hb.x0 * 0.35 * k), Math.round(pv.y + pv.FEET + (hb.y0 + hb.y1) / 2 * k), Math.round(Math.max(16, reach * 0.62) * k)); }
-      const img = pv.anim.update(step, { speed: 0, vy: 0, onGround: true, move: at < m.t[0] + m.t[1] + m.t[2] ? m : null, at });
+      const img = pv.anim.update(step * Q, { speed: 0, vy: 0, onGround: true, move: at < m.t[0] + m.t[1] + m.t[2] ? m : null, at });
       ctx.putImageData(img, Math.floor((PW - PH) / 2), 0);
     } else if (!hatMode) {      // just the slash, big, again and again
       pv.last = pv.last === undefined ? 0 : pv.last; const at = pv.t % 1.15;
@@ -580,7 +568,6 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.down) || J(k.s)) this.setSkin(this.skins[this.ed] + 1);
     if (J(k.tab)) this.pick(1 - this.ed);
     if (J(k.bot)) this.setBot(1);
-    if (J(k.hat)) this.setHat(1);
     if (J(k.item)) this.openItems();
     if (J(k.trait)) this.openTraits();
     J(k.esc);                                                       // (the settings button opens the settings; Esc is only read here so it does not wait around for the item list)

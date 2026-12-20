@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "5a0dec2bfa",
+ "version": "3eb2f4458d",
  "files": [
   "index.html",
   "style.css",
@@ -41,6 +41,7 @@ self.PRECACHE = {
   "src/fx/Effects.js",
   "src/input/KeyboardControls.js",
   "src/input/TouchControls.js",
+  "src/input/device.js",
   "src/items/Bomb.js",
   "src/items/Boomerang.js",
   "src/items/Molotov.js",
