@@ -12,7 +12,7 @@ import { SKINS, CHARACTER_LIST, CHARACTERS, savedCharacter, saveCharacter, saved
 import { HATS, RARITY_COLOR, savedHat, saveHat, hatView, stampHat } from '../cosmetics/hats.js';
 import { ITEMS, savedItem, saveItem } from '../items/items.js';
 import { ITEM_INFO, NO_ITEM_INFO, UNKNOWN_ITEM_INFO, safeText, wrapText } from '../items/itemInfo.js';
-import { vfx as playVfx, FX_COLORS } from '../fx/Effects.js';
+import { vfx as playVfx, FX_COLORS, ARC_STYLES } from '../fx/Effects.js';
 import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../traits/traits.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
@@ -446,12 +446,12 @@ export class LobbyScene extends Phaser.Scene {
     if (o.group === 'custom') {      // the PREVIEW box (top right of the options): your slash or your hat, on your fighter close up; tap it to see just the slash / hat
       const PW = o.PW = Math.min(Math.round(o.rw * 0.38), 124), PH = o.PH = Math.min(Math.round(PW * 0.95), o.ph - 34);
       o.pv = { x: o.rx + o.rw - PW - 9, y: o.py + 22, w: PW, h: PH, mode: 0, t: 0, acc: 0, key: '' };
-      this.ovRect(o.pv.x - 2, o.pv.y - 2, PW + 4, PH + 4, 0xffffff, 1, 83); this.ovRect(o.pv.x, o.pv.y, PW, PH, 0x1b1738, 1, 84);
+      this.ovRect(o.pv.x - 2, o.pv.y - 2, PW + 4, PH + 4, 0xffffff, 1, 83); this.ovRect(o.pv.x, o.pv.y, PW, PH, 0x57508f, 1, 84); this.ovRect(o.pv.x, o.pv.y + Math.round(PH * 0.88), PW, PH - Math.round(PH * 0.88), 0x403a73, 1, 85);      // (a lighter backdrop with a floor strip, so the dark fighter reads)
       if (this.textures.exists('cust_pv')) this.textures.remove('cust_pv');
       o.pv.tex = this.textures.createCanvas('cust_pv', PW, PH); o.pv.img = this.ovAdd(this.add.image(o.pv.x, o.pv.y, 'cust_pv').setOrigin(0, 0), 86);
       const mg = this.make.graphics({ add: false }); mg.fillStyle(0xffffff).fillRect(o.pv.x, o.pv.y, PW, PH); o.pv.mask = mg.createGeometryMask(); o.pv.mg = mg;
-      o.pv.lbl = this.ovText(o.pv.x + PW / 2, o.pv.y + PH + 5, 'TAP: JUST THE ITEM', GREY, 1, 0, 0.5, 0);
-      o.hits.push({ x: o.pv.x, y: o.pv.y, w: PW, h: PH, fn: () => { o.pv.mode = 1 - o.pv.mode; o.pv.key = ''; o.pv.lbl.setTexture(pixelText(this, o.pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE ITEM', GREY, 1, 0)); this.sfx.play('color'); } });
+      o.pv.lbl = this.ovText(o.pv.x + PW / 2, o.pv.y + PH + 5, 'TAP: JUST THE SLASH', GREY, 1, 0, 0.5, 0);
+      o.hits.push({ x: o.pv.x, y: o.pv.y, w: PW, h: PH, fn: () => { o.pv.mode = 1 - o.pv.mode; o.pv.key = ''; o.pv.lblTxt = ''; this.sfx.play('color'); } });
     }
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });      // last, so the buttons above win
     this.traitDetail();
@@ -507,18 +507,19 @@ export class LobbyScene extends Phaser.Scene {
     }
     pv.t += dt; pv.acc += dt; if (pv.acc < 1 / 30 && pv.drew) return; const step = pv.acc; pv.acc = 0; pv.drew = true;
     ctx.clearRect(0, 0, PW, PH);
-    const ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : (ch.wings ? 1 : 0), st = Math.max(0, ['crescent', 'blade', 'twin', 'sparks'].indexOf(tr.arcStyle));
-    const swing = (x, y, r) => { this.vfxDepth = 200; this.vfxMask = pv.mask; playVfx(this, 'arc', x, y, 1, r, col, st); this.vfxDepth = 0; this.vfxMask = null; };
+    const ci = FX_COLORS.indexOf(tr.arcColor), col = ci >= 0 ? ci : (ch.wings ? 1 : 0), st = Math.max(0, ARC_STYLES.indexOf(tr.arcStyle));
+    const fire = st >= 4, swing = (x, y, r, slow) => { this.vfxDepth = 200; this.vfxMask = pv.mask; this.vfxDur = slow; playVfx(this, 'arc', st === 5 ? x - Math.round(PW * 0.3) : x, y, 1, fire ? Math.round(r * (st === 5 ? 0.42 : 0.55)) : r, col, st); this.vfxDepth = 0; this.vfxMask = null; this.vfxDur = 1; };
+    const want = hatMode ? (pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE HAT') : (pv.mode ? 'TAP: ON YOUR FIGHTER' : 'TAP: JUST THE SLASH'); if (pv.lblTxt !== want) { pv.lblTxt = want; pv.lbl.setTexture(pixelText(this, want, GREY, 1, 0)); }
     if (!hatMode && !pv.mode) {      // your fighter swings: wind-up, strike (the arc appears), recover, a short rest
       const Q = 0.4, m = pv.pool[pv.cyc % pv.pool.length], total = m.t[0] + m.t[1] + m.t[2] + 0.5, at = (pv.t * Q) % total, k = pv.S1 / CHARACTER.scale, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0);
       if (at < pv.last) { pv.cyc++; pv.fired = false; } pv.last = at;
-      if (!pv.fired && at >= m.t[0]) { pv.fired = true; swing(Math.round(pv.x + PW / 2 + PH * 0.12), Math.round(pv.y + pv.FEET - PH * 0.36), Math.round(Math.max(PH * 0.28, reach * 0.62 * k))); }
+      if (!pv.fired && at >= m.t[0]) { pv.fired = true; swing(Math.round(pv.x + PW / 2 + PH * 0.12), Math.round(pv.y + pv.FEET - PH * 0.36), Math.round(Math.max(PH * 0.28, reach * 0.62 * k)), 2.5); }
       const img = pv.anim.update(step * Q, { speed: 0, vy: 0, onGround: true, move: at < m.t[0] + m.t[1] + m.t[2] ? m : null, at });
       ctx.putImageData(img, Math.floor((PW - PH) / 2), 0);
     } else if (!hatMode) {      // just the slash, big, again and again
-      pv.last = pv.last === undefined ? 0 : pv.last; const at = pv.t % 1.15;
+      pv.last = pv.last === undefined ? 0 : pv.last; const at = pv.t % (fire ? 1.9 : 1.3);
       if (at < pv.last) pv.fired = false; pv.last = at;
-      if (!pv.fired) { pv.fired = true; swing(Math.round(pv.x + PW * 0.3), Math.round(pv.y + PH * 0.5), Math.round(PH * 0.48)); }
+      if (!pv.fired) { pv.fired = true; swing(Math.round(pv.x + PW * (fire ? 0.32 : 0.3)), Math.round(pv.y + PH * (fire ? 0.62 : 0.5)), Math.round(PH * 0.48), 1.6); }
     } else if (!pv.mode) {      // the head, close up, turning a little from side to side
       const sw = Math.sin(pv.t * 1.4);
       pv.rend.hat = hat;

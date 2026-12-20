@@ -4,7 +4,7 @@ import { MOVES, MOVESETS, moveByName, movesetFor } from '../combat/moves.js';
 import { ITEMS } from '../items/items.js';
 import { itemFrameTexture } from '../items/Bomb.js';
 import { BOMB_MOVES, ITEM_MOVES } from '../items/bombMoves.js';
-import { FX_COLORS, fxHex } from '../fx/Effects.js';
+import { FX_COLORS, fxHex, ARC_STYLES } from '../fx/Effects.js';
 import { WING_PAD } from '../character/Rig.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { clamp, HURT_POSES } from '../character/Poses.js';
@@ -175,8 +175,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   isHeavyMove(m) { return !!m && !m.special && (m.fx === 'big' || m.dive || m.slam || m.armor); }
   isFinisherMove(m) { return !!m && (m === MOVES[this.set.finisher] || m.name === this.set.finisher); }
   /**
-   * TELEGRAPH: during the wind-up of a finisher or a heavy / dive attack the fighter blinks gold and a ring closes in on the fist, so it can be read and answered (guard, parry, dodge).
-   * OVERDRIVE (150%+): a pulsing aura and a few sparks orbiting the body, hotter the higher the percent. Subtle on purpose.
+   * TELEGRAPH: during the wind-up of a finisher or a heavy / dive attack the fighter blinks gold and a glint grows at the fist, so it can be read and answered (guard, parry, dodge).
+   * OVERDRIVE (150%+): a few sparks orbiting the body and the odd zap (no ring), hotter the higher the percent. Subtle on purpose.
    */
   feel(dt) {
     const sc = this.scene; if (!sc || !sc.add) return;
@@ -189,15 +189,13 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       const k = Math.max(0, Math.min(1, this.moveAt / m.t[0])), fin = this.isFinisherMove(m), col = fin ? 0xffd23c : 0xffffff;
       if (this.tellId !== this.moveId) { this.tellId = this.moveId; if (!this.puppet) sc.sfx.play('tell', { x: this.x, vol: fin ? 1 : 0.7 }); }
       if (Math.floor(k * 9) % 2 === 0) this.setTintFill(fin ? 0xffe27a : 0xffffff);                       // the blink
-      const fx = this.x + this.facing * 12, fy = this.y - 8, r = 4 + (1 - k) * 18;
-      g.lineStyle(1, col, 0.35 + 0.65 * k).strokeCircle(fx, fy, r); g.fillStyle(col, 0.9).fillRect(Math.round(fx) - 1, Math.round(fy) - 1, 2, 2);
-      if (fin) { g.lineStyle(1, col, 0.5 * k).strokeCircle(fx, fy, r * 0.55); }
+      const fx = Math.round(this.x + this.facing * 12), fy = Math.round(this.y - 8), r = 2 + Math.round(k * 4);      // a crisp glint at the fist that grows as the strike comes
+      g.fillStyle(col, 0.95).fillRect(fx - 1, fy - 1, 2, 2); g.fillStyle(col, 0.55 + 0.45 * k).fillRect(fx - r, fy, r * 2, 1).fillRect(fx, fy - r, 1, r * 2);
     } else if (!m) this.tellId = -1;
     // --- overdrive
     if (this.percent >= 150) {
       const hot = Math.min(1, (this.percent - 150) / 120), pulse = 0.5 + 0.5 * Math.sin(t * (7 + 5 * hot) + this.uid), cx = this.x, cy = this.y - 2;
       const col = hot > 0.55 ? 0xff4a2a : hot > 0.2 ? 0xff9a2e : 0xffd23c;
-      g.lineStyle(1, col, 0.3 + 0.2 * pulse + 0.2 * hot); g.strokeEllipse(cx, cy, 24 + 3 * pulse, 40 + 3 * pulse); g.lineStyle(1, col, 0.12 + 0.1 * pulse); g.strokeEllipse(cx, cy, 30 + 5 * pulse, 48 + 5 * pulse);
       for (let i = 0; i < 4; i++) {                                                                    // sparks orbit and flicker
         const a = t * (3 + 2 * hot) + i * 1.57 + this.uid, rr = 15 + 3 * Math.sin(t * 9 + i), on = Math.sin(t * 17 + i * 2.3) > -0.2;
         if (on) g.fillStyle(i % 2 ? 0xffffff : col, 0.9).fillRect(Math.round(cx + Math.cos(a) * rr * 0.9), Math.round(cy + Math.sin(a) * rr * 1.3), 2, i % 2 ? 2 : 1);
@@ -405,7 +403,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** the epic layer at the start of every strike: a slash arc, speed lines for the fast ones, shockwaves for the smashes, light for the ANGEL's specials (src/fx/Effects.js) */
   strikeFx(m, feet, f, z) {
     const sc = this.scene; if (!sc.vfx) return;
-    const col = this.fxColor(), style = ['crescent', 'blade', 'twin', 'sparks'].indexOf(this.traits.arcStyle) + 0, hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0), x = Math.round(this.x), cy = Math.round(feet + (hb.y0 + hb.y1) / 2 * z);
+    const col = this.fxColor(), style = ARC_STYLES.indexOf(this.traits.arcStyle), hb = m.hitbox, reach = hb.x1 - Math.min(0, hb.x0), x = Math.round(this.x), cy = Math.round(feet + (hb.y0 + hb.y1) / 2 * z);
     if (reach >= 24 && !m.dive) sc.vfx('arc', Math.round(this.x + f * hb.x0 * 0.35 * z), cy, f, Math.round(Math.max(16, reach * 0.62) * z), col, Math.max(0, style));
     if (m.lunge >= 110 * UNITS || m.wing === 'glide') sc.vfx('streak', x, Math.round(feet - 16), f, 0, col);
     if (m.slam) sc.vfx('wave', x + f * 14, Math.round(feet), f, 2, 0);
