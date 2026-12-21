@@ -33,18 +33,28 @@ Waves of enemies walk and fly in from both sides. Solo or two players on one scr
 - Get hit while guarding with the PARRY trait just in time: the enemy is stunned, slow-mo pop, chime.
 - Run out of stocks: GAME OVER, results with WAVE / KOS / SCORE, "NEW BEST WAVE" when you beat it; REMATCH or R starts a fresh run, BACK TO LOBBY or L leaves.
 
-## New enemies (waves unlock in order)
-| Enemy | From wave | Telegraph / notes |
+## Enemies and bosses (slow unlock; `UNLOCK` in enemies.js)
+| Wave | New | Notes |
 |---|---|---|
-| Small Spider (packs of 3-5) | 2 | crouch, hop-bite; may crawl on the ceiling on closed stages |
-| Slime | 2 | hops at you; splits into 2 tiny slimes on KO |
-| Paper Airplane | 3 | 0.4 s wobble at the edge, then flies fast; **parry reflects it** and it hurts enemies |
-| Angry Eyeball | 5 | 0.5 s flash while a charge orb grows on its pupil, then a slow laser out of the pupil (parry reflects it, cyan) |
-| Bomber | 6 | carries the real bomb item and throws it; explosions hurt players AND enemies |
-| Big Spider | 6 | stalk, 0.45 s crouch, pounce; web spit slows you |
-| Ghost | 7 | faint drift, solidifies 0.4 s, swipes, fades away |
-| Golem | 8 | super armor, 0.7 s smash wind-up, 0.8 s recover |
-| BIG EYE (boss, wave 10) | boss | charge orb, then a sweeping beam out of the pupil, summons, parryable anger dash, 1 s dizzy after each |
+| 1-2 | Goblin | goblins only |
+| 3 | Paper Airplane | always a pack of 2-3. 0.4 s wobble at the edge, zips across, **turns 180 degrees at each edge (0.3 s shiver) and keeps going until killed**; survives hitting a player; **parry reflects it** (then it hurts enemies and leaves) |
+| 5 | **GOBLIN KING** (boss) | |
+| 6 | Zombie | |
+| 7 | Hornet | |
+| 8 | Slime | splits into 2 tiny slimes on KO |
+| 9 | Small Spider | packs of 3-5; may crawl on the ceiling on closed stages |
+| 10 | **ZOMBIE BRUTE** (boss) | |
+| 11 | Bomber | throws the real bomb item; explosions hurt players AND enemies |
+| 12 | Big Spider | stalk, crouch, pounce; web spit slows you |
+| 13 | Angry Eyeball | flash + charge orb on the pupil, slow laser (parry reflects it, cyan) |
+| 14 | Ghost | drifts, solidifies, swipes, fades |
+| 15 | **QUEEN HORNET** (boss) | |
+| 16 | Golem | super armor, big smash |
+| 17-19 | themed pairs (golem+bomber, eye+ghost...) | denser each wave |
+| 20 | **BIG EYE** (boss) | sweeping beam, summons, anger dash |
+| 25 | **BROOD MOTHER** (boss, big spider x2) | pounces, web, summons small spiders; then the bosses loop, tougher (tier) |
+
+A wave where a type unlocks shows it off: a few of it, the rest goblins. Wave size grows ~0.9 per wave (cap 22), boss waves are about half size; one plane pack and one spider pack per wave at most.
 
 ## Eye laser art (assets/fx/eye)
 Made from one sheet, shared 16-colour palette, all pointing right. Loaded as `eyefx_<name>` (list: `EYE_FX` in enemies.js), drawn each frame by `Horde.stamp()` (pooled images, nothing to clean up).

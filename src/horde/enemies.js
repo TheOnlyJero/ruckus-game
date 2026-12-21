@@ -29,12 +29,13 @@ export const ENEMY_TYPES = {
   ghost: { sheet: 'ghost', ai: 'ghost', scale: 1, origin: [0.5, 0.73], w: 28, h: 34, hp: 38, speed: 62, dmg: 7, knock: 0.9, armor: 6, weight: 0.6, pts: 35, cd: 1, fly: true, noSep: true, idle: 'idle', walk: 'move', hurt: 'hurt', atks: [{ anim: 'attack', strike: 3, reach: 40, dmg: 1 }] },
 };
 
-// the mini-bosses: the same bodies, bigger and tougher (BIG EYE has a sheet of its own and its own tricks). Every 5th wave, in this order.
+// the mini-bosses: the same bodies, bigger and tougher (BIG EYE has a sheet of its own and its own tricks). Every 5th wave, in this order (each one after its own kind has been met: 5 goblin king, 10 zombie brute, 15 queen hornet, 20 big eye, 25 brood mother, then the same again, tougher).
 export const BOSSES = [
   { name: 'GOBLIN KING', type: 'goblin', scale: 2, tint: 0xffd060, hp: 380, dmg: 1.7, speed: 0.9, armor: 14, weight: 3.2, pts: 400, summon: { type: 'goblin', n: 2, every: 9 }, reach: 1.7 },
-  { name: 'BIG EYE', type: 'eye_boss', scale: 1, tint: 0, hp: 520, dmg: 1.4, speed: 1, armor: 16, weight: 4.5, pts: 700, reach: 1 },
   { name: 'ZOMBIE BRUTE', type: 'zombie', scale: 2, tint: 0xff9a8a, hp: 620, dmg: 1.5, speed: 0.9, armor: 18, weight: 4, pts: 600, slam: true, reach: 1.3 },
   { name: 'QUEEN HORNET', type: 'hornet', scale: 2, tint: 0xffa0d8, hp: 300, dmg: 1.6, speed: 0.9, armor: 12, weight: 2.6, pts: 500, summon: { type: 'hornet', n: 2, every: 7 }, reach: 1 },
+  { name: 'BIG EYE', type: 'eye_boss', scale: 1, tint: 0, hp: 520, dmg: 1.4, speed: 1, armor: 16, weight: 4.5, pts: 700, reach: 1 },
+  { name: 'BROOD MOTHER', type: 'spider_l', scale: 2, tint: 0xc090ff, hp: 560, dmg: 1.5, speed: 0.9, armor: 16, weight: 4, pts: 650, summon: { type: 'spider_s', n: 3, every: 8 }, reach: 1.3 },
 ];
 
 /**
@@ -42,27 +43,42 @@ export const BOSSES = [
  * (a Golem with a Bomber, an Eyeball with a Ghost...) is thrown in, so the player has to deal with opposites. Small spiders come as a pack of 3 to 5.
  */
 const UNLOCK = {      // type: [first wave, weight at that wave, weight growth per wave, max weight, cost (how much of the wave's size it uses)]
-  goblin: [1, 1, -0.02, 0.55, 1], spider_s: [2, 0.4, 0.05, 0.85, 0.6], slime: [2, 0.3, 0.04, 0.7, 1], plane: [3, 0.2, 0.04, 0.5, 1], hornet: [3, 0.35, 0.05, 0.8, 1],
-  zombie: [4, 0.2, 0.05, 0.6, 2], eye: [5, 0.2, 0.05, 0.55, 1.5], bomber: [6, 0.2, 0.04, 0.5, 1], spider_l: [6, 0.2, 0.04, 0.45, 2], ghost: [7, 0.2, 0.04, 0.5, 1.5], golem: [8, 0.15, 0.03, 0.4, 4],
+  goblin: [1, 1, -0.02, 0.55, 1], plane: [3, 0.25, 0.03, 0.4, 1.2], zombie: [6, 0.25, 0.04, 0.55, 2], hornet: [7, 0.25, 0.04, 0.6, 1], slime: [8, 0.25, 0.04, 0.6, 1], spider_s: [9, 0.3, 0.04, 0.7, 0.6],
+  bomber: [11, 0.25, 0.04, 0.5, 1], spider_l: [12, 0.25, 0.04, 0.5, 2], eye: [13, 0.25, 0.04, 0.55, 1.5], ghost: [14, 0.25, 0.04, 0.5, 1.5], golem: [16, 0.2, 0.03, 0.45, 4],
 };
 const PAIRS = [['golem', 'bomber'], ['eye', 'ghost'], ['slime', 'bomber'], ['spider_l', 'eye'], ['golem', 'ghost']];
+const PACKS = { spider_s: [3, 5], plane: [2, 3] };      // these always come together
 export function waveList(n) {
   const boss = n % 5 === 0, list = [];
-  let budget = Math.min(24, 3 + Math.floor(n * 1.6)) - (boss ? Math.floor(n / 4) : 0);
+  let budget = Math.min(22, 3 + Math.floor((n - 1) * 0.9)); if (boss) budget = Math.ceil(budget * 0.55);
   const open = Object.entries(UNLOCK).filter(([, u]) => n >= u[0]).map(([t, u]) => [t, Math.max(0.12, Math.min(u[3], u[1] + u[2] * (n - u[0]))), u[4]]);
-  if (n >= 9 && Math.random() < 0.6) {
+  if (n >= 17 && Math.random() < 0.75) {
     const ok = PAIRS.filter((p) => p.every((t) => UNLOCK[t][0] <= n)), p = ok[Math.floor(Math.random() * ok.length)];
     if (p) for (const t of p) { list.push(t); budget -= UNLOCK[t][4]; }
   }
-  const total = open.reduce((a, o) => a + o[1], 0);
+  const fresh = !boss && Object.entries(UNLOCK).find(([t, u]) => u[0] === n && t !== 'goblin');      // the wave a type unlocks shows it off: a few of it, the rest goblins
+  if (fresh) {
+    const [t, u] = fresh, pk = PACKS[t], k = pk ? pk[0] + Math.floor(Math.random() * (pk[1] - pk[0] + 1)) : (u[4] >= 2 ? 1 : 2);
+    for (let i = 0; i < k; i++) list.push(t);
+    budget -= pk ? u[4] * (t === 'plane' ? 1 : k) : k * u[4];
+    while (budget > 0.5 && list.length < 8) { list.push('goblin'); budget -= 1; }
+    budget = 0;
+  }
+  const CAP = { plane: n >= 20 ? 2 : 1, spider_s: n >= 20 ? 2 : 1, golem: 2 }, packs = {};      // (one pack of each per wave, a few golems at most)
   while (budget > 0.5 && list.length < 40) {
+    const total = open.reduce((a, o) => a + o[1], 0); if (!open.length || total <= 0) break;
     let r = Math.random() * total, pick = open[0];
     for (const o of open) { if (r < o[1]) { pick = o; break; } r -= o[1]; }
-    if (pick[0] === 'spider_s') { const k = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < k; i++) list.push('spider_s'); budget -= k * pick[2]; }
-    else { list.push(pick[0]); budget -= pick[2]; }
+    const t = pick[0], have = list.filter((q) => q === t).length;
+    if (PACKS[t]) {
+      if ((packs[t] || 0) >= CAP[t] || (t === 'plane' && fresh && fresh[0] === 'plane')) { open.splice(open.indexOf(pick), 1); continue; }
+      packs[t] = (packs[t] || 0) + 1;
+      const pk = PACKS[t], k = pk[0] + Math.floor(Math.random() * (pk[1] - pk[0] + 1)); for (let i = 0; i < k; i++) list.push(t); budget -= t === 'plane' ? pick[2] : k * pick[2];
+    } else if (CAP[t] && have >= CAP[t]) { open.splice(open.indexOf(pick), 1); continue; }
+    else { list.push(t); budget -= pick[2]; }
   }
   while (list.length < 2) list.push('goblin');
-  for (let i = list.length - 1; i > 0; i--) { if (list[i] === 'spider_s' || list[i - 1] === 'spider_s') continue; const j = Math.floor(Math.random() * (i + 1)); if (list[j] !== 'spider_s') [list[i], list[j]] = [list[j], list[i]]; }      // (shuffled, but a pack stays together)
+  for (let i = list.length - 1; i > 0; i--) { const pk = (t) => t === 'spider_s' || t === 'plane'; if (pk(list[i]) || pk(list[i - 1])) continue; const j = Math.floor(Math.random() * (i + 1)); if (!pk(list[j])) [list[i], list[j]] = [list[j], list[i]]; }      // (shuffled, but a pack stays together)
   if (boss) list.unshift({ boss: BOSSES[(n / 5 - 1) % BOSSES.length], tier: Math.floor((n / 5 - 1) / BOSSES.length) });
   return list;
 }

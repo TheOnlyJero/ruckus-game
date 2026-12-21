@@ -170,7 +170,7 @@ export class Horde {
       const bd = ENEMY_TYPES[q.boss.type], e = new Enemy(s, q.boss.type, side < 0 ? -50 : W + 50, bd.fly ? 60 : gy, { wave: this.wave, boss: q.boss, tier: q.tier });
       this.enemies.push(e); this.bossRef = e; s.match.banner(q.boss.name, RED, 3, 1.0, 0.5); return;
     }
-    if (q === 'plane') { this.spawnPlane(); return; }
+    if (q === 'plane') { this.spawnPlane(); this.packNext = this.queue[0] === 'plane'; return; }
     const d = ENEMY_TYPES[q], opt = { wave: this.wave };
     let ex = x, ey = d.fly ? 24 + Math.random() * 50 : gy;
     if (q === 'spider_s' && !s.open && Math.random() < 0.5) { ex = 40 + Math.random() * (W - 80); ey = 6; opt.ceil = true; }      // on a closed stage some of them crawl in along the ceiling

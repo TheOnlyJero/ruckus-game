@@ -41,10 +41,10 @@ const plane = {
     s.t += dt; e.facing = e.vx ? Math.sign(e.vx) : e.facing;
     if (s.mode === 'tele') {                                                                  // TELEGRAPH 0.4 s: it shivers at the edge with a bright flash
       e.vx = 0; e.vy = 0; e.y = s.y0 + Math.sin(s.t * 46) * 2.2; e.x += Math.sin(s.t * 31) * 0.4; e.play('idle');
-      if (s.t >= 0.4) { s.mode = 'fly'; e.vx = e.facing * e.speed; e.y = s.y0; e.warnT = 0; e.play('move', true); sc.sfx.play('whoosh', { x: e.x, vol: 0.7, rate: 1.5 }); }
+      if (s.t >= (s.teleT || 0.4)) { s.mode = 'fly'; e.vx = e.facing * e.speed; e.y = s.y0; e.warnT = 0; e.play('move', true); sc.sfx.play('whoosh', { x: e.x, vol: 0.7, rate: 1.5 }); }
       return;
     }
-    e.vy = 0; e.y = s.y0;
+    e.vy = 0; e.y = s.y0; if (s.hitCd > 0) s.hitCd -= dt;
     const g = H.fx, f = Math.sign(e.vx) || 1;                                                  // subtle speed lines trailing behind
     for (let i = 0; i < 3; i++) { const yy = e.y - 7 + (i - 1) * 4, ln = 12 + ((e.t * 90 + i * 17) % 16); g.lineStyle(1, e.friendly ? 0x9af2ff : 0xffffff, 0.22 + 0.1 * (i % 2)); g.lineBetween(e.x - f * 10, yy, e.x - f * (10 + ln), yy); }
     if (e.friendly) {                                                                          // PARRIED: it flies back and hurts the enemies it meets
@@ -56,13 +56,16 @@ const plane = {
       }
     } else {
       for (const p of H.humans) {
-        if (p.dead || !overlap(e, p, 2)) continue;
+        if (p.dead || (s.hitCd > 0) || !overlap(e, p, 2)) continue;
         const res = H.hurtPlayer(e, p, { dmg: 1 }, f);
-        if (res === 'parried') e.s.mode = 'fly'; else { sc.spark(Math.round(e.x), Math.round(e.y - 6), [[255, 255, 255], [200, 200, 230]], 8); e.vanish(); }
+        if (res === 'parried') e.s.mode = 'fly'; else { sc.spark(Math.round(e.x), Math.round(e.y - 6), [[255, 255, 255], [200, 200, 230]], 8); s.hitCd = 0.7; }      // it survives the hit and flies on
         return;
       }
     }
-    if (e.x < -70 || e.x > W + 70) e.vanish();                                                // out past the blast zone: gone, no points
+    if (e.friendly) { if (e.x < -70 || e.x > W + 70) e.vanish(); return; }                       // a parried one is gone once it leaves
+    if ((f < 0 && e.x < -12) || (f > 0 && e.x > W + 12)) {                                       // hit the edge: it turns 180 degrees, shivers a moment, and zips back (until it is dealt with)
+      e.x = f < 0 ? -12 : W + 12; e.facing = -f; e.vx = 0; s.mode = 'tele'; s.t = 0; s.teleT = 0.3; e.warnT = 0; warn(e, 0.3, 'blink', 0xffffff); tell(e, 0.35, 1.5);
+    }
   },
 };
 
