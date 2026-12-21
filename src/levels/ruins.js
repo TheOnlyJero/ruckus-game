@@ -71,7 +71,7 @@ function attemptLayout(W, H, gy, opt) {
   const blocked = (x0, x1, y) => plats.some((q) => Math.min(x1, q.x1) - Math.max(x0, q.x0) + 20 > 0 && Math.abs(y - q.y) < 56);      // 10 px of air on each side, and head room for a stickman (one above another needs 56 px)
   const place = (tier, forced) => {
     for (let tries = 0; tries < 60; tries++) {
-      const kind = forced || (tier === 1 ? pick(['m', 'm', 'm', 's', 's']) : pick(['s', 's', 's', 'm', 'm']));      // the big deck needs room: if it does not fit, the next try may pick the small plank
+      const kind = forced || (tier === 1 ? pick(['s', 's', 's', 'm']) : pick(['s', 's', 's', 's', 'm']));      // the big deck needs room: if it does not fit, the next try may pick the small plank
       const w = KINDS[kind].w, sup = tier === 1 ? pick(ground) : pick(plats.filter((p) => p.tier === tier - 1));
       if (!sup) return false;
       const rise = Math.round(R(30, MAX_RISE - 3)), y = Math.round(sup.y - rise); if (y < yMin) continue;
