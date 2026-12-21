@@ -80,8 +80,9 @@ const eye = {
     } else if (s.mode === 'tele') {                                                            // TELEGRAPH 0.5 s: stops, the whole eye flashes red / white, tracking the target
       e.vx *= Math.max(0, 1 - 8 * dt); e.vy *= Math.max(0, 1 - 8 * dt); e.facing = Math.sign(dx) || e.facing;
       e.warnC = Math.floor(s.t * 18) % 2 ? 0xff3030 : 0xffffff;
-      const ox = e.x + e.facing * 8, oy = e.y - e.h * 0.55, ax = tgt.x - ox, ay = tgt.y - 14 - oy, L = Math.hypot(ax, ay) || 1;
+      const pp = e.pupilPos(), ox = pp.x, oy = pp.y, ax = tgt.x - ox, ay = tgt.y - 14 - oy, L = Math.hypot(ax, ay) || 1;        // the laser comes out of the PUPIL
       sc.horde.fx.lineStyle(1, 0xff5a5a, 0.35 + 0.25 * Math.sin(s.t * 40)); sc.horde.fx.lineBetween(ox, oy, ox + ax / L * 26, oy + ay / L * 26);
+      sc.horde.orb('s', ox, oy, s.t / 0.5);                                                    // the charge orb grows on the pupil (4 frames over the telegraph)
       if (s.t >= 0.5) {                                                                        // SHOOT: a slow pixel laser along the aimed line
         const sp = 125; sc.horde.shot({ kind: 'laser', x: ox, y: oy, vx: ax / L * sp, vy: ay / L * sp, owner: e, dmg: 1, life: 4 });
         e.vx -= ax / L * 45; e.vy -= ay / L * 45; e.warnT = 0; s.mode = 'recover'; s.t = 0; sc.sfx.play('dive', { x: e.x, vol: 0.5, rate: 1.7 });
@@ -108,15 +109,15 @@ const eyeboss = {
         break;
       case 'laserTele': {                                                                      // lock-on flash 0.7 s, a thin aim line
         e.vx *= 0.9; e.vy *= 0.9; if (tgt) e.facing = Math.sign(tgt.x - e.x) || e.facing; if (s.t < 0.05) { warn(e, 0.7, 'blink', 0xffffff); aim(e, 'attack', 3, 0.7); s.side = Math.random() < 0.5 ? -1 : 1; }
-        const px = tgt ? tgt.x : e.x; fx.lineStyle(1, 0xff4040, 0.4 + 0.3 * Math.sin(s.t * 40)); fx.lineBetween(e.x, cy, clamp(px, 8, W - 8), a.gy);
+        const px = tgt ? tgt.x : e.x, pp = e.pupilPos(); fx.lineStyle(1, 0xff4040, 0.4 + 0.3 * Math.sin(s.t * 40)); fx.lineBetween(pp.x, pp.y, clamp(px, 8, W - 8), a.gy);
+        H.orb('l', pp.x, pp.y, s.t / 0.7);                                                     // the charge orb grows on the pupil
         if (s.t >= 0.7) { s.x0 = clamp(px + s.side * 200, 10, W - 10); s.x1 = clamp(px - s.side * 200, 10, W - 10); s.mode = 'laserSweep'; s.t = 0; s.hit = {}; e.warnT = 0; sc.cameras.main.shake(900, 0.003); sc.sfx.play('whooshLow', { x: e.x, vol: 1 }); }
         break;
       }
       case 'laserSweep': {                                                                     // a thick beam from the eye to a floor point that sweeps across the stage
-        e.vx *= 0.9; e.vy *= 0.9; const T = 1.5, q = Math.min(1, s.t / T), fxp = s.x0 + (s.x1 - s.x0) * q, x0 = e.x, y0 = cy;
+        e.vx *= 0.9; e.vy *= 0.9; const T = 1.5, q = Math.min(1, s.t / T), fxp = s.x0 + (s.x1 - s.x0) * q, pp = e.pupilPos(), x0 = pp.x, y0 = pp.y;        // the beam starts at the pupil
         const ang = Math.atan2(a.gy - y0, fxp - x0), x1 = x0 + Math.cos(ang) * 460, y1 = y0 + Math.sin(ang) * 460, ey = Math.min(y1, a.gy + 2), ex = x0 + (x1 - x0) * ((ey - y0) / (y1 - y0 || 1));
-        fx.lineStyle(9, 0xff2a2a, 0.55); fx.lineBetween(x0, y0, ex, ey); fx.lineStyle(5, 0xff8a3c, 0.9); fx.lineBetween(x0, y0, ex, ey); fx.lineStyle(2, 0xffffff, 1); fx.lineBetween(x0, y0, ex, ey);
-        fx.fillStyle(0xffffff, 0.9).fillRect(Math.round(ex) - 3, Math.round(ey) - 2, 6, 3);
+        H.beam(x0, y0, Math.atan2(ey - y0, ex - x0), Math.hypot(ex - x0, ey - y0), Math.floor(s.t * 16));      // muzzle + tiled mid + tip (assets/fx/eye)
         for (const p of H.humans) {
           if (p.dead || s.hit[p.uid]) continue; const b = p.body; let on = false;
           for (let i = 0; i <= 48 && !on; i++) { const x = x0 + (ex - x0) * i / 48, y = y0 + (ey - y0) * i / 48; if (x > b.left - 4 && x < b.right + 4 && y > b.top - 4 && y < b.bottom + 4) on = true; }

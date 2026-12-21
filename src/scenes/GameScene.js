@@ -7,7 +7,7 @@ import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { extendPainted, extendChamber } from '../levels/extend.js';
 import { Horde } from '../horde/Horde.js';
-import { ENEMY_SHEETS } from '../horde/enemies.js';
+import { ENEMY_SHEETS, EYE_FX } from '../horde/enemies.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
 import { BotBrain, DummyBrain, InsaneBrain } from '../ai/Brain.js';
@@ -57,6 +57,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, e] of Object.entries(EXPLOSIONS)) this.load.spritesheet('boom_' + k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the bomb's blast and fire pillar
     for (const [k, e] of Object.entries({ fx_burst: MOLOTOV_FX.fire, fx_glass: MOLOTOV_FX.glass, fx_patch: MOLOTOV_FX.patch })) this.load.spritesheet(k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the molotov's break
     for (const k of ENEMY_SHEETS) { this.load.spritesheet('en_' + k, `assets/enemies/${k}.png`, this.sheetFrame(k)); this.load.json('en_' + k + '_json', `assets/enemies/${k}.json`); }
+    for (const k of EYE_FX) this.load.image('eyefx_' + k, `assets/fx/eye/${k}.png`);
     for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
 

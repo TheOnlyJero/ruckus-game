@@ -67,6 +67,12 @@ export class Enemy {
     const j = this.scene.cache.json.get('en_' + this.d.sheet + '_json'), f = this.sprite.frame ? +this.sprite.frame.name : 0, h = j && j.hold && j.hold[f] || [27, 22], fl = this.facing < 0 ? -1 : 1;
     return { x: this.x + (h[0] - this.d.origin[0] * j.frameWidth) * fl * this.sc, y: this.y + (h[1] - this.d.origin[1] * j.frameHeight) * this.sc, ok: !!(j && j.hold && j.hold[f]) };
   }
+  /** where the pupil is right now, in the world (the eyes' lasers come out of it): the sheet JSON's "pupil" maps frame -> point, measured from the art. Follows the facing like holdPos. */
+  pupilPos() {
+    const j = this.scene.cache.json.get('en_' + this.d.sheet + '_json'), f = this.sprite.frame ? +this.sprite.frame.name : 0, m = j && j.pupil, fl = this.facing < 0 ? -1 : 1;
+    const p = m && (m[f] || m[0]); if (!p) return { x: this.x + fl * 8, y: this.y - this.h * 0.55 };      // (no map: the old guess)
+    return { x: this.x + (p[0] - this.d.origin[0] * j.frameWidth) * fl * this.sc, y: this.y + (p[1] - this.d.origin[1] * j.frameHeight) * this.sc };
+  }
   syncHeld() {
     const h = this.held, hp = this.holdPos(); if (!this.hasBomb || !hp.ok || this.dying) { h.setVisible(false); return; }
     const it = itemById('bomb'), f = Math.floor(this.scene.time.now / 90) % it.frames.length, t = itemFrameTexture(this.scene, it, f);

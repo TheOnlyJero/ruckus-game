@@ -39,9 +39,17 @@ Waves of enemies walk and fly in from both sides. Solo or two players on one scr
 | Small Spider (packs of 3-5) | 2 | crouch, hop-bite; may crawl on the ceiling on closed stages |
 | Slime | 2 | hops at you; splits into 2 tiny slimes on KO |
 | Paper Airplane | 3 | 0.4 s wobble at the edge, then flies fast; **parry reflects it** and it hurts enemies |
-| Angry Eyeball | 5 | 0.5 s flash, slow laser (parry reflects) |
+| Angry Eyeball | 5 | 0.5 s flash while a charge orb grows on its pupil, then a slow laser out of the pupil (parry reflects it, cyan) |
 | Bomber | 6 | carries the real bomb item and throws it; explosions hurt players AND enemies |
 | Big Spider | 6 | stalk, 0.45 s crouch, pounce; web spit slows you |
 | Ghost | 7 | faint drift, solidifies 0.4 s, swipes, fades away |
 | Golem | 8 | super armor, 0.7 s smash wind-up, 0.8 s recover |
-| BIG EYE (boss, wave 10) | boss | tracking laser, summons, parryable anger dash, 1 s dizzy after each |
+| BIG EYE (boss, wave 10) | boss | charge orb, then a sweeping beam out of the pupil, summons, parryable anger dash, 1 s dizzy after each |
+
+## Eye laser art (assets/fx/eye)
+Made from one sheet, shared 16-colour palette, all pointing right. Loaded as `eyefx_<name>` (list: `EYE_FX` in enemies.js), drawn each frame by `Horde.stamp()` (pooled images, nothing to clean up).
+- `orb_s_0..3` / `orb_l_0..3`: the charge before firing (small eye 21 px, big eye 33 px), 4 frames over the telegraph.
+- `laser_s`: the small eye's shot (31x9). `beam_muzzle` + `beam_mid` (45 px tile, seamless, drawn every 44 px) + `beam_tip`: the big eye's beam (`Horde.beam`).
+- `burst_0..2`: hit / parry flash, 70 ms a frame (`Horde.burst`). A parried laser and its burst use cyan copies made at start (`cyanFx`).
+- Where the laser comes out: the `pupil` map in `eye.json` / `eye_boss.json` (frame -> point, measured from the sprite) and `Enemy.pupilPos()`.
+

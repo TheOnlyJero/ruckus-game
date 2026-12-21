@@ -53,6 +53,7 @@ export class Horde {
     registerEnemyAnims(scene); makeIcons(scene);
     this.bars = scene.add.graphics().setDepth(40); this.gfx = scene.add.graphics().setDepth(41);
     this.shotG = scene.add.graphics().setDepth(43); this.fx = scene.add.graphics().setDepth(44); this.shots = [];      // enemy projectiles (lasers, webs) and the beams / aim lines the enemies draw each frame
+    this.stampPool = []; this.stampN = 0; this.bursts = []; this.cyanFx();                                         // the eyes' laser art (assets/fx/eye): pooled images redrawn every frame
     this.buildHud();
   }
   load() { try { return JSON.parse(localStorage.getItem(KEY(this.two))) || { wave: 0, score: 0 }; } catch (e) { return { wave: 0, score: 0 }; } }
@@ -86,13 +87,13 @@ export class Horde {
   // ---------------------------------------------------------------- waves
   update(dt, rdt) {
     const s = this.s, m = s.match;
-    this.hudTick(); this.fx.clear();
+    this.hudTick(); this.fx.clear(); this.stampBegin();
     if (this.state === 'wait') { if (m.fighting) { this.state = 'breather'; this.t = 1.0; this.wave = 0; } else return; }
     // enemies and pickups always move (a K.O. slow-mo is already in dt)
     const players = this.humans;
     for (const e of this.enemies) e.update(dt, players);
-    this.separate(dt); this.shotsTick(dt);
-    this.enemies = this.enemies.filter((e) => { if (e.dead) { e.destroy(); return false; } return true; });
+    this.separate(dt); this.shotsTick(dt); this.burstsTick(dt);
+    this.enemies =this.enemies.filter((e) => { if (e.dead) { e.destroy(); return false; } return true; });
     if (!m.fighting) { this.drawBars(); return; }
     this.meleeTick();
     this.dropsTick(dt, rdt);
@@ -267,20 +268,18 @@ export class Horde {
     const g = this.shotG, s = this.s, a = s.arena; g.clear();
     for (const sh of this.shots) {
       sh.age += dt; sh.life -= dt; sh.vy += sh.g * dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt;
-      if (sh.y > a.gy || sh.x < -30 || sh.x > a.w + 30 || sh.y < -30) { sh.life = 0; if (sh.kind === 'web' && sh.y > a.gy) s.spark(Math.round(sh.x), a.gy - 2, [[235, 255, 235], [150, 230, 140]], 5); }
+      if (sh.y > a.gy || sh.x < -30 || sh.x > a.w + 30 || sh.y < -30) { sh.life = 0; if (sh.kind === 'web' && sh.y > a.gy) s.spark(Math.round(sh.x), a.gy - 2, [[235, 255, 235], [150, 230, 140]], 5); if (sh.kind === 'laser' && sh.y > a.gy) this.burst(sh.x, a.gy - 3, sh.friendly); }
       if (sh.life <= 0) continue;
       const L = Math.hypot(sh.vx, sh.vy) || 1, ux = sh.vx / L, uy = sh.vy / L;
-      if (sh.kind === 'laser') {                                                                // a pixel laser: a bright dash with a fading tail
-        const col = sh.friendly ? [0x9af2ff, 0xe8fdff] : [0xff3a3a, 0xffd0c0];
-        for (let i = 3; i >= 0; i--) { g.lineStyle(i === 0 ? 2 : 1, i === 0 ? col[1] : col[0], i === 0 ? 1 : 0.55 - i * 0.12); g.lineBetween(sh.x - ux * (4 + i * 5), sh.y - uy * (4 + i * 5), sh.x - ux * (i * 5), sh.y - uy * (i * 5)); }
-        g.fillStyle(col[1], 1).fillRect(Math.round(sh.x) - 1, Math.round(sh.y) - 1, 3, 3);
+      if (sh.kind === 'laser') {                                                                // the eye's laser: the art points right, the bright head sits on (x, y); a parried one turns cyan
+        this.stamp(sh.friendly ? 'laser_s_f' : 'laser_s', sh.x, sh.y, { ax: 30, ay: 4.5, rot: Math.atan2(sh.vy, sh.vx), depth: 43.5 });
       } else {
         g.fillStyle(0x2c4a2c, 1).fillCircle(Math.round(sh.x), Math.round(sh.y), 4); g.fillStyle(0xdfffe0, 1).fillCircle(Math.round(sh.x), Math.round(sh.y), 3); g.fillStyle(0x8fe08a, 1).fillRect(Math.round(sh.x) - 1, Math.round(sh.y) - 1, 2, 2);
       }
       if (sh.friendly) {                                                                        // a parried shot hurts the enemies
         for (const e of this.enemies) {
           if (e.dying || e.dead || e === sh.owner && sh.age < 0.2) continue; const b = e.body;
-          if (sh.x > b.left - 2 && sh.x < b.right + 2 && sh.y > b.top - 2 && sh.y < b.bottom + 2) { e.receive({ id: ++s.bombId + 8500, dmg: 12 * (sh.by && sh.by.hordePower || 1), dir: Math.sign(sh.vx) || 1, knock: { angle: 0.5, mul: 1.3 }, src: sh.by, melee: true }); s.spark(Math.round(sh.x), Math.round(sh.y), [[255, 255, 255], [120, 230, 255]], 6); sh.life = 0; break; }
+          if (sh.x > b.left - 2 && sh.x < b.right + 2 && sh.y > b.top - 2 && sh.y < b.bottom + 2) { e.receive({ id: ++s.bombId + 8500, dmg: 12 * (sh.by && sh.by.hordePower || 1), dir: Math.sign(sh.vx) || 1, knock: { angle: 0.5, mul: 1.3 }, src: sh.by, melee: true }); s.spark(Math.round(sh.x), Math.round(sh.y), [[255, 255, 255], [120, 230, 255]], 6); if (sh.kind === 'laser') this.burst(sh.x, sh.y, true); sh.life = 0; break; }
         }
         continue;
       }
@@ -288,12 +287,54 @@ export class Horde {
         if (p.dead) continue; const b = p.body;
         if (sh.x < b.left - 2 || sh.x > b.right + 2 || sh.y < b.top - 2 || sh.y > b.bottom + 2) continue;
         sh.life = 0; const dir = Math.sign(sh.vx) || 1, res = this.hurtPlayer(sh.owner, p, { dmg: sh.dmg }, dir);
+        if (sh.kind === 'laser') this.burst(sh.x, sh.y, res === 'parried');
         if (res === 'parried') { sh.life = 3; sh.friendly = true; sh.by = p; sh.vx = -sh.vx; sh.vy = -sh.vy; sh.age = 0; }
         else if (sh.kind === 'web' && res === 'hit') { p.webT = 2.6; s.popText(p.x, p.y - 34, 'WEBBED!', [190, 255, 190]); }
         break;
       }
     }
     this.shots = this.shots.filter((sh) => sh.life > 0);
+  }
+
+  // ---------------------------------------------------------------- the eyes' laser art (assets/fx/eye, names in EYE_FX): "stamps" = pooled images that are redrawn every frame, so nothing is left behind when an enemy is stunned or killed
+  /** a copy of the laser and the burst in cyan (a parried shot is ours): red and blue/green swapped, so white stays white */
+  cyanFx() {
+    const tm = this.s.textures;
+    for (const n of ['laser_s', 'burst_0', 'burst_1', 'burst_2']) {
+      const key = 'eyefx_' + n + '_f'; if (tm.exists(key) || !tm.exists('eyefx_' + n)) continue;
+      const img = tm.get('eyefx_' + n).getSourceImage(), t = tm.createCanvas(key, img.width, img.height), c = t.getContext();
+      c.drawImage(img, 0, 0); const d = c.getImageData(0, 0, img.width, img.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) { const r = p[i], gr = p[i + 1]; p[i] = gr; p[i + 1] = r; p[i + 2] = r; }
+      c.putImageData(d, 0, 0); t.refresh();
+    }
+  }
+  stampBegin() { for (const im of this.stampPool) im.setVisible(false); this.stampN = 0; }
+  /** draw one picture this frame. o: ax, ay = the point of the picture that sits on (x, y), in picture pixels (default: its centre pixel)  rot  flipY  crop = only the first `crop` columns  depth */
+  stamp(name, x, y, o = {}) {
+    const key = 'eyefx_' + name; if (!this.s.textures.exists(key)) return null;
+    let im = this.stampPool[this.stampN++]; if (!im) { im = this.s.add.image(0, 0, key); this.stampPool.push(im); }
+    im.setTexture(key); const w = im.width, h = im.height, rot = o.rot || 0;
+    im.setOrigin((o.ax ?? Math.floor(w / 2)) / w, (o.ay ?? Math.floor(h / 2)) / h).setRotation(rot).setFlipY(!!o.flipY).setDepth(o.depth || 45).setVisible(true);
+    im.setPosition(rot ? x : Math.round(x), rot ? y : Math.round(y));
+    if (o.crop) im.setCrop(0, 0, o.crop, h); else im.setCrop();
+    return im;
+  }
+  /** the hit / parry flash: 3 frames of 70 ms (cyan when it is ours) */
+  burst(x, y, friendly = false) { this.bursts.push({ x: Math.round(x), y: Math.round(y), t: 0, f: friendly }); }
+  burstsTick(dt) {
+    for (const b of this.bursts) { b.t += dt; const i = Math.floor(b.t / 0.07); if (i < 3) this.stamp('burst_' + i + (b.f ? '_f' : ''), b.x, b.y, { depth: 46 }); }
+    this.bursts = this.bursts.filter((b) => b.t < 0.21);
+  }
+  /** the charge orb that grows on the pupil before a shot: size 's' (small eye) or 'l' (big eye), q = 0..1 of the telegraph */
+  orb(size, x, y, q) { this.stamp(`orb_${size}_${Math.min(3, Math.floor(q * 4))}`, x, y, { depth: 45 }); }
+  /** the big eye's beam: the muzzle flare sits on (x0, y0), the mid tiles repeat along the line (they are 45 px wide, 44 apart so the seams overlap), the tip is at the far end.
+   *  `flick` (a counter) swaps the side the little arcs are on from tile to tile, so it crackles. */
+  beam(x0, y0, ang, len, flick = 0) {
+    const MUA = 6, TIPA = 26, start = 32 - MUA - 1, end = Math.max(start, len - TIPA + 1), c = Math.cos(ang), n = Math.sin(ang);
+    this.stamp('beam_muzzle', x0, y0, { ax: MUA, ay: 12.5, rot: ang, depth: 44.2 });
+    let k = 0;
+    for (let d = start; d < end; d += 44, k++) this.stamp('beam_mid', x0 + c * d, y0 + n * d, { ax: 0, ay: 10.5, rot: ang, flipY: (k + flick) & 1, crop: Math.min(45, Math.ceil(end - d + 1)), depth: 44.1 });
+    const td = Math.max(0, len - TIPA); this.stamp('beam_tip', x0 + c * td, y0 + n * td, { ax: 0, ay: 12.5, rot: ang, depth: 44.3 });
   }
 
   // ---------------------------------------------------------------- kills, score, pickups

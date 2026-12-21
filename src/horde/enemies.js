@@ -5,6 +5,9 @@
 //   ai: a hand-made behaviour from ai.js (the new enemies; the first three use the generic chase/attack below)    fly: floats, no gravity    hpScale: how much the wave number toughens it (default 1, 0 = never)
 //   atks: attacks it picks from. { anim, strike: the frame the hit lands on, reach: how far in front it hits, dmg: x the base damage, lunge: forward push at the strike }
 export const ENEMY_SHEETS = ['hornet', 'goblin', 'zombie', 'plane', 'eye', 'eye_boss', 'spider_s', 'spider_l', 'slime', 'bomber', 'golem', 'ghost'];
+/** the eyes' laser art (assets/fx/eye/<name>.png, loaded as 'eyefx_<name>'): orbs = the charge before firing (4 frames, _s small eye / _l big eye), laser_s = the small eye's shot,
+ *  beam_muzzle / beam_mid (tiles) / beam_tip = the big eye's sweeping beam, burst_0..2 = the hit / parry flash. All of them point right. */
+export const EYE_FX = ['orb_s_0', 'orb_s_1', 'orb_s_2', 'orb_s_3', 'orb_l_0', 'orb_l_1', 'orb_l_2', 'orb_l_3', 'laser_s', 'beam_muzzle', 'beam_mid', 'beam_tip', 'burst_0', 'burst_1', 'burst_2'];
 
 export const ENEMY_TYPES = {
   goblin: { sheet: 'goblin', scale: 1, origin: [0.5, 1], w: 16, h: 28, hp: 26, speed: 58, dmg: 6, knock: 0.85, armor: 0, weight: 0.85, pts: 15, cd: 1.1, idle: 'idle', walk: 'walk', hurt: 'hurt',
