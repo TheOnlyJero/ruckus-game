@@ -21,15 +21,16 @@
     // Android: no pinch zoom (two fingers on the screen never scroll or zoom the page), no trackpad / ctrl+wheel page zoom
     document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
     window.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-    // if the page got zoomed in anyway (a pinch before this script was running, e.g. on the loading screen), put it back to 1x: re-applying the viewport tag makes the browser reset
+    // if the page was zoomed in before this script ran (a pinch on the loading screen), try to put it back to 1x: re-applying the viewport tag makes the browser reset.
+    // Only twice, a moment after the page loaded: doing it again and again makes the whole page flicker between two sizes when the browser refuses to reset.
     (function () {
-      var busy = false;
+      var tries = 0;
       function unzoom() {
-        var vv = window.visualViewport, m = document.querySelector('meta[name=viewport]'); if (!vv || !m || busy || Math.abs(vv.scale - 1) < 0.02) return;
-        busy = true; var c = m.getAttribute('content'); m.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no');
-        setTimeout(function () { m.setAttribute('content', c); busy = false; }, 150);
+        var vv = window.visualViewport, m = document.querySelector('meta[name=viewport]'); if (!vv || !m || tries >= 2 || vv.scale < 1.05) return;
+        tries++; var c = m.getAttribute('content'); m.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no');
+        setTimeout(function () { m.setAttribute('content', c); }, 150);
       }
-      window.addEventListener('load', unzoom); setInterval(unzoom, 1200); if (window.visualViewport) window.visualViewport.addEventListener('resize', unzoom);
+      setTimeout(unzoom, 1500); setTimeout(unzoom, 4000);
     })();
     ['selectstart', 'contextmenu', 'dblclick'].forEach(function (t) {
       document.addEventListener(t, function (e) { var el = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target; if (el && el.closest && el.closest('input, textarea, [contenteditable]')) return; e.preventDefault(); });
