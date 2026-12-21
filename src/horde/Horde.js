@@ -55,8 +55,8 @@ export class Horde {
     this.waveBan = s.add.image(W / 2, 14, 'hz_wave_banner_small').setScale(2).setDepth(59);                  // the wave label: the small banner at 2x, the flag beside it
     this.waveFlag = s.add.image(W / 2 - 70, 14, 'hz_wave_flag').setDepth(59);
     this.waveG = new Glyphs(s, W / 2, 9, 2, WHITE, 'center', 60); this.waveG.set('WAVE 1');
-    this.kosG = new Glyphs(s, W / 2 - 4, 31, 2, WHITE, 'right', 60); this.scoreG = new Glyphs(s, W / 2 + 4, 31, 2, GOLD, 'left', 60);
-    this.skullI = s.add.image(0, 36, 'hz_skull').setDepth(59); this.coinI = s.add.image(0, 36, 'hz_score_coin').setDepth(59);
+    this.kosG = new Glyphs(s, W / 2, 31, 2, WHITE, 'left', 60); this.scoreG = new Glyphs(s, W / 2, 31, 2, GOLD, 'left', 60);
+    this.skullI = s.add.image(0, 36, 'hz_skull').setScale(0.5).setDepth(59); this.coinI = s.add.image(0, 36, 'hz_score_coin').setScale(0.5).setDepth(59);      // small UI icons (half size)
     this.bestG = new Glyphs(s, W / 2, 46, 1, GREY, 'center', 60);
     this.bossName = s.add.image(W / 2, 56, pixelText(s, 'BOSS', RED, 2, 1)).setOrigin(0.5, 0).setDepth(61).setVisible(false);
     this.bossBar = s.add.graphics().setDepth(61);
@@ -65,8 +65,11 @@ export class Horde {
   }
   refreshHud() {
     const W = this.s.arena.w, kos = `KOS ${this.kos}`, sc = `${this.score}`, wide = (t) => t.length * 8 - 2;
-    this.waveG.set(`WAVE ${Math.max(1, this.wave)}`); this.kosG.set(kos); this.scoreG.set(sc);
-    this.skullI.setX(Math.round(W / 2 - 4 - wide(kos) - 15)); this.coinI.setX(Math.round(W / 2 + 4 + wide(sc) + 15));     // the skull left of KOS, the coin right of the score
+    this.waveG.set(`WAVE ${Math.max(1, this.wave)}`);
+    // one row, centred as a whole: [skull] KOS n   score [gem]
+    const ic = 12, g1 = 3, g2 = 8, wk = wide(kos), ws = wide(sc), total = ic + g1 + wk + g2 + ws + g1 + ic, x0 = Math.round(W / 2 - total / 2);
+    this.skullI.setX(x0 + ic / 2); this.kosG.x = x0 + ic + g1; this.kosG.str = null; this.kosG.set(kos);
+    this.scoreG.x = x0 + ic + g1 + wk + g2; this.scoreG.str = null; this.scoreG.set(sc); this.coinI.setX(x0 + total - ic / 2);
     this.bestG.set(this.best.wave ? `BEST WAVE ${this.best.wave}` : 'NO BEST YET');
   }
   /** the "WAVE N" announcement: the medium banner (2x) slides in from the left, holds, slides out to the right */
@@ -93,9 +96,10 @@ export class Horde {
       let col = 0;
       for (const [k, icon] of BUFFS) {
         const left = p[k] || 0; if (p.dead || left <= 0 || (k === 'invuln' && !p.shieldBuff)) continue;
-        const im = this.buffIcons[n] || (this.buffIcons[n] = this.s.add.image(0, 0, icon).setDepth(60).setOrigin(0, 0)); n++;
-        const W = this.s.arena.w, r = row > 0;                                                        // under that player's own HUD corner (P1 left, P2 right), below the item icon
-        im.setTexture(icon).setOrigin(r ? 1 : 0, 0).setPosition(r ? W - 8 - col * 26 : 8 + col * 26, 70).setVisible(left > 2 || Math.floor(t * 6) % 2 === 0); col++;
+        const im = this.buffIcons[n] || (this.buffIcons[n] = this.s.add.image(0, 0, icon).setDepth(60).setOrigin(0, 0).setScale(0.5)); n++;
+        const W = this.s.arena.w, r = row > 0, h = this.s.match.hud && this.s.match.hud[row], py = h && h.small ? 36 : 43, pips = h ? h.pips.length : 3;
+        const run = 8 + pips * 11 + 4 + col * 13;                                                       // small 12px icons in the stock-pip row, right after the pips: clear of the % and of the item icon below
+        im.setTexture(icon).setScale(0.5).setOrigin(r ? 1 : 0, 0).setPosition(r ? W - run : run, py - 1).setVisible(left > 2 || Math.floor(t * 6) % 2 === 0); col++;
       }
       if (p.shieldBuff && !(p.invuln > 0)) p.shieldBuff = false;
     });
@@ -403,8 +407,8 @@ export class Horde {
   dropsTick(dt, rdt) {
     const gy = this.s.arena.gy;
     for (const d of this.drops) {
-      d.t += rdt; d.life -= rdt; d.vy += 420 * dt; d.y += d.vy * dt; if (d.y > gy - 12) { d.y = gy - 12; d.vy = d.vy > 60 ? -d.vy * 0.35 : 0; }
-      const bob = d.vy === 0 ? Math.sin(d.t * 5) * 2 : 0, fade = d.life < 3 ? (Math.floor(d.life * 8) % 2 ? 0.35 : 1) : 1; d.img.setPosition(Math.round(d.x), Math.round(d.y + bob)).setAlpha(fade);
+      d.t += rdt; d.life -= rdt; d.vy += 420 * dt; d.y += d.vy * dt; if (d.y > gy - 22) { d.y = gy - 22; d.vy = d.vy > 60 ? -d.vy * 0.35 : 0; }
+      const bob = d.vy === 0 ? -(Math.sin(d.t * 4) * 0.5 + 0.5) * 3 : 0, fade = d.life < 3 ? (Math.floor(d.life * 8) % 2 ? 0.35 : 1) : 1; d.img.setPosition(Math.round(d.x), Math.round(d.y + bob)).setAlpha(fade);
       const af = this.s.afx, dd = DROPS[d.kind];
       if (af) {
         const sp = af.hold(d, 'pickup_sparkles', d.x, d.y + bob, { depth: 29 }); if (sp) sp.setAlpha(fade);                         // sparkles around it while it lies there
