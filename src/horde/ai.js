@@ -17,6 +17,8 @@ function aim(e, name, strikeFrame, tele) {
 }
 const tell = (e, vol = 0.5, rate = 1) => e.scene.sfx.play('tell', { x: e.x, vol: e.boss ? 0.9 : vol, rate });
 const warn = (e, t, mode, col) => { e.warnT = t; e.warnMode = mode; e.warnC = col; };
+/** the WARNING FLASH over its head, once, on the frame the step's clock passes `at` seconds (the step's clock s.t starts at 0) */
+const alertAt = (e, s, dt, at) => { if (s.t >= at && s.t - dt < at) e.alert(); };
 /** float toward a point (the same easing the hornet uses) */
 function steer(e, wx, wy, sp, dt) { const k = Math.min(1, dt * 2.6); e.vx += (clamp((wx - e.x) * 1.6, -sp, sp) - e.vx) * k; e.vy += (clamp((wy - e.y) * 2, -sp, sp) - e.vy) * k; }
 /** it touches a player: that is the hit (each player once per `hit` set) */
@@ -34,7 +36,8 @@ const nearestPlayerY = (e, tgt) => (tgt ? tgt.y : e.scene.arena.gy);
 const plane = {
   run(e, dt, tgt) {
     const s = e.s, sc = e.scene, W = sc.arena.w, H = sc.horde;
-    if (!s.mode) { s.mode = 'tele'; s.t = 0; s.y0 = e.y; warn(e, 0.4, 'blink', 0xffffff); tell(e, 0.5, 1.7); sc.spark(Math.round(e.x), Math.round(e.y - 6), [[255, 255, 255], [255, 226, 96]], 6); }
+    if (!s.mode) { s.mode = 'tele'; s.t = 0; s.y0 = e.y; warn(e, 0.4, 'blink', 0xffffff); tell(e, 0.5, 1.7); sc.spark(Math.round(e.x), Math.round(e.y - 6), [[255, 255, 255], [255, 226, 96]], 6);
+      const f = e.facing < 0 ? -1 : 1; if (sc.afx) sc.afx.play('dive_warning_streak', e.x + f * 34, e.y - 6, { rot: f > 0 ? Math.PI / 4 : -Math.PI / 4, flipX: f < 0, depth: 44 }); }      // the streak (drawn bottom-left to top-right) turned to point along its flight
     s.t += dt; e.facing = e.vx ? Math.sign(e.vx) : e.facing;
     if (s.mode === 'tele') {                                                                  // TELEGRAPH 0.4 s: it shivers at the edge with a bright flash
       e.vx = 0; e.vy = 0; e.y = s.y0 + Math.sin(s.t * 46) * 2.2; e.x += Math.sin(s.t * 31) * 0.4; e.play('idle');
@@ -111,6 +114,7 @@ const eyeboss = {
         e.vx *= 0.9; e.vy *= 0.9; if (tgt) e.facing = Math.sign(tgt.x - e.x) || e.facing; if (s.t < 0.05) { warn(e, 0.7, 'blink', 0xffffff); aim(e, 'attack', 3, 0.7); s.side = Math.random() < 0.5 ? -1 : 1; }
         const px = tgt ? tgt.x : e.x, pp = e.pupilPos(); fx.lineStyle(1, 0xff4040, 0.4 + 0.3 * Math.sin(s.t * 40)); fx.lineBetween(pp.x, pp.y, clamp(px, 8, W - 8), a.gy);
         H.orb('l', pp.x, pp.y, s.t / 0.7);                                                     // the charge orb grows on the pupil
+        alertAt(e, s, dt, 0.25);
         if (s.t >= 0.7) { s.x0 = clamp(px + s.side * 200, 10, W - 10); s.x1 = clamp(px - s.side * 200, 10, W - 10); s.mode = 'laserSweep'; s.t = 0; s.hit = {}; e.warnT = 0; sc.cameras.main.shake(900, 0.003); sc.sfx.play('whooshLow', { x: e.x, vol: 1 }); }
         break;
       }
@@ -127,12 +131,12 @@ const eyeboss = {
         break;
       }
       case 'summonTele':                                                                       // flashes purple, then calls its minions
-        e.vx *= 0.9; e.vy *= 0.9; if (s.t < 0.05) warn(e, 0.8, 'blink', 0xb060ff);
+        e.vx *= 0.9; e.vy *= 0.9; if (s.t < 0.05) warn(e, 0.8, 'blink', 0xb060ff); alertAt(e, s, dt, 0.35);
         if (Math.floor(s.t * 20) % 3 === 0) sc.spark(Math.round(e.x + rnd(-20, 20)), Math.round(cy + rnd(-20, 20)), [[176, 96, 255], [255, 255, 255]], 1);
         if (s.t >= 0.8) { H.summonBoss(e); e.warnT = 0; s.mode = 'dizzy'; s.t = 0; }
         break;
       case 'dashTele': {                                                                       // turns red, drops to the player's height and shakes
-        if (s.t < 0.05) { warn(e, 0.6, 'tint', 0xff4a4a); s.dir = tgt ? Math.sign(tgt.x - e.x) || 1 : 1; }
+        if (s.t < 0.05) { warn(e, 0.6, 'tint', 0xff4a4a); s.dir = tgt ? Math.sign(tgt.x - e.x) || 1 : 1; } alertAt(e, s, dt, 0.15);
         e.facing = s.dir; e.vx *= 0.8; e.vy += ((tgt ? tgt.y - 20 : a.gy - 30) - e.y) * 4 * dt - e.vy * 6 * dt; e.shakeX = Math.round((Math.random() - 0.5) * 5);
         if (s.t >= 0.6) { e.shakeX = 0; e.warnT = 0.5; s.mode = 'dash'; s.t = 0; s.hit = {}; e.vx = s.dir * 400; e.vy = 0; sc.sfx.play('dive', { x: e.x, vol: 1, rate: 0.8 }); sc.cameras.main.shake(260, 0.006); }
         break;
@@ -259,9 +263,9 @@ const bomber = {
       if (ax < 26 && dy < 46) { s.mode = 'tele'; s.t = 0; e.vx = 0; warn(e, 0.3, 'blink', 0xff5a3c); tell(e, 0.7, 1.4); }
       else if (e.hasBomb && ax >= 85 && ax <= 175 && e.tcd <= 0 && e.fuse > 1.4 && e.onGround) { s.mode = 'throw'; s.t = 0; e.vx = 0; warn(e, 0.32, 'blink', 0xffe27a); aim(e, 'attack', 4, 0.32); tell(e, 0.5, 1.2); }
     } else if (s.mode === 'tele') {                                                             // DETONATE up close: a short flash first
-      e.vx *= Math.max(0, 1 - 12 * dt); if (s.t >= 0.3) boom(e);
+      e.vx *= Math.max(0, 1 - 12 * dt); alertAt(e, s, dt, 0.001); if (s.t >= 0.3) boom(e);
     } else if (s.mode === 'throw') {                                                            // THROW the bomb: the same item the players throw
-      e.vx *= Math.max(0, 1 - 10 * dt); e.facing = dir;
+      e.vx *= Math.max(0, 1 - 10 * dt); e.facing = dir; alertAt(e, s, dt, 0.001);
       if (s.t >= 0.32) {
         const hp = e.holdPos(), T = 0.7, ty = tgt.y - 16, vx = clamp((tgt.x - hp.x) / T, -330, 330), vy = clamp((ty - hp.y) / T - 0.5 * G * T, -420, 40);
         sc.addBomb({ owner: e, x: hp.x, y: hp.y, vx, vy, kind: 'throw', fuse: 1.5, facing: dir, item: itemById('bomb'), scale: 2 });

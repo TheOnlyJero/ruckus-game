@@ -96,9 +96,15 @@ export class Victory {
 
     // --- stats box (bottom left) ---
     const st = winner.stats, lines = match.statLines || [`HITS ${st.hits}`, `BEST COMBO ${st.maxCombo}`, `DAMAGE ${Math.round(st.dealt)}`];
-    add(scene.add.rectangle(8, H - 54, 110, 46, 0x120a30, 0.72).setOrigin(0, 0).setDepth(D + 20));
-    add(scene.add.rectangle(8, H - 54, 3, 46, 0xffe45a).setOrigin(0, 0).setDepth(D + 21));
-    lines.forEach((l, i) => add(scene.add.image(17, H - 49 + i * 13, pixelText(scene, l, WHITE, 2, 0)).setOrigin(0, 0).setDepth(D + 22)));
+    const icons = match.statIcons && match.statIcons.every((k) => scene.textures.exists(k)) ? match.statIcons : null;      // (Horde: an icon beside each line, so the rows are taller)
+    const rowH = icons ? 24 : 13, boxH = icons ? lines.length * rowH + 6 : 46, boxW = icons ? 136 : 110, tx = icons ? 44 : 17;
+    add(scene.add.rectangle(8, H - 8 - boxH, boxW, boxH, 0x120a30, 0.72).setOrigin(0, 0).setDepth(D + 20));
+    add(scene.add.rectangle(8, H - 8 - boxH, 3, boxH, 0xffe45a).setOrigin(0, 0).setDepth(D + 21));
+    lines.forEach((l, i) => {
+      const y0 = H - 8 - boxH + (icons ? 3 : 5) + i * rowH;
+      if (icons) add(scene.add.image(28, y0 + rowH / 2, icons[i]).setDepth(D + 22));
+      add(scene.add.image(tx, y0 + (icons ? rowH / 2 - 5 : 0), pixelText(scene, l, WHITE, 2, 0)).setOrigin(0, 0).setDepth(D + 22));
+    });
 
     // --- buttons (bottom right) ---
     this.btn = { rematch: { x: W - 136, y: H - 48, w: 128, h: 18 }, lobby: { x: W - 136, y: H - 26, w: 128, h: 18 } };
@@ -109,6 +115,7 @@ export class Victory {
       return r;
     };
     this.rBtn = mk(this.btn.rematch, 0xffec28, 0xa88a00, 'REMATCH');
+    if (scene.textures.exists('hz_rematch')) add(scene.add.image(this.btn.rematch.x + 13, this.btn.rematch.y + 9, 'hz_rematch').setDepth(D + 23));      // the rematch icon on the button's left end
     this.lBtn = mk(this.btn.lobby, 0xcdb9ff, 0x6a58b0, 'BACK TO LOBBY');
     this.hint = add(scene.add.image(this.btn.rematch.x - 4, H - 48 + 9, pixelText(scene, '<', WHITE, 2, 0)).setOrigin(1, 0.5).setDepth(D + 22).setVisible(false));
 

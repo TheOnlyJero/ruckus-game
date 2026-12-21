@@ -1,0 +1,135 @@
+{
+ "parry_ring": {
+  "frameWidth": 64,
+  "frameHeight": 62,
+  "columns": 8,
+  "rows": 1,
+  "frames": 8,
+  "delaysMs": [
+   50,
+   50,
+   50,
+   60,
+   60,
+   70,
+   70,
+   80
+  ],
+  "loop": false
+ },
+ "metal_glint": {
+  "frameWidth": 29,
+  "frameHeight": 32,
+  "columns": 8,
+  "rows": 1,
+  "frames": 8,
+  "delaysMs": [
+   70,
+   70,
+   70,
+   70,
+   70,
+   70,
+   70,
+   70
+  ],
+  "loop": true
+ },
+ "weapon_glint": {
+  "frameWidth": 54,
+  "frameHeight": 40,
+  "columns": 8,
+  "rows": 1,
+  "frames": 8,
+  "delaysMs": [
+   50,
+   50,
+   50,
+   60,
+   60,
+   60,
+   60,
+   70
+  ],
+  "loop": false
+ },
+ "dive_warning_streak": {
+  "frameWidth": 52,
+  "frameHeight": 56,
+  "columns": 9,
+  "rows": 1,
+  "frames": 9,
+  "delaysMs": [
+   45,
+   45,
+   45,
+   45,
+   55,
+   70,
+   60,
+   60,
+   60
+  ],
+  "loop": false
+ },
+ "daze_stars": {
+  "frameWidth": 72,
+  "frameHeight": 48,
+  "columns": 12,
+  "rows": 1,
+  "frames": 12,
+  "delaysMs": [
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80,
+   80
+  ],
+  "loop": true
+ },
+ "pickup_sparkles": {
+  "frameWidth": 46,
+  "frameHeight": 45,
+  "columns": 10,
+  "rows": 1,
+  "frames": 10,
+  "delaysMs": [
+   75,
+   75,
+   75,
+   75,
+   75,
+   75,
+   75,
+   75,
+   75,
+   75
+  ],
+  "loop": true
+ },
+ "warning_flash": {
+  "frameWidth": 50,
+  "frameHeight": 30,
+  "columns": 8,
+  "rows": 1,
+  "frames": 8,
+  "delaysMs": [
+   50,
+   45,
+   55,
+   45,
+   55,
+   45,
+   60,
+   70
+  ],
+  "loop": false
+ }
+}

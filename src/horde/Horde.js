@@ -8,26 +8,15 @@ const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY 
 const BREATHER = 4.2;                       // seconds of calm between two waves
 const KEY = (two) => `ruckus_horde_${two ? 'coop' : 'solo'}`;
 
-// pickups: little pixel icons made once. '.' empty, letters are colours (see ICON_COLS); the outline is added around them.
-const ICONS = {
-  hz_heart: { rows: ['.rr.rr.', 'rwrrrrr', 'rrrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], cols: { r: [255, 74, 90], w: [255, 190, 200] } },
-  hz_star: { rows: ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '..yyy..', '.yy.yy.', '.y...y.'], cols: { y: [255, 214, 70] } },
-  hz_shield: { rows: ['ccccccc', 'cwccccc', 'ccccccc', 'ccccccc', '.ccccc.', '..ccc..', '...c...'], cols: { c: [90, 200, 255], w: [215, 245, 255] } },
+// pickups: the art in assets/ui/horde (loaded as 'hz_<name>' by GameScene). glint = a metal glint now and then (shiny things)
+const DROPS = {
+  heart: { icon: 'hz_heart_pickup', text: 'HEAL!', col: [255, 110, 120] },
+  star: { icon: 'hz_orb_power', text: 'POWER!', col: GOLD },
+  shield: { icon: 'hz_orb_shield', text: 'SHIELD!', col: [120, 215, 255], glint: true },
+  speed: { icon: 'hz_orb_speed', text: 'SPEED!', col: [110, 240, 150] },
+  coin: { icon: 'hz_score_coin', text: '', col: GOLD, glint: true, life: 10 },
 };
-const DROPS = { heart: { icon: 'hz_heart', text: 'HEAL!', col: [255, 110, 120] }, star: { icon: 'hz_star', text: 'POWER!', col: GOLD }, shield: { icon: 'hz_shield', text: 'SHIELD!', col: [120, 215, 255] } };
-
-function makeIcons(scene) {
-  for (const [key, ic] of Object.entries(ICONS)) {
-    if (scene.textures.exists(key)) continue;
-    const h = ic.rows.length, w = ic.rows[0].length, tex = scene.textures.createCanvas(key, w + 2, h + 2), c = tex.getContext();
-    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && ic.rows[y][x] !== '.';
-    for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
-      if (on(x, y)) { const col = ic.cols[ic.rows[y][x]]; c.fillStyle = `rgb(${col})`; c.fillRect(x + 1, y + 1, 1, 1); }
-      else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) { c.fillStyle = 'rgb(22,16,26)'; c.fillRect(x + 1, y + 1, 1, 1); }
-    }
-    tex.refresh();
-  }
-}
+const BUFFS = [['powerT', 'hz_orb_power'], ['speedT', 'hz_orb_speed'], ['invuln', 'hz_orb_shield']];      // active buffs shown as icons under each player's HUD corner
 
 /** a row of single-glyph images (so a score that changes every second never makes a new texture each time) */
 class Glyphs {
@@ -50,7 +39,7 @@ export class Horde {
   constructor(scene) {
     this.s = scene; this.enemies = []; this.drops = []; this.queue = []; this.wave = 0; this.kos = 0; this.score = 0; this.streak = 0; this.streakT = 0; this.state = 'wait'; this.t = 0; this.spawnT = 0; this.cap = 7; this.over = false; this.bossRef = null;
     this.two = scene.two; this.best = this.load();
-    registerEnemyAnims(scene); makeIcons(scene);
+    registerEnemyAnims(scene);
     this.bars = scene.add.graphics().setDepth(40); this.gfx = scene.add.graphics().setDepth(41);
     this.shotG = scene.add.graphics().setDepth(43); this.fx = scene.add.graphics().setDepth(44); this.shots = [];      // enemy projectiles (lasers, webs) and the beams / aim lines the enemies draw each frame
     this.stampPool = []; this.stampN = 0; this.bursts = []; this.cyanFx();                                         // the eyes' laser art (assets/fx/eye): pooled images redrawn every frame
@@ -63,23 +52,61 @@ export class Horde {
   // ---------------------------------------------------------------- HUD
   buildHud() {
     const s = this.s, W = s.arena.w;
-    this.waveG = new Glyphs(s, W / 2, 6, 3, GOLD, 'center', 60); this.waveG.set('WAVE 1');
-    this.kosG = new Glyphs(s, W / 2 - 4, 27, 2, WHITE, 'right', 60); this.scoreG = new Glyphs(s, W / 2 + 4, 27, 2, GOLD, 'left', 60);
-    this.bestG = new Glyphs(s, W / 2, 41, 1, GREY, 'center', 60);
-    this.bossName = s.add.image(W / 2, 50, pixelText(s, 'BOSS', RED, 2, 1)).setOrigin(0.5, 0).setDepth(61).setVisible(false);
+    this.waveBan = s.add.image(W / 2, 14, 'hz_wave_banner_small').setScale(2).setDepth(59);                  // the wave label: the small banner at 2x, the flag beside it
+    this.waveFlag = s.add.image(W / 2 - 70, 14, 'hz_wave_flag').setDepth(59);
+    this.waveG = new Glyphs(s, W / 2, 9, 2, WHITE, 'center', 60); this.waveG.set('WAVE 1');
+    this.kosG = new Glyphs(s, W / 2 - 4, 31, 2, WHITE, 'right', 60); this.scoreG = new Glyphs(s, W / 2 + 4, 31, 2, GOLD, 'left', 60);
+    this.skullI = s.add.image(0, 36, 'hz_skull').setDepth(59); this.coinI = s.add.image(0, 36, 'hz_score_coin').setDepth(59);
+    this.bestG = new Glyphs(s, W / 2, 46, 1, GREY, 'center', 60);
+    this.bossName = s.add.image(W / 2, 56, pixelText(s, 'BOSS', RED, 2, 1)).setOrigin(0.5, 0).setDepth(61).setVisible(false);
     this.bossBar = s.add.graphics().setDepth(61);
+    this.buffIcons = [];
     this.refreshHud();
   }
   refreshHud() {
-    this.waveG.set(`WAVE ${Math.max(1, this.wave)}`); this.kosG.set(`KOS ${this.kos}`); this.scoreG.set(`${this.score}`);
+    const W = this.s.arena.w, kos = `KOS ${this.kos}`, sc = `${this.score}`, wide = (t) => t.length * 8 - 2;
+    this.waveG.set(`WAVE ${Math.max(1, this.wave)}`); this.kosG.set(kos); this.scoreG.set(sc);
+    this.skullI.setX(Math.round(W / 2 - 4 - wide(kos) - 15)); this.coinI.setX(Math.round(W / 2 + 4 + wide(sc) + 15));     // the skull left of KOS, the coin right of the score
     this.bestG.set(this.best.wave ? `BEST WAVE ${this.best.wave}` : 'NO BEST YET');
+  }
+  /** the "WAVE N" announcement: the medium banner (2x) slides in from the left, holds, slides out to the right */
+  waveBanner(n) {
+    const s = this.s, W = s.arena.w, cy = Math.round(s.arena.h * 0.34), str = `WAVE ${n}`, sc = str.length <= 7 ? 4 : 3;
+    const ban = s.add.image(-110, cy, 'hz_wave_banner_medium').setScale(2).setDepth(90), txt = s.add.image(-110, cy - 2, pixelText(s, str, WHITE, sc, 2)).setDepth(91);
+    const o = { x: -110 }, put = () => { ban.setX(Math.round(o.x)); txt.setX(Math.round(o.x) - 1); };
+    s.tweens.add({ targets: o, x: W / 2, duration: 320, ease: 'Back.easeOut', onUpdate: put, onComplete: () => {
+      put(); s.tweens.add({ targets: o, x: W + 110, delay: 950, duration: 260, ease: 'Quad.easeIn', onUpdate: put, onComplete: () => { ban.destroy(); txt.destroy(); } });
+    } });
+  }
+  /** two stars pop in beside WAVE CLEAR */
+  clearStars() {
+    const s = this.s, W = s.arena.w, cy = Math.round(s.arena.h * 0.3);
+    for (const dx of [-104, 104]) {
+      const st = s.add.image(Math.round(W / 2 + dx), cy, 'hz_star').setDepth(91).setScale(0);
+      s.tweens.add({ targets: st, scale: 2, duration: 260, delay: 120, ease: 'Back.easeOut', onComplete: () => s.tweens.add({ targets: st, alpha: 0, delay: 900, duration: 250, onComplete: () => st.destroy() }) });
+    }
+  }
+  /** the active buffs (POWER, SPEED, SHIELD) as small icons under each player's HUD corner; they blink in their last 2 seconds */
+  buffHud() {
+    let n = 0; const t = this.s.time.now / 1000;
+    this.humans.forEach((p, row) => {
+      let col = 0;
+      for (const [k, icon] of BUFFS) {
+        const left = p[k] || 0; if (p.dead || left <= 0 || (k === 'invuln' && !p.shieldBuff)) continue;
+        const im = this.buffIcons[n] || (this.buffIcons[n] = this.s.add.image(0, 0, icon).setDepth(60).setOrigin(0, 0)); n++;
+        const W = this.s.arena.w, r = row > 0;                                                        // under that player's own HUD corner (P1 left, P2 right), below the item icon
+        im.setTexture(icon).setOrigin(r ? 1 : 0, 0).setPosition(r ? W - 8 - col * 26 : 8 + col * 26, 70).setVisible(left > 2 || Math.floor(t * 6) % 2 === 0); col++;
+      }
+      if (p.shieldBuff && !(p.invuln > 0)) p.shieldBuff = false;
+    });
+    for (let i = n; i < this.buffIcons.length; i++) this.buffIcons[i].setVisible(false);
   }
   hudTick() {
     const b = this.bossRef, g = this.bossBar; g.clear();
     if (b && !b.dead) {
       if (this.bossHpFor !== b) { this.bossHpFor = b; this.bossHp = new HpBar(this.s, 'boss'); }      // (a fresh bar, and a fresh trail, for every boss)
-      const W = this.s.arena.w, w = 150, x = Math.round(W / 2 - w / 2), y = 66;
-      this.bossName.setVisible(true).setTexture(pixelText(this.s, b.boss.name, RED, 2, 1)).setPosition(W / 2, 52);
+      const W = this.s.arena.w, w = 150, x = Math.round(W / 2 - w / 2), y = 70;
+      this.bossName.setVisible(true).setTexture(pixelText(this.s, b.boss.name, RED, 2, 1)).setPosition(W / 2, 56);
       this.bossHp.draw(g, x, y, w, 6, b.hp, b.hpMax);
     } else this.bossName.setVisible(false);
   }
@@ -92,12 +119,12 @@ export class Horde {
     // enemies and pickups always move (a K.O. slow-mo is already in dt)
     const players = this.humans;
     for (const e of this.enemies) e.update(dt, players);
-    this.separate(dt); this.shotsTick(dt); this.burstsTick(dt);
+    this.separate(dt); this.shotsTick(dt); this.burstsTick(dt); this.dazeTick();
     this.enemies =this.enemies.filter((e) => { if (e.dead) { e.destroy(); return false; } return true; });
     if (!m.fighting) { this.drawBars(); return; }
     this.meleeTick();
     this.dropsTick(dt, rdt);
-    this.boostTick(dt);
+    this.boostTick(dt); this.buffHud();
     this.streakT -= dt; if (this.streakT <= 0) this.streak = 0;
     if (this.state === 'breather') {
       this.t -= dt;
@@ -115,13 +142,13 @@ export class Horde {
     this.cap = 6 + Math.min(6, Math.floor(this.wave / 2)) + (this.two ? 2 : 0);
     const boss = this.queue.find((q) => typeof q === 'object');
     if (boss) { s.match.banner(`BOSS WAVE ${this.wave}`, RED, 5, 1.1, 0.34); s.sfx.play('bossIn'); s.cameras.main.shake(300, 0.006); }
-    else { s.match.banner(`WAVE ${this.wave}`, GOLD, 6, 0.8, 0.34); s.sfx.play('waveStart'); }
+    else { this.waveBanner(this.wave); s.sfx.play('waveStart'); }
     this.refreshHud();
   }
   clearWave() {
     const s = this.s; this.state = 'breather'; this.t = BREATHER;
     const bonus = 100 * this.wave; this.score += bonus; this.bossRef = null; this.shots = [];
-    s.match.banner('WAVE CLEAR', GREEN, 4, 1.0, 0.3); s.sfx.play('waveClear');
+    s.match.banner('WAVE CLEAR', GREEN, 4, 1.0, 0.3); s.sfx.play('waveClear'); this.clearStars();
     for (const p of this.humans) if (!p.dead) p.percent = Math.max(0, p.percent - 12);          // a breather heals a little
     const needs = this.humans.some((p) => !p.dead && p.percent > 90);
     this.dropAt(s.arena.w / 2 + (Math.random() - 0.5) * 120, needs ? 'heart' : this.pickKind());
@@ -129,7 +156,7 @@ export class Horde {
     for (const p of this.humans) if (p.dead && p.stocks > 0) { /* respawns on its own */ }
     this.refreshHud();
   }
-  pickKind() { const r = Math.random(); return r < 0.4 ? 'heart' : r < 0.75 ? 'star' : 'shield'; }
+  pickKind() { const r = Math.random(); return r < 0.35 ? 'heart' : r < 0.6 ? 'star' : r < 0.8 ? 'shield' : 'speed'; }
 
   pickTarget() { const l = this.humans.filter((p) => !p.dead); return l.length ? l[Math.floor(Math.random() * l.length)] : null; }
   spawnNext() {
@@ -247,7 +274,7 @@ export class Horde {
   parryEnemy(en, p, dir, px, py) {
     en.hitBy[p.uid] = -1;
     en.receive({ id: -1, dmg: 14 * (p.hordePower || 1), dir: -dir, knock: { angle: 0.62, mul: 2.2 }, src: p, melee: true });
-    if (!en.dying) { en.state = 'hurt'; en.stunT = Math.max(en.stunT, en.boss ? 0.9 : 1.3); en.atk = null; en.s = {}; en.warnT = 0; en.play(en.d.hurt, true); }
+    if (!en.dying) { en.state = 'hurt'; en.stunT = Math.max(en.stunT, en.boss ? 0.9 : 1.3); en.atk = null; en.s = {}; en.warnT = 0; en.play(en.d.hurt, true); en.dazed = true; }
     p.stats.hits++; p.stats.dealt += 14;
     const mv = p.set.upkick; if (mv) en.hitBy[p.uid] = p.moveId + 1;
     this.parryFx(p, dir, px, py);
@@ -260,6 +287,7 @@ export class Horde {
     s.fx('big', px, py, dir); s.spark(px, py, [[255, 255, 255], [90, 240, 255], [255, 226, 96]], 14);
     s.hitStop(0.18); s.cameras.main.shake(220, 0.011); s.sfx.play('block', { x: px, vol: 1.3 }); s.sfx.play('parryChime', { x: px, vol: 1.2 });
     s.match.flash(0.5, 0.16, 0xcff6ff); s.vfx('ring', px, py, dir, 44, 2); s.vfx('ring', px, py, dir, 26, 0); s.match.slow(0.3, 0.34); s.parryPop(p.x, p.y - 30);
+    if (s.afx) s.afx.play('parry_ring', px, py, { depth: 48 });
   }
 
   // ---------------------------------------------------------------- the enemies' projectiles (lasers, webs): a plain list drawn into one Graphics
@@ -288,6 +316,7 @@ export class Horde {
         if (sh.x < b.left - 2 || sh.x > b.right + 2 || sh.y < b.top - 2 || sh.y > b.bottom + 2) continue;
         sh.life = 0; const dir = Math.sign(sh.vx) || 1, res = this.hurtPlayer(sh.owner, p, { dmg: sh.dmg }, dir);
         if (sh.kind === 'laser') this.burst(sh.x, sh.y, res === 'parried');
+        if (res === 'parried' && s.afx) s.afx.play('parry_ring', sh.x, sh.y, { depth: 48 });
         if (res === 'parried') { sh.life = 3; sh.friendly = true; sh.by = p; sh.vx = -sh.vx; sh.vy = -sh.vy; sh.age = 0; }
         else if (sh.kind === 'web' && res === 'hit') { p.webT = 2.6; s.popText(p.x, p.y - 34, 'WEBBED!', [190, 255, 190]); }
         break;
@@ -319,6 +348,14 @@ export class Horde {
     if (o.crop) im.setCrop(0, 0, o.crop, h); else im.setCrop();
     return im;
   }
+  /** DAZE STARS over a stunned enemy: one knocked silly by a parry (until it recovers), and the Big Eye in its dizzy pause */
+  dazeTick() {
+    const af = this.s.afx; if (!af) return;
+    for (const e of this.enemies) {
+      if (e.dying || e.dead) continue;
+      if ((e.dazed && e.state === 'hurt') || (e.ai === 'eyeboss' && e.s.mode === 'dizzy')) { const h = e.headPos(); af.hold(e, 'daze_stars', h.x, h.y - 8, { depth: 55 }); }
+    }
+  }
   /** the hit / parry flash: 3 frames of 70 ms (cyan when it is ours) */
   burst(x, y, friendly = false) { this.bursts.push({ x: Math.round(x), y: Math.round(y), t: 0, f: friendly }); }
   burstsTick(dt) {
@@ -349,7 +386,9 @@ export class Horde {
     if (en.boss) {
       s.match.banner('BOSS DOWN!', GOLD, 5, 1.0, 0.34); s.match.flash(0.7, 0.25); s.match.slow(0.25, 0.9); s.cameras.main.shake(400, 0.012); s.hitStop(0.15);
       this.dropAt(x - 14, 'heart'); this.dropAt(x + 14, Math.random() < 0.5 ? 'star' : 'shield'); this.score += 100;
+      for (const dx of [-30, 0, 30]) this.dropAt(x + dx, 'coin');
     } else if (Math.random() < (en.type === 'zombie' ? 0.16 : 0.07)) this.dropAt(x, this.pickKind());
+    else if (Math.random() < 0.15) this.dropAt(x, 'coin');                                   // the SCORE drop
     this.refreshHud();
   }
   /** a big slime bursts into two tiny ones that fly apart */
@@ -358,14 +397,19 @@ export class Horde {
     this.s.spark(Math.round(en.x), Math.round(en.y - 14), [[160, 255, 120], [255, 255, 255]], 10);
   }
   dropAt(x, kind) {
-    const s = this.s, d = DROPS[kind], img = s.add.image(Math.round(x), Math.round(s.arena.gy - 60), d.icon).setScale(2).setDepth(30);
-    this.drops.push({ img, kind, x, y: s.arena.gy - 60, vy: -80, t: 0, life: 14 });
+    const s = this.s, d = DROPS[kind], img = s.add.image(Math.round(x), Math.round(s.arena.gy - 60), d.icon).setDepth(30);
+    this.drops.push({ img, kind, x: Math.max(14, Math.min(s.arena.w - 14, x)), y: s.arena.gy - 60, vy: -80, t: 0, life: d.life || 14 });
   }
   dropsTick(dt, rdt) {
     const gy = this.s.arena.gy;
     for (const d of this.drops) {
       d.t += rdt; d.life -= rdt; d.vy += 420 * dt; d.y += d.vy * dt; if (d.y > gy - 12) { d.y = gy - 12; d.vy = d.vy > 60 ? -d.vy * 0.35 : 0; }
-      const bob = d.vy === 0 ? Math.sin(d.t * 5) * 2 : 0; d.img.setPosition(Math.round(d.x), Math.round(d.y + bob)); d.img.setAlpha(d.life < 3 ? (Math.floor(d.life * 8) % 2 ? 0.35 : 1) : 1);
+      const bob = d.vy === 0 ? Math.sin(d.t * 5) * 2 : 0, fade = d.life < 3 ? (Math.floor(d.life * 8) % 2 ? 0.35 : 1) : 1; d.img.setPosition(Math.round(d.x), Math.round(d.y + bob)).setAlpha(fade);
+      const af = this.s.afx, dd = DROPS[d.kind];
+      if (af) {
+        const sp = af.hold(d, 'pickup_sparkles', d.x, d.y + bob, { depth: 29 }); if (sp) sp.setAlpha(fade);                         // sparkles around it while it lies there
+        if (dd.glint) af.hold(d, 'metal_glint', d.x + 5, d.y + bob - 6, { depth: 31, blink: true });                               // shiny ones glint now and then
+      }
       for (const p of this.humans) {
         if (p.dead || d.taken) continue; const b = p.body;
         if (d.x > b.left - 8 && d.x < b.right + 8 && d.y > b.top - 8 && d.y < b.bottom + 8) { d.taken = true; this.collect(p, d.kind); }
@@ -375,16 +419,25 @@ export class Horde {
   }
   collect(p, kind) {
     const s = this.s, d = DROPS[kind];
+    let text = d.text;
     if (kind === 'heart') p.percent = Math.max(0, p.percent - 35);
     else if (kind === 'star') { p.hordePower = 1.6; p.powerT = 14; }
-    else if (kind === 'shield') p.invuln = Math.max(p.invuln, 6);
-    s.sfx.play('pickup', { x: p.x }); s.popText(p.x, p.y - 34, d.text, d.col); s.spark(Math.round(p.x), Math.round(p.y - 10), [[255, 255, 255], d.col], 10);
+    else if (kind === 'shield') { p.invuln = Math.max(p.invuln, 6); p.shieldBuff = true; }
+    else if (kind === 'speed') { p.hordeSpeed = 1.35; p.speedT = 12; }
+    else if (kind === 'coin') { const pts = 25 + 5 * this.wave; this.score += pts; text = '+' + pts; this.refreshHud(); }
+    if (s.afx) s.afx.play('pickup_sparkles', p.x, p.y - 10, { depth: 47 });                                                          // a little burst on collect
+    s.sfx.play('pickup', { x: p.x }); s.popText(p.x, p.y - 34, text, d.col); s.spark(Math.round(p.x), Math.round(p.y - 10), [[255, 255, 255], d.col], 10);
   }
   /** the POWER boost: a gold ring while it lasts */
   boostTick(dt) {
     const g = this.gfx; g.clear(); const t = this.s.time.now / 1000;
     for (const p of this.humans) {
       if (p.webT > 0) { p.webT -= dt; if (!p.dead && Math.floor(t * 8) % 2) { g.fillStyle(0xdfffe0, 0.8).fillRect(Math.round(p.x - 8), Math.round(p.y - 2), 16, 1); g.fillStyle(0xdfffe0, 0.6).fillRect(Math.round(p.x - 6), Math.round(p.y - 5), 12, 1); } }
+      if (p.speedT > 0) {                                                                         // SPEED: faster running, a few green streaks behind
+        p.speedT -= dt; if (p.speedT <= 0) p.hordeSpeed = 1;
+        const vx = p.body ? p.body.velocity.x : 0;
+        if (!p.dead && Math.abs(vx) > 40) for (let i = 0; i < 3; i++) { const yy = Math.round(p.y - 14 + i * 9), f = Math.sign(vx), ln = 6 + ((t * 70 + i * 13) % 8); g.lineStyle(1, 0x6ef096, 0.7); g.lineBetween(p.x - f * 8, yy, p.x - f * (8 + ln), yy); }
+      }
       if (p.powerT > 0) {
         p.powerT -= dt; if (p.powerT <= 0) p.hordePower = 1;
         if (!p.dead && (p.powerT > 3 || Math.floor(p.powerT * 6) % 2)) { g.lineStyle(1, 0xffd23c, 0.55 + 0.25 * Math.sin(t * 10)); g.strokeEllipse(p.x, p.y + 2, 30, 46); g.fillStyle(0xffd23c, 0.9).fillRect(Math.round(p.x + Math.cos(t * 6) * 15), Math.round(p.y - 8 + Math.sin(t * 6) * 22), 2, 2); }
@@ -407,7 +460,8 @@ export class Horde {
     const m = this.s.match, wave = Math.max(1, this.wave), newBest = wave > this.best.wave || (wave === this.best.wave && this.score > this.best.score);
     if (newBest) { this.best = { wave, score: this.score }; this.save(); }
     m.titleText = 'HORDE'; m.rankText = String(wave); m.winLabel = newBest ? `NEW BEST WAVE ${wave}` : `BEST WAVE ${this.best.wave}`;
-    m.statLines = [`WAVE ${wave}`, `KOS ${this.kos}`, `SCORE ${this.score}`];
+    m.statLines = [`WAVE ${wave}`, `KOS ${this.kos}`, `SCORE ${this.score}`, `BEST WAVE ${this.best.wave}`];
+    m.statIcons = ['hz_wave_flag', 'hz_skull', 'hz_score_coin', 'hz_best_wave_crown'];                         // (Victory draws them beside the lines)
     this.queue = []; this.bossRef = null;
   }
 }

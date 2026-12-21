@@ -7,6 +7,7 @@ import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { extendPainted, extendChamber } from '../levels/extend.js';
 import { Horde } from '../horde/Horde.js';
+import { AnimFx, preloadAnimFx } from '../fx/AnimFx.js';
 import { ENEMY_SHEETS, EYE_FX } from '../horde/enemies.js';
 import { Fighter } from '../entities/Fighter.js';
 import { Match } from '../match/Match.js';
@@ -58,6 +59,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, e] of Object.entries({ fx_burst: MOLOTOV_FX.fire, fx_glass: MOLOTOV_FX.glass, fx_patch: MOLOTOV_FX.patch })) this.load.spritesheet(k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the molotov's break
     for (const k of ENEMY_SHEETS) { this.load.spritesheet('en_' + k, `assets/enemies/${k}.png`, this.sheetFrame(k)); this.load.json('en_' + k + '_json', `assets/enemies/${k}.json`); }
     for (const k of EYE_FX) this.load.image('eyefx_' + k, `assets/fx/eye/${k}.png`);
+    preloadAnimFx(this);                                                    // assets/fx/vfx strips + assets/ui/horde icons
     for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
 
@@ -164,6 +166,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, e] of Object.entries(EXPLOSIONS)) if (!this.anims.exists('boom_' + k)) this.anims.create({ key: 'boom_' + k, frames: this.anims.generateFrameNumbers('boom_' + k, { start: 0, end: e.frames - 1 }), frameRate: e.fps, repeat: 0 });
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
     this.match = new Match(this, this.fighters, { client: this.guest });
+    this.afx = new AnimFx(this);                                          // the sprite-sheet effects (parry ring, daze stars, glints, warnings...)
     if (this.isHorde) this.horde = new Horde(this);
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
@@ -332,6 +335,7 @@ export class GameScene extends Phaser.Scene {
     }
     const [p1, p2] = this.fighters;
     if (this.horde) this.horde.update(dt, rdt);
+    this.dazeTick(dt); this.afx.frame();
     if (this.netSession) this.updateNetTag();
     this.updateTags();
     if (this.guest) { this.updateGuest(rdt, dt); return; }
@@ -491,7 +495,8 @@ export class GameScene extends Phaser.Scene {
     this.match.flash(0.5, 0.16, 0xcff6ff);
     this.sfx.play('parryChime', { x: px, vol: 1.2 });
     this.vfx('ring', px, py, dir, 44, 2); this.vfx('ring', px, py, dir, 26, 0);
-    att.stun = Math.max(att.stun, 0.8); att.flash = 0.2;
+    att.stun = Math.max(att.stun, 0.8); att.flash = 0.2; att.dazeT = att.stun;
+    this.afx.play('parry_ring', px, py, { depth: 48 });
     this.match.slow(0.3, 0.34);                                         // a brief slow-mo pop on the reward
     this.parryPop(vic.x, vic.y - 30);
     this.impactCd = this.time.now + 1200; this.impactFrame(px, py, dir, 'crit');
@@ -503,6 +508,14 @@ export class GameScene extends Phaser.Scene {
     this.spark(x, y, [[107, 227, 107], [255, 255, 255], [60, 160, 70]], 9); this.sfx.play('hitSmall', { x, rate: 1.3 }); this.cameras.main.shake(90, 0.004);
   }
   /** the PARRY! text that pops up and fades (separate from parryFx so guests can draw it from a host event) */
+  /** DAZE STARS over the head of a fighter left stunned by a parry (f.dazeT) for as long as the stun lasts */
+  dazeTick(dt) {
+    for (const f of this.fighters) {
+      if (!(f.dazeT > 0)) continue; f.dazeT -= dt;
+      if (f.dead || f.stun <= 0 || f.dazeT <= 0) { f.dazeT = 0; continue; }
+      const b = f.body; this.afx.hold(f, 'daze_stars', f.x, (b ? b.top : f.y - 40) - 10, { depth: 55 });
+    }
+  }
   parryPop(x, y) { this.popText(x, y, 'PARRY!', [120, 240, 255]); }
   /** a word that pops up over a fighter and fades (PARRY!, COUNTER!, GRAB!) */
   popText(x, y, str, col) {

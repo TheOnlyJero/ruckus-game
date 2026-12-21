@@ -53,3 +53,20 @@ Made from one sheet, shared 16-colour palette, all pointing right. Loaded as `ey
 - `burst_0..2`: hit / parry flash, 70 ms a frame (`Horde.burst`). A parried laser and its burst use cyan copies made at start (`cyanFx`).
 - Where the laser comes out: the `pupil` map in `eye.json` / `eye_boss.json` (frame -> point, measured from the sprite) and `Enemy.pupilPos()`.
 
+## Pickups
+Heart (heals 35%), POWER orb (x1.6 damage, 14 s), SHIELD orb (6 s invulnerable), SPEED orb (x1.35 run speed, 12 s) and the SCORE gem (+25 + 5 x wave; 15% of kills drop one, a boss drops 3).
+They lie on the floor with sparkles around them (shield and gem glint now and then); active buffs show as icons under that player's HUD corner and blink in their last 2 s.
+
+## Effects and icons (assets/fx/vfx, assets/ui/horde)
+`src/fx/AnimFx.js` loads both. The strips' frame size, per-frame delays and loop flag are in `assets/fx/vfx/vfx_animations.json`; every effect is anchored on its frame centre.
+- `parry_ring`: at the contact point of every perfect parry (versus and horde, also a parried laser).
+- `daze_stars`: over a fighter or enemy stunned by a parry, and over the Big Eye while it is dizzy.
+- `metal_glint`: where a golem is hit; now and then on shield and gem pickups.
+- `weapon_glint`: on the goblin's / zombie's striking hand on the first attack frame (`WEAPON_TIP` in Enemy.js).
+- `dive_warning_streak`: along the paper plane's path during its 0.4 s wobble.
+- `warning_flash`: over the head ~0.3-0.5 s before the bomber throws or blows up, and before every boss attack (`Enemy.alert()`).
+- `pickup_sparkles`: around pickups, and a burst when one is collected.
+- HUD: small wave banner + flag, skull by KOS, gem by the score. Each wave starts with the medium banner sliding in (boss waves keep the red text). Two stars pop in beside WAVE CLEAR.
+- Results: flag / skull / gem / crown beside WAVE, KOS, SCORE, BEST WAVE; the rematch icon on REMATCH.
+- Lobby: with HORDE picked, the Horde card replaces the map preview (map arrows and name stay), with the crown and best wave in its corner; the players icon and count sit by SOLO / CO-OP.
+

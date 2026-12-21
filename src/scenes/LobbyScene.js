@@ -1,4 +1,5 @@
 import { Loading } from '../menu/Loading.js';
+import { preloadHordeIcons } from '../fx/AnimFx.js';
 import { FLOOR_H } from '../levels/arena.js';
 import { buildDesert } from '../levels/desert.js';
 import { buildScorched } from '../levels/scorched.js';
@@ -31,7 +32,7 @@ const THUMB_W = 120, THUMB_H = 68;                              // map preview: 
 export class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
 
-  preload() { for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); }
+  preload() { for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); preloadHordeIcons(this, ['horde_lobby_tile', 'lobby_players', 'best_wave_crown']); }
 
   create() {
     const game = this.game;
@@ -96,6 +97,11 @@ export class LobbyScene extends Phaser.Scene {
     this.arrow(x + 5, y + 92, '<', () => this.setMap(-1));
     this.arrow(x + w - 21, y + 92, '>', () => this.setMap(1));
     this.mapName = this.label(x + w / 2, y + 100, 'CHAMBER', WHITE, 2, 0, 0.5, 0.5);
+    // HORDE picked: the mode's own card stands in for the map preview (the map arrows and name stay), with the best wave in its corner
+    this.hordeBg = this.add.rectangle(x + 4, y + 18, THUMB_W, THUMB_H, 0x1a1530).setOrigin(0, 0).setDepth(63).setVisible(false);
+    this.hordeTile = this.add.image(x + 4 + THUMB_W / 2, y + 18 + THUMB_H / 2, 'hz_horde_lobby_tile').setDepth(64).setVisible(false);
+    this.hordeCrown = this.add.image(x + 4 + THUMB_W - 30, y + 18 + THUMB_H - 13, 'hz_best_wave_crown').setDepth(65).setVisible(false);
+    this.hordeBest = this.add.image(x + 4 + THUMB_W - 15, y + 18 + THUMB_H - 4, '__DEFAULT').setOrigin(0, 1).setDepth(66).setVisible(false);
     this.hit(x, y + 16, w, THUMB_H + 4, () => this.setMap(1));        // tapping the picture goes to the next map
   }
 
@@ -191,6 +197,8 @@ export class LobbyScene extends Phaser.Scene {
     this.arrow(x + 5, y + 19, '<', () => this.setBot(-1));
     this.arrow(x + w - 21, y + 19, '>', () => this.setBot(1));
     this.botName = this.label(x + w / 2, y + 27, 'NORMAL', WHITE, 2, 0, 0.5, 0.5);
+    this.playersIcon = this.add.image(x + w - 34, y + 10, 'hz_lobby_players').setDepth(63).setVisible(false);          // HORDE: how many players
+    this.playersN = this.add.image(x + w - 15, y + 10, '__DEFAULT').setOrigin(0, 0.5).setDepth(63).setVisible(false);
     // the big READY button
     const bx = x + 6, by = y + 44, bw = w - 12, bh = 38;
     this.add.rectangle(bx, by + 3, bw, bh, 0xa88a00).setOrigin(0, 0).setDepth(61);
@@ -266,6 +274,10 @@ export class LobbyScene extends Phaser.Scene {
     this.readyLbl.setTexture(this.st.bot === 'online' ? pixelText(this, 'ONLINE', DARK, 3, 0) : pixelText(this, 'READY', DARK, 4, 0));
     const hz = this.st.bot === 'horde' || this.st.bot === 'horde2';
     this.modeLbl.setTexture(pixelText(this, hz ? 'HORDE' : 'VERSUS', GOLD, 2, 2));
+    let best = 0; try { best = (JSON.parse(localStorage.getItem(`ruckus_horde_${this.st.bot === 'horde2' ? 'coop' : 'solo'}`)) || {}).wave || 0; } catch (e) { /* no memory */ }
+    for (const o of [this.hordeBg, this.hordeTile, this.playersIcon, this.playersN]) o.setVisible(hz);
+    this.hordeCrown.setVisible(hz && best > 0); this.hordeBest.setVisible(hz && best > 0);
+    if (hz) { this.playersN.setTexture(pixelText(this, this.st.bot === 'horde2' ? '2' : '1', WHITE, 2, 1)); if (best > 0) this.hordeBest.setTexture(pixelText(this, String(best), [255, 226, 96], 2, 1)); }
     const botTxt = this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot === 'horde' ? 'SOLO' : this.st.bot === 'horde2' ? 'CO-OP' : this.st.bot.toUpperCase(), botCol = this.st.bot === 'p2' || this.st.bot === 'online' || hz ? GOLD : WHITE;
     let botKey = pixelText(this, botTxt, botCol, 2, 0);
     if (this.textures.get(botKey).getSourceImage().width > THUMB_W + 8 - 46) botKey = pixelText(this, botTxt, botCol, 1, 0);      // too wide for the space between the arrows: smaller letters

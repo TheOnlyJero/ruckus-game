@@ -8,6 +8,8 @@ import { itemFrameTexture } from '../items/Bomb.js';
 let UID = 5000;                                   // (fighters count up from 1: enemies never share a uid with one)
 const GRAV = 640 * UNITS;
 const rnd = (a, b) => a + Math.random() * (b - a);
+/** the striking hand on the first frame of the attack animation (sheet pixels, measured from the art): the weapon glint sits there */
+const WEAPON_TIP = { goblin: [2, 13], zombie: [50, 32] };
 
 /** build the Phaser animations of one enemy sheet from its JSON (rows, frame counts, per frame delays) once */
 export function registerEnemyAnims(scene) {
@@ -67,12 +69,21 @@ export class Enemy {
     const j = this.scene.cache.json.get('en_' + this.d.sheet + '_json'), f = this.sprite.frame ? +this.sprite.frame.name : 0, h = j && j.hold && j.hold[f] || [27, 22], fl = this.facing < 0 ? -1 : 1;
     return { x: this.x + (h[0] - this.d.origin[0] * j.frameWidth) * fl * this.sc, y: this.y + (h[1] - this.d.origin[1] * j.frameHeight) * this.sc, ok: !!(j && j.hold && j.hold[f]) };
   }
+  /** a point of the art (sheet pixels px, py of the current frame) in the world, following the facing */
+  sheetPoint(px, py) {
+    const j = this.scene.cache.json.get('en_' + this.d.sheet + '_json'), fl = this.facing < 0 ? -1 : 1;
+    return { x: this.x + (px - this.d.origin[0] * j.frameWidth) * fl * this.sc, y: this.y + (py - this.d.origin[1] * j.frameHeight) * this.sc };
+  }
   /** where the pupil is right now, in the world (the eyes' lasers come out of it): the sheet JSON's "pupil" maps frame -> point, measured from the art. Follows the facing like holdPos. */
   pupilPos() {
-    const j = this.scene.cache.json.get('en_' + this.d.sheet + '_json'), f = this.sprite.frame ? +this.sprite.frame.name : 0, m = j && j.pupil, fl = this.facing < 0 ? -1 : 1;
-    const p = m && (m[f] || m[0]); if (!p) return { x: this.x + fl * 8, y: this.y - this.h * 0.55 };      // (no map: the old guess)
-    return { x: this.x + (p[0] - this.d.origin[0] * j.frameWidth) * fl * this.sc, y: this.y + (p[1] - this.d.origin[1] * j.frameHeight) * this.sc };
+    const j = this.scene.cache.json.get('en_' + this.d.sheet + '_json'), f = this.sprite.frame ? +this.sprite.frame.name : 0, m = j && j.pupil;
+    const p = m && (m[f] || m[0]); if (!p) return { x: this.x + (this.facing < 0 ? -1 : 1) * 8, y: this.y - this.h * 0.55 };      // (no map: the old guess)
+    return this.sheetPoint(p[0], p[1]);
   }
+  /** just above its head (daze stars, the warning "!") */
+  headPos() { const b = this.sprite.getBounds(); return { x: this.x, y: this.ceil ? b.bottom + 6 : Math.max(34, b.top - 4) }; }      // (never above y 34, so a high flier's stars stay on screen)
+  /** the WARNING FLASH above its head, following it: shown ~0.3-0.5 s before a big attack lands (bomber, bosses) */
+  alert() { const sc = this.scene; if (!sc.afx) return; const hp = this.headPos(); sc.afx.play('warning_flash', hp.x, hp.y - 12, { depth: 56, follow: () => (this.dead || this.dying ? null : { x: this.headPos().x, y: this.headPos().y - 12 }) }); }
   syncHeld() {
     const h = this.held, hp = this.holdPos(); if (!this.hasBomb || !hp.ok || this.dying) { h.setVisible(false); return; }
     const it = itemById('bomb'), f = Math.floor(this.scene.time.now / 90) % it.frames.length, t = itemFrameTexture(this.scene, it, f);
@@ -86,6 +97,7 @@ export class Enemy {
     if (this.dead || this.dying) return 'none';
     const src = hit.src, dmg = hit.dmg * (src && src.hordePower ? src.hordePower : 1), big = dmg >= this.armor || (this.d.flinchLow && this.pctLost > 65 && dmg >= this.armor * 0.6);
     const dir = hit.dir || 1;
+    if (this.ai === 'golem' && this.scene.afx) this.scene.afx.play('metal_glint', this.x - dir * this.w * 0.3 + (Math.random() - 0.5) * 10, this.y - this.h * (0.45 + Math.random() * 0.25), { depth: 46 });      // armour rings: a glint where the blow landed
     this.hurtBy(dmg, src, dir);
     if (this.dying) { this.launch(dir, hit.knock, 1.7); return 'hit'; }
     // knock-back grows as its health goes down, like percent does for a fighter
@@ -124,7 +136,7 @@ export class Enemy {
       this.stunT -= dt;
       if (this.d.fly) { this.vx *= Math.max(0, 1 - 3 * dt); this.vy *= Math.max(0, 1 - 3 * dt); } else { this.vy += GRAV * dt; if (this.onGround) this.vx *= Math.max(0, 1 - 7 * dt); }
       if (this.ai && AIS[this.ai].hurt) AIS[this.ai].hurt(this, dt);
-      if (this.stunT <= 0) { this.state = 'move'; this.s = {}; this.warnT = 0; this.atk = null; this.armor = this.armorBase; this.shakeX = 0; this.sprite.setAngle(0).setAlpha(1); this.play(this.d.walk, true); }
+      if (this.stunT <= 0) { this.dazed = false; this.state = 'move'; this.s = {}; this.warnT = 0; this.atk = null; this.armor = this.armorBase; this.shakeX = 0; this.sprite.setAngle(0).setAlpha(1); this.play(this.d.walk, true); }
     } else if (this.ai) AIS[this.ai].run(this, dt, tgt);
     else if (this.state === 'atk') this.attack(dt, tgt);
     else this.chase(dt, tgt);
@@ -174,6 +186,9 @@ export class Enemy {
     const tm = animTimes(this.scene, this.d.sheet, def.anim, def.strike);
     this.atk = { def, anim: def.anim, strike: this.d.fly ? tm.strike : tm.strike, total: tm.total, dir: this.facing, tx: tgt.x, ty: tgt.y - 14 };
     this.state = 'atk'; this.t = 0; this.struck = false; this.play(def.anim, true);
+    const tip = WEAPON_TIP[this.d.sheet], sc0 = this.scene;
+    if (tip && sc0.afx) { const p = this.sheetPoint(tip[0], tip[1]); sc0.afx.play('weapon_glint', p.x, p.y, { depth: 46, flipX: this.facing < 0 }); }      // a glint on the striking hand on the swing's first frame
+    if (this.boss) this.alert();
     if (!this.boss || Math.random() < 0.5) this.scene.sfx.play('tell', { x: this.x, vol: this.boss ? 0.9 : 0.35, rate: this.d.fly ? 1.4 : 0.9 });
     if (this.d.fly) { this.vx *= 0.2; this.vy *= 0.2; }
   }
