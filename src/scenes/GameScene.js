@@ -3,6 +3,7 @@ import { Loading } from '../menu/Loading.js';
 import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
 import { preloadRuins, buildRuins } from '../levels/ruins.js';
+import { Nav } from '../horde/nav.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
 import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
@@ -172,7 +173,7 @@ export class GameScene extends Phaser.Scene {
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
     this.match = new Match(this, this.fighters, { client: this.guest });
     this.afx = new AnimFx(this);                                          // the sprite-sheet effects (parry ring, daze stars, glints, warnings...)
-    if (this.isHorde) this.horde = new Horde(this);
+    if (this.isHorde) { this.nav = new Nav(this); this.horde = new Horde(this); }
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
     this.touch.setPlayers(this.two ? 2 : 1);

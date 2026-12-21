@@ -30,6 +30,8 @@ function touchHit(e, hit, mul = 1) {
   }
   return res;
 }
+/** where a ground enemy should walk to reach its target (the target itself, or a waypoint when the target is on another floor): see nav.js */
+const goalOf = (e, tgt) => e.scene.nav.goal(e, tgt);
 const nearestPlayerY = (e, tgt) => (tgt ? tgt.y : e.scene.arena.gy);
 
 // ------------------------------------------------------------------------------------------------ 1. PAPER AIRPLANE: wobbles at the edge, then zips straight across
@@ -81,7 +83,7 @@ const eye = {
       e.facing = Math.sign(dx) || e.facing;
       if (Math.random() < dt * 0.12) s.side = -s.side;
       let wantX = tgt.x + s.side * (115 + Math.sin(e.phase * 0.9) * 25); if (wantX < 24 || wantX > a.w - 24) { s.side = -s.side; wantX = clamp(wantX, 24, a.w - 24); }
-      steer(e, wantX, a.gy - e.alt + Math.sin(e.phase * 1.6) * 12, e.speed, dt); e.play('move');
+      steer(e, wantX, Math.min(a.gy - e.alt, tgt.y - 30 - e.alt * 0.25) + Math.sin(e.phase * 1.6) * 12, e.speed, dt); e.play('move');
       if (e.cd <= 0 && Math.abs(dx) < 270 && !tgt.dead) { s.mode = 'tele'; s.t = 0; warn(e, 0.5, 'solid', 0xff3030); aim(e, 'attack', 3, 0.5); tell(e, 0.45, 1.3); }
     } else if (s.mode === 'tele') {                                                            // TELEGRAPH 0.5 s: stops, the whole eye flashes red / white, tracking the target
       e.vx *= Math.max(0, 1 - 8 * dt); e.vy *= Math.max(0, 1 - 8 * dt); e.facing = Math.sign(dx) || e.facing;
@@ -177,9 +179,10 @@ const spiderS = {
       return;
     }
     if (s.mode === 'run') {
-      e.facing = dir; e.vx = dir * e.speed; e.play('move');
+      const T = goalOf(e, tgt), md = T.proxy ? Math.sign(T.x - e.x) || e.facing : dir;
+      e.facing = md; e.vx = md * e.speed; e.play('move'); if (T.jump) sc.nav.jump(e, T.jump);
       s.nip = (s.nip || 0) - dt; if (s.nip <= 0 && e.onGround) { if (touchHit(e, {}, 0.7)) s.nip = 0.6; }        // a scuttling nip when it runs into you
-      if (e.onGround && e.cd <= 0 && Math.abs(dx) < 62 && Math.abs(tgt.y - e.y) < 40) { s.mode = 'crouch'; s.t = 0; e.vx = 0; warn(e, 0.2, 'blink', 0xffe27a); aim(e, 'attack', 3, 0.2); }
+      if (e.onGround && !T.proxy && e.cd <= 0 && Math.abs(dx) < 62 && Math.abs(tgt.y - e.y) < 40) { s.mode = 'crouch'; s.t = 0; e.vx = 0; warn(e, 0.2, 'blink', 0xffe27a); aim(e, 'attack', 3, 0.2); }
     } else if (s.mode === 'crouch') {                                                          // tiny telegraph: a crouch and a flash
       s.t += dt; e.vx *= Math.max(0, 1 - 12 * dt);
       if (s.t >= 0.2) { s.mode = 'hop'; s.t = 0; s.hit = {}; e.facing = dir; e.vy = -170; e.vx = dir * 175; sc.sfx.play('whoosh', { x: e.x, vol: 0.3, rate: 1.9 }); }
@@ -199,11 +202,13 @@ const spiderL = {
     const dx = tgt.x - e.x, dir = Math.sign(dx) || e.facing, ax = Math.abs(dx);
     s.t = (s.t || 0) + dt;
     switch (s.mode) {
-      case 'stalk':
-        e.facing = dir; e.vx = ax > 38 ? dir * e.speed : 0; e.play(ax > 38 ? 'move' : 'idle'); s.far = ax > 175 ? s.far + dt : 0;
-        if (e.cd <= 0 && e.onGround && ax < 150 && ax > 24) { s.mode = 'crouch'; s.t = 0; e.vx = 0; warn(e, 0.45, 'blink', 0xffe27a); aim(e, 'attack', 3, 0.45); tell(e, 0.6, 0.8); }
+      case 'stalk': {
+        const T = goalOf(e, tgt), pr = T.proxy, md = pr ? Math.sign(T.x - e.x) || e.facing : dir, walk = pr || ax > 38;
+        e.facing = md; e.vx = walk ? md * e.speed : 0; e.play(walk ? 'move' : 'idle'); s.far = ax > 175 ? s.far + dt : 0; if (T.jump) sc.nav.jump(e, T.jump);
+        if (e.cd <= 0 && e.onGround && !pr && ax < 150 && ax > 24) { s.mode = 'crouch'; s.t = 0; e.vx = 0; warn(e, 0.45, 'blink', 0xffe27a); aim(e, 'attack', 3, 0.45); tell(e, 0.6, 0.8); }
         else if (e.cd <= 0 && s.far > 1.1) { s.mode = 'spit'; s.t = 0; e.vx = 0; warn(e, 0.5, 'blink', 0x9af27a); aim(e, 'attack', 3, 0.5); tell(e, 0.5, 1.1); }
         break;
+      }
       case 'crouch': {                                                                         // a quick twitch, then it leaps at where you stand
         e.vx *= Math.max(0, 1 - 10 * dt); e.facing = dir;
         if (s.t >= 0.45) { const T = 0.55; e.vx = clamp(dx / T, -270, 270); e.vy = -0.5 * G * T; s.mode = 'leap'; s.t = 0; s.hit = {}; e.warnT = 0; sc.sfx.play('dive', { x: e.x, vol: 0.7, rate: 0.9 }); }
@@ -237,7 +242,11 @@ const slime = {
     const dir = Math.sign(tgt.x - e.x) || e.facing; s.t += dt;
     if (s.mode === 'wait') {
       e.vx *= Math.max(0, 1 - 12 * dt); e.play('idle');
-      if (s.t >= s.w && e.onGround) { e.facing = dir; e.vy = -(tiny ? 150 : 185); e.vx = dir * e.speed * (tiny ? 1.3 : 1.4); s.mode = 'air'; s.t = 0; s.hit = {}; e.play('move', true); }
+      if (s.t >= s.w && e.onGround) {
+        const T = goalOf(e, tgt), md = T.proxy ? Math.sign(T.x - e.x) || dir : dir;
+        e.facing = md; e.vy = -(tiny ? 150 : 185); e.vx = md * e.speed * (tiny ? 1.3 : 1.4); s.mode = 'air'; s.t = 0; s.hit = {}; e.play('move', true);
+        if (T.jump) e.scene.nav.jump(e, T.jump);                                              // a planned leap up to the next floor: a big hop instead of the little one
+      }
     } else {
       e.facing = Math.sign(e.vx) || e.facing; touchHit(e, s.hit, tiny ? 0.8 : 1);
       if (s.t > 0.12 && e.onGround) { s.mode = 'wait'; s.t = 0; s.w = rnd(0.35, 0.7) * (tiny ? 0.7 : 1); e.vx = 0; }
@@ -262,8 +271,10 @@ const bomber = {
     if (!tgt) { e.vx *= 0.9; e.play('idle'); return; }
     const dx = tgt.x - e.x, dir = Math.sign(dx) || e.facing, ax = Math.abs(dx), dy = Math.abs(tgt.y - e.y); s.t = (s.t || 0) + dt;
     if (s.mode === 'run') {                                                                     // SPRINT (faster as the fuse burns down)
-      e.facing = dir; e.vx = dir * e.speed * (e.fuse < 2 ? 1.25 : 1); e.play('move');
-      if (ax < 26 && dy < 46) { s.mode = 'tele'; s.t = 0; e.vx = 0; warn(e, 0.3, 'blink', 0xff5a3c); tell(e, 0.7, 1.4); }
+      const T = goalOf(e, tgt), md = T.proxy ? Math.sign(T.x - e.x) || e.facing : dir;
+      e.facing = md; e.vx = md * e.speed * (e.fuse < 2 ? 1.25 : 1); e.play('move'); if (T.jump) sc.nav.jump(e, T.jump);
+      if (T.proxy) { /* on its way to another floor: no throwing at a waypoint */ }
+      else if (ax < 26 && dy < 46) { s.mode = 'tele'; s.t = 0; e.vx = 0; warn(e, 0.3, 'blink', 0xff5a3c); tell(e, 0.7, 1.4); }
       else if (e.hasBomb && ax >= 85 && ax <= 175 && e.tcd <= 0 && e.fuse > 1.4 && e.onGround) { s.mode = 'throw'; s.t = 0; e.vx = 0; warn(e, 0.32, 'blink', 0xffe27a); aim(e, 'attack', 4, 0.32); tell(e, 0.5, 1.2); }
     } else if (s.mode === 'tele') {                                                             // DETONATE up close: a short flash first
       e.vx *= Math.max(0, 1 - 12 * dt); alertAt(e, s, dt, 0.001); if (s.t >= 0.3) boom(e);
@@ -304,9 +315,10 @@ const golem = {
     if (!tgt) { e.vx *= 0.9; e.play('idle'); return; }
     const dx = tgt.x - e.x, dir = Math.sign(dx) || e.facing, ax = Math.abs(dx), reach = e.d.atks[0].reach; s.t = (s.t || 0) + dt;
     if (s.mode === 'march') {
-      e.facing = dir; e.vx = ax > reach * 0.7 ? dir * e.speed : e.vx * Math.max(0, 1 - 8 * dt); e.play(Math.abs(e.vx) > 4 ? 'move' : 'idle');
+      const T = goalOf(e, tgt), md = T.proxy ? Math.sign(T.x - e.x) || e.facing : dir;
+      e.facing = md; e.vx = T.proxy || ax > reach * 0.7 ? md * e.speed : e.vx * Math.max(0, 1 - 8 * dt); e.play(Math.abs(e.vx) > 4 ? 'move' : 'idle'); if (T.jump) sc.nav.jump(e, T.jump);
       if (Math.abs(e.vx) > 4 && Math.floor(e.t * 2.2) !== Math.floor((e.t - dt) * 2.2)) { sc.cameras.main.shake(70, 0.0016); sc.sfx.play('land', { x: e.x, vol: 0.3, rate: 0.7 }); }          // heavy footsteps
-      if (e.cd <= 0 && ax < reach && Math.abs(tgt.y - e.y) < 60 && !tgt.dead) { s.mode = 'wind'; s.t = 0; e.vx = 0; warn(e, 0.7, 'blink', 0xff5a3c); aim(e, 'attack', 4, 0.7); tell(e, 1, 0.6); }
+      if (e.cd <= 0 && !T.proxy && ax < reach && Math.abs(tgt.y - e.y) < 60 && !tgt.dead) { s.mode = 'wind'; s.t = 0; e.vx = 0; warn(e, 0.7, 'blink', 0xff5a3c); aim(e, 'attack', 4, 0.7); tell(e, 1, 0.6); }
     } else if (s.mode === 'wind') {                                                             // TELEGRAPH 0.7 s: both fists up, a strong flash
       e.vx = 0; e.warnC = Math.floor(s.t * 14) % 2 ? 0xff5a3c : 0xffffff;
       if (s.t >= 0.7) { e.warnT = 0; H.enemyStrike(e, e.d.atks[0]); s.mode = 'recover'; s.t = 0; e.armor = 2; }

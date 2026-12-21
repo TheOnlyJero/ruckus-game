@@ -90,7 +90,7 @@ export class Enemy {
     h.setVisible(true).setTexture(t.key).setOrigin(t.ox, t.oy).setPosition(Math.round(hp.x), Math.round(hp.y)).setDepth(this.sprite.depth + 0.01);
     if (this.fuse < 1.5 && Math.floor(this.scene.time.now / 70) % 2) h.setTintFill(0xff5a3c); else h.clearTint();
   }
-  get onGround() { return !this.d.fly && !this.noGrav && this.y >= this.scene.arena.gy - 0.5; }
+  get onGround() { return !this.d.fly && !this.noGrav && this.y >= this.scene.nav.floor(this.x, this.y) - 0.5; }      // (the floor is the ground, or the top of a platform it stands on)
 
   /** damage from a fighter's blow or an item (the same call a Fighter gets: scene.targets). Returns 'hit' or 'none'. */
   receive(hit) {
@@ -123,9 +123,10 @@ export class Enemy {
   update(dt, players) {
     const sc = this.scene, a = sc.arena;
     this.flashT = Math.max(0, this.flashT - dt);
+    let dfl = 0;
     if (this.dying) {
       this.dyingT += dt; this.vy += GRAV * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.sprite.angle += (this.spin || 300) * dt;
-      if (this.y >= a.gy && this.vy > 0) { this.y = a.gy; this.vy *= -0.35; this.vx *= 0.6; if (Math.abs(this.vy) < 40) this.vy = 0; }
+      if (this.vy > 0 && this.y >= (dfl = sc.nav.floor(this.x, this.y - this.vy * dt))) { this.y = dfl; this.vy *= -0.35; this.vx *= 0.6; if (Math.abs(this.vy) < 40) this.vy = 0; }
       this.sprite.setAlpha(Math.max(0, 1 - Math.max(0, this.dyingT - 0.45) / 0.35));
       this.sync(); this.tintFlash(); if (this.dyingT > 0.8 || this.x < -140 || this.x > a.w + 140 || this.y > a.h + 100) this.dead = true; return;
     }
@@ -143,8 +144,8 @@ export class Enemy {
     // summoners call help now and then
     const sm = this.boss && this.boss.summon;
     if (sm && this.state !== 'hurt' && (this.summonT -= dt) <= 0) { this.summonT = sm.every; sc.horde.summon(sm.type, sm.n, this); }
-    this.x += this.vx * dt; this.y += this.vy * dt;
-    if (!this.d.fly) { if (this.noGrav) { /* on the ceiling */ } else if (this.y >= a.gy) { this.y = a.gy; if (this.vy > 0) this.vy = 0; } else if (this.state !== 'hurt') this.vy += GRAV * dt; }
+    const py = this.y; this.x += this.vx * dt; this.y += this.vy * dt;
+    if (!this.d.fly) { if (this.noGrav) { /* on the ceiling */ } else { const fl = sc.nav.floor(this.x, py); if (this.y >= fl && this.vy >= 0) { this.y = fl; this.vy = 0; } else if (this.state !== 'hurt') this.vy += GRAV * dt; } }      // lands on the ground or a platform top (one-way: it rises through them), walks off an edge and falls
     else { if (this.y > a.gy - 12) { this.y = a.gy - 12; if (this.vy > 0) this.vy = 0; } if (this.y < 18 && this.state !== 'hurt') { this.y = 18; if (this.vy < 0) this.vy = 0; } }      // fliers stay between the ceiling and the floor
     // a stunned one thrown past the edge of the arena is out for good (same rule as a fighter)
     if (this.state === 'hurt' && (this.x < -70 || this.x > a.w + 70 || this.y < -150)) { this.hp = 0; this.dying = true; this.dyingT = 0; this.state = 'dying'; this.spin = 600; this.ringOut = true; sc.horde.onKill(this, this.lastSrc); }
@@ -169,18 +170,20 @@ export class Enemy {
     const dx = tgt.x - this.x, dir = Math.sign(dx) || this.facing;
     this.facing = dir;
     if (d.fly) {
-      const hover = sc.arena.gy - this.alt + Math.sin(this.phase * 2.2) * 8, side = dx > 0 ? -1 : 1;
+      const hover = Math.min(sc.arena.gy - this.alt, tgt.y - 30 - this.alt * 0.25) + Math.sin(this.phase * 2.2) * 8, side = dx > 0 ? -1 : 1;      // (it rises to the height of a player standing on a platform)
       const wantX = tgt.x + side * 46 * (this.boss ? 1.5 : 1), wantY = hover;
       const k = Math.min(1, dt * 2.6); this.vx += (Math.max(-this.speed, Math.min(this.speed, (wantX - this.x) * 1.6)) - this.vx) * k; this.vy += (Math.max(-this.speed, Math.min(this.speed, (wantY - this.y) * 2)) - this.vy) * k;
       this.play(d.walk);
       if (this.cd <= 0 && Math.abs(dx) < 140 * (this.boss ? 1.3 : 1) && !tgt.dead) this.startAttack(d.atks[0], tgt);
       return;
     }
-    const reach = this.d.atks[0].reach * (this.boss ? this.boss.reach : 1);
-    const near = Math.abs(dx) < reach * 0.75 && Math.abs(tgt.y - this.y) < 38 * this.sc;
-    this.vx = near ? this.vx * Math.max(0, 1 - 12 * dt) : dir * this.speed;
+    const reach = this.d.atks[0].reach * (this.boss ? this.boss.reach : 1), T = sc.nav.goal(this, tgt), md = T.proxy ? Math.sign(T.x - this.x) || dir : dir;      // T: the player, or a waypoint when they stand on another floor
+    this.facing = md;
+    const near = !T.proxy && Math.abs(dx) < reach * 0.75 && Math.abs(tgt.y - this.y) < 38 * this.sc;
+    this.vx = near ? this.vx * Math.max(0, 1 - 12 * dt) : md * this.speed;
+    if (T.jump) sc.nav.jump(this, T.jump);
     this.play(near || Math.abs(this.vx) < 4 ? d.idle : d.walk);
-    if (this.cd <= 0 && Math.abs(dx) < reach * 1.05 && Math.abs(tgt.y - this.y) < 44 * this.sc && !tgt.dead) this.startAttack(d.atks[Math.floor(Math.random() * d.atks.length)], tgt);
+    if (this.cd <= 0 && !T.proxy && Math.abs(dx) < reach * 1.05 && Math.abs(tgt.y - this.y) < 44 * this.sc && !tgt.dead) this.startAttack(d.atks[Math.floor(Math.random() * d.atks.length)], tgt);
   }
   startAttack(def, tgt) {
     const tm = animTimes(this.scene, this.d.sheet, def.anim, def.strike);

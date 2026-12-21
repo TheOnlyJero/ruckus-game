@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "a61eaf56cb",
+ "version": "549adee4ca",
  "files": [
   "index.html",
   "style.css",
@@ -46,6 +46,7 @@ self.PRECACHE = {
   "src/horde/ai.js",
   "src/horde/anim.js",
   "src/horde/enemies.js",
+  "src/horde/nav.js",
   "src/input/KeyboardControls.js",
   "src/input/TouchControls.js",
   "src/input/device.js",
@@ -205,7 +206,6 @@ self.PRECACHE = {
   "assets/world/ruins/moon.png",
   "assets/world/ruins/pillar_l.png",
   "assets/world/ruins/pillar_s.png",
-  "assets/world/ruins/plat_i.png",
   "assets/world/ruins/plat_m.png",
   "assets/world/ruins/plat_s.png",
   "assets/world/ruins/sky.png",
