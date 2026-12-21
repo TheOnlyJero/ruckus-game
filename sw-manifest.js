@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "a5db73faed",
+ "version": "a61eaf56cb",
  "files": [
   "index.html",
   "style.css",
@@ -65,6 +65,7 @@ self.PRECACHE = {
   "src/levels/clouds.js",
   "src/levels/desert.js",
   "src/levels/extend.js",
+  "src/levels/ruins.js",
   "src/levels/scorched.js",
   "src/main.js",
   "src/match/Match.js",
@@ -200,6 +201,14 @@ self.PRECACHE = {
   "assets/world/clouds/cloud_small_b.png",
   "assets/world/clouds/cloud_tiny.png",
   "assets/world/ground_tile.png",
+  "assets/world/ruins/ground.png",
+  "assets/world/ruins/moon.png",
+  "assets/world/ruins/pillar_l.png",
+  "assets/world/ruins/pillar_s.png",
+  "assets/world/ruins/plat_i.png",
+  "assets/world/ruins/plat_m.png",
+  "assets/world/ruins/plat_s.png",
+  "assets/world/ruins/sky.png",
   "assets/world/wall_tile.png"
  ]
 };

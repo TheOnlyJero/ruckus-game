@@ -2,6 +2,7 @@ import { vfx } from '../fx/Effects.js';
 import { Loading } from '../menu/Loading.js';
 import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
+import { preloadRuins, buildRuins } from '../levels/ruins.js';
 import { buildDesert, HORIZON_ABOVE_BOTTOM } from '../levels/desert.js';
 import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
@@ -59,7 +60,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, e] of Object.entries({ fx_burst: MOLOTOV_FX.fire, fx_glass: MOLOTOV_FX.glass, fx_patch: MOLOTOV_FX.patch })) this.load.spritesheet(k, e.file, { frameWidth: e.frameW, frameHeight: e.frameH });      // the molotov's break
     for (const k of ENEMY_SHEETS) { this.load.spritesheet('en_' + k, `assets/enemies/${k}.png`, this.sheetFrame(k)); this.load.json('en_' + k + '_json', `assets/enemies/${k}.json`); }
     for (const k of EYE_FX) this.load.image('eyefx_' + k, `assets/fx/eye/${k}.png`);
-    preloadAnimFx(this);                                                    // assets/fx/vfx strips + assets/ui/horde icons
+    preloadRuins(this); preloadAnimFx(this);                                                    // assets/fx/vfx strips + assets/ui/horde icons
     for (const k of CLOUD_KEYS) this.load.image('cloud_' + k, `assets/world/clouds/cloud_${k}.png`);
   }
 
@@ -73,7 +74,7 @@ export class GameScene extends Phaser.Scene {
     this.guest = !!this.netSession && !this.netSession.host;
     const st = STAGES[this.netSession ? this.netSession.stage : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // chosen in the lobby (or ?stage= in the address)
     const W = this.scale.width, H = this.scale.height;
-    const gy = H - (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H);    // ground top (the line you stand on)
+    const gy = H - (st.floorH || (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H));    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
     this.sfx = this.game.sfx || (this.game.sfx = new Sfx()); this.sfx.width = W;      // sound, made once and kept across rebuilds (like the touch controls)
     this.clouds = null; this.fire = null;
@@ -112,6 +113,10 @@ export class GameScene extends Phaser.Scene {
         this.fire = { tex: ft, buf: new P.Buf(W, H), maker: makeScorchedFire(W, H), acc: 1, t: 0 };
       }
       this.addSolid(-300, gy, W + 600, H - gy + 40);        // runs past the edges so you walk off the side (and lose a stock) instead of dropping
+    } else if (st.look === 'ruins') {
+      // MOONLIT RUINS: parallax sky / moon / pillars, the ground and the floating platforms, all from a seed (?seed=123 in the address to replay one; online games always use the same map)
+      const q = Number(new URLSearchParams(location.search).get('seed'));
+      this.ruins = buildRuins(this, W, H, gy, { seed: this.netSession ? 20260101 : q > 0 ? q : (Math.random() * 2 ** 31) >>> 0 });
     } else {
       // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
       extendChamber(this, W, gy, FLOOR_H, T, INK);        // the tiles carry on well past the blast zones in all four directions
@@ -320,6 +325,7 @@ export class GameScene extends Phaser.Scene {
     const r = this.add.rectangle(x, y, w, h, 0x000000, 0).setOrigin(0, 0);
     this.physics.add.existing(r, true);
     this.platforms.add(r);
+    return r;
   }
 
   update(time, delta) {

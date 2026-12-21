@@ -80,3 +80,14 @@ They lie on the floor with sparkles around them (shield and gem glint now and th
 - Results: flag / skull / gem / crown beside WAVE, KOS, SCORE, BEST WAVE; the rematch icon on REMATCH.
 - Lobby: with HORDE picked, the Horde card replaces the map preview (map arrows and name stay), with the crown and best wave in its corner; the players icon and count sit by SOLO / CO-OP.
 
+
+## Map: MOONLIT RUINS (`src/levels/ruins.js`, stage id `ruins`)
+Built from a seed; same seed and screen size = same map. `?seed=123` in the address replays one, online games always use seed 20260101, otherwise every run is new. In the console: `__ruckus.scene.getScene('GameScene').ruins.regen(seed)` rebuilds it on the spot.
+- `generateRuins(W, H, gy, { seed, density, tiers, pits })` returns plain data (ground segments, platforms, pillars, moon, flag), no Phaser. Platforms are placed floor by floor, each relative to a surface that can already be reached, using the jump numbers of the weakest character (`MAX_RISE` about 49 px, `gapMax(rise)`); `verify()` flood-fills the result and a failed layout is regenerated. 400 seeds on four screen sizes: all valid.
+- Floors: 1 = reached from the ground (rise 30-46 px), 2 = from floor 1. HUD zone: no platform top above y=100. At least 3 platforms; wider screens get more.
+- `pits` (default 0) cuts jumpable gaps in the ground. Off because on an open stage a pit costs a stock and Horde ground enemies walk on one flat line.
+- Platforms are one-way: you land on top, pass through from below and the sides. No drop-through yet: walk off the edge.
+- Layers (depth): sky -22 (mirror-tiled), moon -21, far pillars -20 + mist -19, near pillars -18 + mist -17, ground -5, platforms -4, flag -3. Pillars are blended into the haze at load time (`ensureHazed`), with flat mist bands over their feet. Layers carry scroll factors for a scrolling camera later.
+- The flag is drawn in code (`drawFlag`) until a flagpole sprite exists. It stands on the highest island.
+- Art: `assets/world/ruins/` (trimmed from the MAP zip; `sky.png` is the original mirrored next to itself so it tiles).
+- Not yet: ground enemies do not climb (they stay on the floor line, so a platform is a safe spot from them).

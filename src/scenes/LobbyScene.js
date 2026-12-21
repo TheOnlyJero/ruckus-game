@@ -1,5 +1,6 @@
 import { Loading } from '../menu/Loading.js';
 import { preloadHordeIcons } from '../fx/AnimFx.js';
+import { preloadRuins, generateRuins, paintRuinsPreview, RUINS } from '../levels/ruins.js';
 import { FLOOR_H } from '../levels/arena.js';
 import { buildDesert } from '../levels/desert.js';
 import { buildScorched } from '../levels/scorched.js';
@@ -32,7 +33,7 @@ const THUMB_W = 120, THUMB_H = 68;                              // map preview: 
 export class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
 
-  preload() { for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); preloadHordeIcons(this, ['horde_lobby_tile', 'lobby_players', 'best_wave_crown']); }
+  preload() { preloadRuins(this); for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); preloadHordeIcons(this, ['horde_lobby_tile', 'lobby_players', 'best_wave_crown']); }
 
   create() {
     const game = this.game;
@@ -258,6 +259,8 @@ export class LobbyScene extends Phaser.Scene {
       c.fillStyle = c.createPattern(wall, 'repeat'); c.save(); c.translate(0, ((-g % T) + T) % T); c.fillRect(0, -T, SW, g + T); c.restore();
       c.save(); c.beginPath(); c.rect(0, g, SW, FLOOR_H); c.clip(); c.translate(0, g); c.fillStyle = c.createPattern(floor, 'repeat'); c.fillRect(0, 0, SW, FLOOR_H); c.restore();
       c.fillStyle = '#14121a'; c.fillRect(0, g - 2, SW, 2);
+    } else if (id === 'ruins') {
+      paintRuinsPreview(c, this, generateRuins(SW, SH, SH - RUINS.floorH, { seed: 11 }));
     } else {
       P.blit((id === 'scorched' ? buildScorched : buildDesert)(SW, SH, gy), c, 0, 0);
     }

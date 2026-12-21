@@ -4,6 +4,7 @@ export const MAPS = [
   { id: 'chamber', name: 'CHAMBER' },
   { id: 'desert', name: 'DESERT' },
   { id: 'scorched', name: 'SCORCHED' },
+  { id: 'ruins', name: 'RUINS' },
 ];
 export const BOTS = ['easy', 'normal', 'hard', 'insane', 'dummy', 'p2', 'horde', 'horde2', 'online'];      // the opponent: a bot of some level, a punching bag, 'p2' = a second human on the same keyboard (local 2-player), 'online' = another player over the network (OnlineScene)
 const KEY = 'ruckus_menu';

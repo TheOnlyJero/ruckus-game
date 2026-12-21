@@ -7,6 +7,7 @@ export const BLAST = 60;            // how far past the edges of an open stage y
 export const STAGES = {
   chamber: { walls: true, look: 'tiles' },                 // white tile room, closed
   desert: { walls: false, look: 'painted', art: 'desert', floorFrac: 0.12, clouds: true },   // open stage, drawn by code at the screen's size (levels/desert.js): walk off a side and you lose a stock. floorFrac: the line you stand on is 12% up from the bottom, so you stand well in front of the horizon (perspective)
+  ruins: { walls: false, look: 'ruins', floorH: 56 },      // MOONLIT RUINS: open stage built from a seed (levels/ruins.js): a flat floor plus floating platforms you can jump up to, a moon, pillars, a flag
   scorched: { walls: false, look: 'painted', art: 'scorched', floorFrac: 0.12, clouds: true, cloudTint: 0xffa070 },   // pillars, lava and animated fire under a glowing sky. cloudTint: colour the drifting clouds are multiplied by (omit for white)
 };
 export const DEFAULT_STAGE = 'chamber';
