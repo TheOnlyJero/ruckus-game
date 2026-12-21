@@ -153,7 +153,7 @@ export function paintRuinsPreview(c, scene, L) {
     for (const p of L.pillars) if (p.layer === layer) { const im = img(`rn_pil_${p.kind}${layer}`); c.save(); c.translate(p.x + (p.flip ? im.width : 0), p.bottom - im.height); if (p.flip) c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore(); }
     mist(layer === 0 ? 1 : 0.55);
   }
-  const g = img('rn_ground'); for (const s of L.ground) for (let x = Math.max(0, s.x0); x < Math.min(W, s.x1); x += g.width) { c.save(); c.beginPath(); c.rect(Math.max(0, s.x0), gy, Math.min(W, s.x1) - Math.max(0, s.x0), H - gy); c.clip(); c.drawImage(g, x, gy); c.restore(); }
+  const g = img('rn_ground'); for (const s of L.ground) for (let x = Math.max(0, s.x0); x < Math.min(W, s.x1); x += g.width) { c.save(); c.beginPath(); c.rect(Math.max(0, s.x0), gy, Math.min(W, s.x1) - Math.max(0, s.x0), H - gy); c.clip(); c.drawImage(g, x, gy - 2); c.restore(); }
   for (const p of L.platforms) { const q = platPos(p); c.drawImage(img(KINDS[p.kind].key), q.x, q.y); }
 }
 
@@ -178,12 +178,12 @@ export function buildRuins(scene, W, H, gy, opt = {}) {
       for (const p of L.pillars) if (p.layer === layer) { const im = add(scene.add.image(p.x, p.bottom, `rn_pil_${p.kind}${layer}`).setOrigin(0, 1).setFlipX(p.flip).setDepth(layer === 0 ? -20 : -18).setScrollFactor(layer === 0 ? 0.9 : 0.96)); void im; }
       mist(layer === 0 ? -19 : -17, layer === 0 ? 1 : 0.55);
     }
-    // ground: the tile along every segment, dark rock below it
+    // ground: the tile along every segment, dark rock below it. The tile's top row is clear and the next one is half there, so it sits 2 px up: the first solid row lands on the line the feet stand on (feet are drawn over the half row), no gap
     for (const s of L.ground) {
-      add(scene.add.tileSprite(s.x0, gy, s.x1 - s.x0, 129, 'rn_ground').setOrigin(0, 0).setDepth(-5));
+      add(scene.add.tileSprite(s.x0, gy - 2, s.x1 - s.x0, 129, 'rn_ground').setOrigin(0, 0).setDepth(-5));
       solid(s.x0, gy, s.x1 - s.x0, H - gy + 40, false);
     }
-    add(scene.add.rectangle(-E, gy + 129, W + 2 * E, 900, 0x140a1b).setOrigin(0, 0).setDepth(-6));
+    add(scene.add.rectangle(-E, gy + 127, W + 2 * E, 900, 0x140a1b).setOrigin(0, 0).setDepth(-6));
     // platforms: only the top is solid
     for (const p of L.platforms) { const q = platPos(p); add(scene.add.image(q.x, q.y, KINDS[p.kind].key).setOrigin(0, 0).setDepth(-4)); solid(p.x0 + 2, p.y, p.w - 4, 7, true); }
   }

@@ -144,6 +144,7 @@ export class Enemy {
     // summoners call help now and then
     const sm = this.boss && this.boss.summon;
     if (sm && this.state !== 'hurt' && (this.summonT -= dt) <= 0) { this.summonT = sm.every; sc.horde.summon(sm.type, sm.n, this); }
+    if (this.navT > 0) { this.navT -= dt; if (this.state !== 'hurt' && !this.dying && !(this.onGround && this.vy === 0)) this.vx = this.navVx; else this.navT = 0; }      // a planned leap keeps its sideways speed all the way down (the AIs would otherwise slow it to walking pace and it would miss the platform)
     const py = this.y; this.x += this.vx * dt; this.y += this.vy * dt;
     if (!this.d.fly) { if (this.noGrav) { /* on the ceiling */ } else { const fl = sc.nav.floor(this.x, py); if (this.y >= fl && this.vy >= 0) { this.y = fl; this.vy = 0; } else if (this.state !== 'hurt') this.vy += GRAV * dt; } }      // lands on the ground or a platform top (one-way: it rises through them), walks off an edge and falls
     else { if (this.y > a.gy - 12) { this.y = a.gy - 12; if (this.vy > 0) this.vy = 0; } if (this.y < 18 && this.state !== 'hurt') { this.y = 18; if (this.vy < 0) this.vy = 0; } }      // fliers stay between the ceiling and the floor

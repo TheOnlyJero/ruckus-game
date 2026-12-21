@@ -10,6 +10,8 @@
 // off their edges through `floor(x, y)` (the platforms are one-way, like for players).
 import { UNITS } from '../config.js';
 const G = 640 * UNITS, JUMP_V = 345;                                  // every ground enemy can jump about 60 px (the floors are at most 49 px apart)
+const air = (v, rise) => { const d = v * v - 2 * G * rise; return d < 0 ? -1 : (v + Math.sqrt(d)) / G; };           // seconds in the air for a jump of speed v that lands `rise` px higher
+const vxMax = (e) => Math.max(e.speed * 2.2, 140);                                                           // how fast it can fly sideways in a leap (the leap is aimed, so it is not limited to walking pace)
 const hGap = (a, b) => Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1));
 
 export class Nav {
@@ -45,11 +47,10 @@ export class Nav {
   /** can an enemy with these numbers get from a to b? returns the cost, or -1 */
   edge(a, b, e) {
     const rise = a.y - b.y, gap = hGap(a, b), v = e.d.jump ?? JUMP_V, cap = (v * v) / (2 * G) - 8, dist = Math.abs((a.x0 + a.x1) / 2 - (b.x0 + b.x1) / 2);
-    if (rise < -3) return gap <= 44 ? dist * 0.5 + 14 : -1;                                    // down: walk off the side
+    if (rise < -3) return gap <= 30 ? dist * 0.5 + 14 : -1;                                    // down: walk off the side
     if (rise > cap) return -1;
-    const d = v * v - 2 * G * rise; if (d < 0) return -1;
-    const reach = Math.min(46, Math.max(e.speed, 40) * ((v + Math.sqrt(d)) / G) * 0.8);        // how far sideways it gets while in the air
-    return gap <= reach ? dist * 0.5 + 36 : -1;
+    const T = air(v, rise); if (T < 0) return -1;
+    return gap + 10 <= Math.min(70, vxMax(e) * T * 0.85) ? dist * 0.5 + 36 + 40 * ((e.navFail && e.navFail.get(a.id + '>' + b.id)) || 0) : -1;      // (a leap that keeps missing costs more, so it tries another way)
   }
   /** the first edge on the cheapest chain from surface `from` to surface `to` (Dijkstra over a dozen nodes), or null */
   route(from, to, e) {
@@ -70,25 +71,36 @@ export class Nav {
     if (!e.onGround) return e.navAir && e.navLand != null ? { x: e.navLand, proxy: true, jump: null } : here;      // in the air after a planned jump: aim for the landing spot
     e.navAir = false;
     const me = this.surf(e.x, e.y), to = this.tsurf(tgt);
+    if (e.navJ) {                                                                                // it just landed from a planned leap: did it make it?
+      if (me && me !== e.navJ.to && me.y >= e.navJ.from.y - 2) { const k = e.navJ.from.id + '>' + e.navJ.to.id; (e.navFail || (e.navFail = new Map())).set(k, Math.min(4, (e.navFail.get(k) || 0) + 1)); e.navR = null; }
+      else if (me === e.navJ.to && e.navFail) e.navFail.delete(e.navJ.from.id + '>' + e.navJ.to.id);
+      e.navJ = null;
+    }
     if (!me || !to || me === to) return here;
     if (!e.navR || e.navR.from !== me || e.navR.to !== to || e.navR.t < e.t - 0.6) e.navR = { from: me, to, t: e.t, edge: this.route(me, to, e) };
     const ed = e.navR.edge; if (!ed) return here;                                                // no way up: it just walks at them
     const a = ed.a, b = ed.b, rise = a.y - b.y;
     if (rise < -3) {                                                                             // down: walk off the edge on the side that leads to b
       const side = b.x1 < a.x0 ? -1 : b.x0 > a.x1 ? 1 : (Math.sign(tgt.x - (a.x0 + a.x1) / 2) || 1);
-      return { x: side < 0 ? a.x0 - 16 : a.x1 + 16, proxy: true, jump: null };
+      return { x: side < 0 ? Math.min(a.x0 - 12, b.x1 - 8) : Math.max(a.x1 + 12, b.x0 + 8), proxy: true, jump: null };
     }
-    const v = e.d.jump ?? JUMP_V, vj = Math.min(v, Math.sqrt(2 * G * (rise + 14))), T = (vj + Math.sqrt(Math.max(0, vj * vj - 2 * G * rise))) / G;      // jump just high enough: it comes down onto b
-    const reach = Math.min(46, Math.max(e.speed, 40) * T * 0.8), lo = Math.max(a.x0 + 4, b.x0 - reach), hi = Math.min(a.x1 - 4, b.x1 + reach);
-    const xl = lo <= hi ? Math.max(lo, Math.min(hi, e.x)) : Math.max(a.x0 + 4, Math.min(a.x1 - 4, (b.x0 + b.x1) / 2));
-    const xt = Math.max(b.x0 + 12, Math.min(b.x1 - 12, xl));
+    // up or across: land on b (inset a little from its edge), from a launch spot on a that is close enough
+    const v = e.d.jump ?? JUMP_V, X = vxMax(e), inset = Math.min(10, (b.x1 - b.x0) / 2 - 4);
+    const xt = b.x0 > a.x1 ? b.x0 + inset : b.x1 < a.x0 ? b.x1 - inset : Math.max(b.x0 + inset, Math.min(b.x1 - inset, e.x));
+    const D = Math.max(6, X * air(v, rise) * 0.8);                                        // (the launch window: anywhere from which the highest leap still lands on b)
+    const lo = Math.max(a.x0 + 4, xt - D), hi = Math.min(a.x1 - 4, xt + D);
+    const xl = lo <= hi ? Math.max(lo, Math.min(hi, e.x)) : Math.max(a.x0 + 4, Math.min(a.x1 - 4, xt));
     const out = { x: xl, proxy: true, jump: null };
-    if (Math.abs(e.x - xl) < 5) out.jump = { vy: vj, vx: (xt - xl) / T, xt };
+    if (Math.abs(e.x - xl) < 4) {                                                                // at the launch spot: the lowest leap that carries it far enough
+      const dx = xt - e.x, vmin = Math.sqrt(2 * G * (rise + 14)); let vj = v, T = air(v, rise);
+      for (let k = 0; k <= 5; k++) { const vv = Math.min(v, vmin + (v - vmin) * k / 5), tt = air(vv, rise); if (tt > 0 && Math.abs(dx) <= X * tt * 0.9) { vj = vv; T = tt; break; } }
+      out.jump = { vy: vj, vx: Math.max(-X, Math.min(X, dx / T)), xt, T, from: a, to: b };
+    }
     return out;
   }
   /** make the planned leap */
   jump(e, j) {
-    e.vy = -j.vy; e.vx = j.vx; e.navAir = true; e.navLand = j.xt; e.facing = Math.sign(j.vx) || e.facing;
+    e.vy = -j.vy; e.vx = j.vx; e.navAir = true; e.navLand = j.xt; e.navVx = j.vx; e.navT = (j.T || 0.5) + 0.12; e.navJ = { from: j.from, to: j.to }; e.facing = Math.sign(j.vx) || e.facing;
     if (e.scene.sfx) e.scene.sfx.play('whoosh', { x: e.x, vol: 0.25, rate: 1.5 });
   }
 }
