@@ -24,6 +24,7 @@ import { isPC } from '../input/device.js';
 const GOLD = [255, 214, 70], RED = [255, 84, 56], VIOLET = [190, 130, 255];
 const VOID_SPEED = 9, BOT_PARTS = { easy: 8, normal: 10, hard: 13, insane: 16 }, FOOLED = { easy: 1, normal: 0.75, hard: 0.4, insane: 0.15 }, SMART = { easy: 0, normal: 0.4, hard: 0.8, insane: 1 };      // px per second; parts a bot places per round at most
 
+const LEDGE = 10;      // how far under a floor's top your feet may be and still step up onto it (px)
 export class Skyforge {
   /** map = { isles } (in player order) at their real height */
   constructor(scene, map) {
@@ -153,9 +154,22 @@ export class Skyforge {
     if (m.state !== 'fight') return false;
     if (!this.started) { this.started = true; this.tricks.lift(); this.works.start(); }
     if (this.lowT > 0) { this.lowT -= dt; for (const f of s.fighters) if (!f.dead && Math.random() < dt * 14) s.spark(Math.round(f.x + (Math.random() - 0.5) * 18), Math.round(f.body.bottom), [[205, 185, 255], [255, 255, 255]], 1); }
-    this.works.update(dt); this.crew.update(dt, this.works.walls(), this.voidY ?? s.arena.h + 40); this.voidTick(dt);
+    this.ledges(); this.works.update(dt); this.crew.update(dt, this.works.walls(), this.voidY ?? s.arena.h + 40); this.voidTick(dt);
     if (this.endT === null) { if (s.fighters.filter((f) => !f.dead).length <= 1) this.endT = 1.2; } else if ((this.endT -= rdt) <= 0 && !s.fighters.some((f) => !f.dead && f.body.top > s.arena.gy && this.nav.floor(f.x, f.body.bottom) > 1e8)) this.finish();      // a moment more: the last one may fall too
     return false;
+  }
+  /** walking or falling into the END of a plank (or ledge) that is level with your feet: you step up onto it instead of slipping through or past */
+  ledges() {
+    const floors = this.s.platforms.getChildren();
+    for (const f of this.s.fighters) {
+      const b = f.body; if (f.dead || !b.enable || b.blocked.down || b.touching.down || b.velocity.y < -5) continue;
+      for (const r of floors) {
+        const q = r.body; if (!q || !q.enable || !q.checkCollision.up) continue; const under = b.bottom - q.top; if (under <= 0.5 || under > LEDGE || b.right < q.left - 1 || b.left > q.right + 1) continue;
+        if (b.top - under < q.top - b.height - 1 || floors.some((o) => o.body && o.body !== q && o.body.checkCollision.down && b.right > o.body.left && b.left < o.body.right && b.top - under < o.body.bottom && q.top > o.body.top)) continue;      // (no room to stand there)
+        const x = b.right <= q.left + 1 ? q.left + 2 - b.right : b.left >= q.right - 1 ? q.right - 2 - b.left : 0;
+        b.position.x += x; b.prev.x += x; b.position.y -= under; b.prev.y -= under; b.velocity.y = 0; b.blocked.down = true; break;
+      }
+    }
   }
   drive(real) {
     const s = this.s; s.fighters.forEach((f, i) => { const b = this.brains[i], dt = real * this.pace(f.x, f.y); if (b) { b.think(f, this.foeOf(f), dt); f.step([b], dt); } else f.step(i === 0 ? [s.touch, s.keyboard] : [s.keyboard2, s.touch.p2], dt); });

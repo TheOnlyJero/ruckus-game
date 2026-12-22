@@ -72,7 +72,7 @@ export class TentacleSet {
       // the floor under the tip: its height, or a droop when the floor ends
       const fl = c.floorAt ? c.floorAt(p.wx) : null;
       const gy = fl == null ? c.feetY + 16 : fl;
-      const planted = 58 + Math.min(4, gy - c.feetY) - 1;
+      const planted = 58 + Math.min(4, gy - c.feetY) + 1;      // (+1: with its thickness the tip's lowest pixel is then on the floor, like a foot)
       const arc = p.lift >= 0 ? Math.sin(Math.min(1, p.lift) * Math.PI) * (6 + Math.min(5, Math.abs(vxs) * 0.03)) : 0;
       const gTip = [32 + (p.wx - c.wx) * f, planted - arc];
       if (!c.onGround) { p.wx = c.wx + f * p.off; }                         // (in the air they follow him)
@@ -111,7 +111,7 @@ export function tentaclePoints(tn, n = 14, w0 = 4.4, w1 = 1.9) {
 export function restingTentacles(J) {
   const u = [J.shoulder[0] - J.hip[0], J.shoulder[1] - J.hip[1]], len = Math.hypot(u[0], u[1]) || 1, torso = [u[0] / len, u[1] / len];
   return SLOTS.map(([row, off, up], i) => {
-    const root = [J.hip[0] + torso[0] * 6 * up, J.hip[1] + torso[1] * 6 * up], tip = [32 + off * 1.1, 58];
+    const root = [J.hip[0] + torso[0] * 6 * up, J.hip[1] + torso[1] * 6 * up], tip = [32 + off * 1.1, 60];
     return { row, root, tip, sag: Math.max(1, 21 - Math.hypot(tip[0] - root[0], tip[1] - root[1]) * 0.5), amp: 0.6, ph: i * 1.3, planted: true, out: i < 3 ? -1 : 1, t: 0 };
   });
 }

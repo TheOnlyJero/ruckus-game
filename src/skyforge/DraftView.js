@@ -71,7 +71,7 @@ export class DraftView extends Layer {
         this.img(x + 33, y + CH + 20, key('ui/bet_plus')).setAlpha(left ? 1 : 0.35); this.zone(x + 32, y + CH + 4, 34, 46, () => this.change(i, 1), true);
       });
       const p = partById(this.pool[this.sel]), py = y + CH + 54, pw = this.cx(5) + CW - this.x0 - 122; this.panel(this.x0, py, pw, 40); this.text(this.x0 + 9, py + 6, p.name, RARITY[p.rarity].col, 2); wrapText(p.text, Math.floor((pw - 16) / 4)).slice(0, 2).forEach((l, i) => this.text(this.x0 + 9, py + 21 + i * 8, l, LAV));
-      this.button(this.x0 + pw + 8, py, 114, 36, 'LOCK IN', () => this.lock());
+      this.lobbyButton('LOCK IN', () => this.lock());
       this.text(this.x0, py + 50, 'POINTS LEFT', GREY, 2); const step = Math.min(12, Math.floor((this.cx(5) + CW - this.x0 - 112) / Math.max(all, POINTS))); for (let i = 0; i < all; i++) this.img(this.x0 + 100 + i * step, py + 49, key('ui/bet_chip')).setAlpha(i < left ? 1 : 0.18);
       if (all !== POINTS) this.text(W / 2, 22, all > POINTS ? `TAX DAY! YOU HAVE ${all} POINTS` : `TAX DAY! ONLY ${all} POINTS`, all > POINTS ? GREEN : RED, 1, 0.5);
       return;

@@ -5,7 +5,7 @@ import { Works } from './Works.js';
 import { key } from './stage.js';
 import { pixelText } from '../ui/PixelText.js';
 
-const SLOT = 32, GAP = 4, EDGE = 16, PAN = 300, READY_W = 140;      // the mouse at the edge of the screen, or A / D, moves the camera: px of the edge, px per second
+const SLOT = 32, GAP = 4, EDGE = 16, PAN = 300, READY_W = 146;      // the mouse at the edge of the screen, or A / D, moves the camera: px of the edge, px per second
 
 /** PHASE B for one human: the tray, the ghost, turning and placing. sf.place() does the building; sf.built() is called when he is ready or out of time */
 export class BuildView extends Layer {
@@ -86,21 +86,16 @@ export class BuildView extends Layer {
   }
   draw() {
     this.wipe(); const { W, H } = this, ids = this.ids(), y = H - SLOT - 6, p = this.part(), two = this.sf.state.two, pages = Math.ceil(ids.length / this.per); if (this.page >= pages) this.page = 0;
-    const many = this.sf.state.n > 2; this.text(many ? W - 8 : W / 2, many ? H - 41 - SLOT - (this.card() ? 54 : 30) : 8, `${two ? `P${this.who + 1} ` : ''}BUILD ${Math.max(0, this.sec)}`, this.sec <= 10 && this.sec >= 0 ? RED : GOLD, many ? 2 : 3, many ? 1 : 0.5);      // (3 or 4 fighters fill the top of the screen)
+    const many = this.sf.state.n > 2; this.text(many ? W - 8 : W / 2, many ? H - 47 - SLOT - (this.card() ? 54 : 30) : 8, `${two ? `P${this.who + 1} ` : ''}BUILD ${Math.max(0, this.sec)}`, this.sec <= 10 && this.sec >= 0 ? RED : GOLD, many ? 2 : 3, many ? 1 : 0.5);      // (3 or 4 fighters fill the top of the screen)
     let x = 8; ids.slice(this.page * this.per, (this.page + 1) * this.per).forEach((id) => {
       const q = partById(id), on = id === this.sel; this.img(x, y, key(on ? 'ui/slot_selected' : 'ui/slot')); this.img(x + 16, y + 15, key(iconOf(q)), 0.5, 0.5, 67); this.img(x + 1, y + 1, key('ui/rarity_' + q.rarity), 0, 0, 68); this.text(x + SLOT - 3, y + SLOT - 8, q.kind === 'card' ? 'CARD' : 'x' + this.kit[id], q.kind === 'card' ? GOLD : WHITE, 1, 1); this.zone(x - 2, y - 3, SLOT + GAP, SLOT + 8, () => this.pick(id)); x += SLOT + GAP;
     });
     if (p) { this.rect(8, y - 21, Math.max(p.name.length * 4 + 40, p.text.length * 4) + 6, 19, 0x120a30, 0.85, 65); this.text(11, y - 19, p.kind === 'summon' ? p.name + '  ONE USE' : p.kind === 'card' ? p.name + '  CARD' : p.name, RARITY[p.rarity].col, 1); this.text(11, y - 10, p.text, LAV, 1); }
-    const rx = W - 4 - READY_W; this.readyButton(rx, H - 41, READY_W, 37, () => this.done()); const ty = H - 41 - SLOT - 8; let bx = W - 4 - SLOT;      // (the tools: a row above READY)
+    this.lobbyButton('READY', () => this.done()); const ty = H - 47 - SLOT - 8; let bx = W - 4 - SLOT;      // (the tools: a row above READY)
     const ic = (n, fn) => { this.img(bx, ty, key('ui/' + n)); this.zone(bx - 2, ty - 3, SLOT + 4, SLOT + 8, fn); bx -= SLOT + GAP; };
     if (!this.sf.mouse && this.at) ic(this.ok() ? 'confirm' : 'invalid', () => this.put()); if (p && p.turn) { const lx = bx; ic('rotate', () => this.turn(1)); this.text(lx + SLOT / 2, ty - 9, p.turn === 'flip' ? 'FLIP' : 'ROTATE', WHITE, 1, 0.5); } ic('map', () => this.toggleMap()); if (pages > 1) ic('more', () => { this.page = (this.page + 1) % pages; this.sel = ids[this.page * this.per]; this.rot = 0; this.at = null; this.draw(); this.paint(); });
     if (this.card()) { const l = this.sf.aims(this.who, this.sel), no = this.sf.whyCard(this.who, this.sel); if (l && !l.includes(this.mark)) this.mark = l[0] || null; this.button(bx - 44, ty + 2, 76, 25, 'USE', () => this.use(), no ? 2 : 1); if (l && l.length > 1) { this.button(bx - 44, ty - 30, 76, 24, 'NEXT', () => { this.step(1); this.s.sfx.play('color'); this.draw(); }, 1); } }
     if (this.card() && this.mark && !this.map) this.text(W / 2, H * 0.24, 'TAP THE PART OR USE', WHITE, 2, 0.5); if (this.map) this.text(W / 2, H * 0.24, 'TAP WHERE YOU WANT TO GO', WHITE, 2, 0.5); else if (this.left > this.full - 9 && !this.card() && this.sf.feed.length < 2) this.text(W / 2, H * 0.42, this.sf.keys ? 'A AND D MOVE THE VIEW   Q AND E ROTATE' : 'DRAG TO MOVE THE VIEW', WHITE, 2, 0.5);
-  }
-  /** the lobby's READY button in its dark frame, with the yellow line on the right side */
-  readyButton(x, y, w, h, fn) {
-    this.rect(x, y, w, h, 0x120a30, 1, 64); this.rect(x + w - 3, y, 3, h, 0xffe45a, 1, 65); const bx = x + 6, bw = w - 12; this.rect(bx, y + 8, bw, 24, 0xa88a00, 1, 66); this.rect(bx, y + 5, bw, 24, 0xffec28, 1, 67);
-    this.text(bx + bw / 2, y + 7, 'READY', DARK, 4, 0.5, 68); this.zone(x, y, w, h + 2, fn);
   }
   destroy() { super.destroy(); this.tiles.forEach((t) => t.destroy()); this.ghost.destroy(); this.own.destroy(); if (this.note) this.note.destroy(); }
 }

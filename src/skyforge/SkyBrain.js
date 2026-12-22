@@ -12,14 +12,26 @@ export class SkyBrain extends DummyBrain {
     this.skill = SKILL[diff] || SKILL.normal; this.seen = new Map(); this.clock = 0; this.hold = 0; this.stuck = 0;
     this.p = { x: 0, y: 0, t: 0, speed: 75, d: { jump: 430 }, onGround: false, facing: 1, maxGap: this.skill.gap, stretch: this.skill.gap > 130 ? 1.35 : 1, navAir: false };      // what the path finder needs to know about a walker
   }
-  think(me, foe, dt) {
+  think(me, foe, dt) { this.dodging = false; this.wandering = this.wandering && !me.dead; this.decide(me, foe, dt); this.settle(me); }
+  /** no twitching: on the ground it may not turn round again within a moment of having turned (getting out of the way of something is the exception) */
+  settle(me) {
+    const b = me.body, on = b.blocked.down || b.touching.down, s = Math.sign(this.moveX); if (!on || this._jump || me.move || this.dodging || !s || s === this.way) return;
+    if (this.way && this.clock - this.turnT < 0.4) { this.moveX = 0; return; } this.way = s; this.turnT = this.clock;
+  }
+  /** no way to where it wants to be: it strolls about its floor, stops, looks at the other one, strolls again */
+  wander(me, mine, foe) {
+    let w = this.stroll; if (!w || w.id !== mine.id || this.clock > w.until) { const m = Math.min(16, (mine.x1 - mine.x0) / 2); w = this.stroll = { id: mine.id, x: mine.x0 + m + Math.random() * Math.max(0, mine.x1 - mine.x0 - 2 * m), until: this.clock + 2 + Math.random() * 2, there: false }; }
+    const d = w.x - me.x; if (Math.abs(d) < 5) w.there = true; this.moveX = w.there ? 0 : Math.sign(d) * 0.45;
+    if (w.there && foe) { const f = Math.sign(foe.x - me.x); if (f && f !== me.facing) this.moveX = 0.07 * f; }
+  }
+  decide(me, foe, dt) {
     const nav = this.sf.nav, p = this.p, b = me.body, feet = b.bottom, on = b.blocked.down || b.touching.down, a = this.sf.s.arena;
-    this.clock += dt; this.hold -= dt; this.moveX = 0; this.moveY = 0; this.guardHeld = false; this.hitHeld = false; this.jumpHeld = this.hold > 0; this._specialHold = Math.max(0, this._specialHold - dt);
+    this.clock += dt; this.hold -= dt; const strolled = this.wandering; this.wandering = false; this.moveX = 0; this.moveY = 0; this.guardHeld = false; this.hitHeld = false; this.jumpHeld = this.hold > 0; this._specialHold = Math.max(0, this._specialHold - dt);
     p.x = me.x; p.y = feet; p.t = this.clock; p.onGround = on; if (me.locked || me.dead) return;
     if (me.stun > 0) { p.navAir = false; this.core.think(me, foe, dt, { ...a, gy: 1e5 }); this.guardHeld = this.core.guardHeld; this.core._jump = this.core._hit = this.core._special = false; return; }
     if (this.seen.size > 60) this.seen.clear();
-    if (this.hopeless(me, dt, nav, feet, on)) { this.jumpOff(me, nav, feet, on); return; }
-    const bad = danger(me, this.sf, this.skill, this.seen, this.clock); if (bad && this.dodge(me, bad, on, nav, feet)) return;
+    this.strolled = strolled; if (this.hopeless(me, dt, nav, feet, on)) { this.jumpOff(me, nav, feet, on); return; }
+    const bad = danger(me, this.sf, this.skill, this.seen, this.clock); if (bad && this.dodge(me, bad, on, nav, feet)) { this.dodging = true; return; }
     const tired = this.tired || (this.tired = new Map()); for (const [k, t] of tired) if (t < this.clock) tired.delete(k);
     const hunt = prey(me, foe, this.sf, this.skill, tired), th = hunt && hunt.thing; if (th !== this.thing) { this.thing = th; this.thingT = 0; this.thingHp = th && th.hp; } else if (th) { if (th.hp < this.thingHp) { this.thingHp = th.hp; this.thingT = 0; } if ((this.thingT += dt) > 2.5) tired.set(th, this.clock + 12); }      // (it cannot reach it: it stops trying for a while)
     if (hunt) { this.bored = 0; foe = hunt; } else foe = this.aim(me, foe, dt, nav, feet, on);
@@ -40,8 +52,13 @@ export class SkyBrain extends DummyBrain {
     }
     if (g.jump) { this._jump = true; this.hold = 0.42; this.jumpHeld = true; p.navAir = true; p.navLand = g.jump.xt; p.navJ = { from: g.jump.from, to: g.jump.to }; this.leap = g.jump.to; this.fromY = Math.max(feet, g.jump.to.y); this.moveX = Math.sign(g.jump.xt - me.x); return; }
     if (g.drop) { p.navAir = true; p.navLand = g.land; p.navJ = null; this.leap = null; this.fromY = g.to.y; }
+    const lost = g.lost && !g.drop, idle = lost || (foe && foe.spot && g.same && Math.abs(g.x - me.x) < 12);
+    if (idle && mine) {
+      this.wandering = true; this.stuck = 0; this.wander(me, mine, alive && !foe.spot ? foe : null);
+      if (lost && alive && !foe.spot && me.item && me.itemReady && Math.abs(dx) < 230 && Math.random() < dt * 0.6) { this.moveX = 0.07 * Math.sign(dx); this._special = true; this._specialHold = 1; }      // no way across: throw something
+      this.keepOn(me, mine, on, g); return;
+    }
     const d = g.x - me.x; this.moveX = Math.abs(d) < 3 ? 0 : Math.sign(d) * clamp(Math.abs(d) / 26, 0.3, 0.9);
-    if (g.lost && alive && !foe.spot && me.item && me.itemReady && Math.abs(dx) < 230 && Math.abs(d) < 6 && Math.random() < dt * 0.9) { this.moveX = 0.07 * Math.sign(dx); this._special = true; this._specialHold = 1; }      // no way across: throw something
     if (Math.abs(d) < 6 && !g.drop && alive) this.moveX = this.moveX || 0.07 * Math.sign(dx);
     // a wall in the way: break it (or hop over)
     this.stuck = on && Math.abs(this.moveX) > 0.25 && Math.abs(b.velocity.x) < 8 ? this.stuck + dt : 0; if (this.stuck > 0.25) { this._hit = true; if (this.stuck > 1.6) { this._jump = true; this.hold = 0.4; this.stuck = 0; } }
@@ -53,7 +70,7 @@ export class SkyBrain extends DummyBrain {
    */
   hopeless(me, dt, nav, feet, on) {
     const sf = this.sf, now = sf.works.now; if (this.patience === undefined) this.patience = GIVE_UP + Math.random() * 5;
-    if (Math.abs(me.x - (this.spotX ?? 1e9)) > 40) { this.spotX = me.x; this.stillT = now; } if ((sf.hitT[me.slot] || 0) > (this.calmT || 0)) { this.calmT = this.stillT = sf.hitT[me.slot]; this.alone = false; }
+    if (!this.strolled && Math.abs(me.x - (this.spotX ?? 1e9)) > 40) { this.spotX = me.x; this.stillT = now; } if ((sf.hitT[me.slot] || 0) > (this.calmT || 0)) { this.calmT = this.stillT = sf.hitT[me.slot]; this.alone = false; }
     if (on && (this.lookT = (this.lookT || 0) - dt) <= 0) {
       this.lookT = 0.5; const my = nav.surf(me.x, feet), W = sf.works, at = (o) => nav.surf(o.cx, o.r.y + o.r.h - 4), pairs = W.list.filter((o) => o.r.id === 'portal').map((o) => [o, W.partner(o)]).filter((q) => q[1]).map(([a, b]) => [at(a), at(b)]).filter((q) => q[0] && q[1]);
       const way = sf.s.fighters.some((f) => { if (f === me || f.dead) return false; const t = nav.tsurf(f); return nav.linked(my, t, this.p, pairs) || nav.linked(t, my, ANYBODY, pairs); });
@@ -64,7 +81,8 @@ export class SkyBrain extends DummyBrain {
   /** off the nearest edge with nothing under it, and no saving itself */
   jumpOff(me, nav, feet, on) {
     this.p.navAir = false; if (!on) { this.moveX = nav.floor(me.x, feet) > 1e8 ? 0 : this.offD || 0; return; } const q = nav.surf(me.x, feet); if (!q) return;
-    const open = (d) => nav.floor(d < 0 ? q.x0 - 14 : q.x1 + 14, feet) > 1e8, far = (d) => (d < 0 ? me.x - q.x0 : q.x1 - me.x) + (open(d) ? 0 : 400); this.offD = far(-1) < far(1) ? -1 : 1; this.moveX = this.offD * 0.8;
+    const open = (d) => nav.floor(d < 0 ? q.x0 - 14 : q.x1 + 14, feet) > 1e8, far = (d) => (d < 0 ? me.x - q.x0 : q.x1 - me.x) + (open(d) ? 0 : 400); if (!this.offD || this.offId !== q.id) { this.offId = q.id; this.offD = far(-1) < far(1) ? -1 : 1; }      // (it picks a side once)
+    this.moveX = this.offD * 0.8;
     this.offT = Math.abs(me.body.velocity.x) < 8 ? (this.offT || 0) + 1 : 0; if (this.offT > 25) { this._hit = true; this._jump = true; this.hold = 0.4; this.jumpHeld = true; this.offT = 0; }      // (a wall in the way)
   }
   /** out of the way: guard toward it, jump over it, or walk away from it (never off an edge). false = it cannot */
@@ -96,7 +114,7 @@ export class SkyBrain extends DummyBrain {
     return this.spotT > 0 && !near ? this.spot : foe;
   }
   /** never walks off an edge by accident */
-  keepOn(me, s, on, g) { if (!on || !s || (g && (g.drop || g.jump))) return; const v = me.body.velocity.x * 0.1, x = me.x + v + Math.sign(this.moveX) * 7; if ((x < s.x0 && (this.moveX < 0 || v < -3)) || (x > s.x1 && (this.moveX > 0 || v > 3))) this.moveX = x < s.x0 ? 0.3 : -0.3; }
+  keepOn(me, s, on, g) { if (!on || !s || (g && (g.drop || g.jump))) return; const v = me.body.velocity.x * 0.1, x = me.x + v + Math.sign(this.moveX) * 7; if ((x < s.x0 && (this.moveX < 0 || v < -3)) || (x > s.x1 && (this.moveX > 0 || v > 3))) this.moveX = Math.abs(v) > 3 ? (x < s.x0 ? 0.3 : -0.3) : 0; }      // (standing at the edge it just stops)
   /** in the air with a floor below: come down on it, on the side of the foe */
   hover(me, feet, nav, x) { let q = null; for (const f of nav.nodes()) if (me.x >= f.x0 - 2 && me.x <= f.x1 + 2 && f.y >= feet - 2 && (!q || f.y < q.y)) q = f; if (q) this.moveX = clamp((clamp(x, q.x0 + 11, q.x1 - 11) - me.x - me.body.velocity.x * 0.13) / 12, -1, 1); }
   /** over the void: steer for the nearest floor that is not too high, and use everything that lifts */
