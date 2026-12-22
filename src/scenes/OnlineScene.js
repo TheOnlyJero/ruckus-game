@@ -12,6 +12,7 @@ import { NetSession } from '../net/NetSession.js';
 import { portrait } from '../ui/Portrait.js';
 import { lobbyMenuMethods as LM, preloadLobbyIcons, GAME_MODES } from '../menu/lobbyModes.js';
 import { MAPS, saveSettings } from '../menu/settings.js';
+import { STAGES } from '../levels/arena.js';
 import { CODE_TAG, loadQr, qrCanvas, startScan, ensureCamera } from '../net/localCode.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], LAV = [205, 185, 255], DARK = [24, 14, 52], RED = [255, 110, 90];
@@ -365,7 +366,7 @@ export class OnlineScene extends Phaser.Scene {
   begin(role, stage, loadout, me) {
     this.stopPoll(); this.sfx.play('select');
     this.game.net = new NetSession(this.game, this.client, role, { stage, loadout, me });
-    this.game.fixedArena = true; this.scale.off('resize', this.onResize); this.game.refit();
+    this.game.wideW = 0; this.game.fixedArena = STAGES[stage] && STAGES[stage].big ? 'wide' : true; this.scale.off('resize', this.onResize); this.game.refit();
     Loading.show(); setTimeout(() => this.scene.start('GameScene'), 80);
   }
 

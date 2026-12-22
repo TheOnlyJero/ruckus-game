@@ -101,3 +101,4 @@ Ground enemies read the stage as a few surfaces (the ground + platforms). `Nav.f
 - A guest who leaves is out (no bot takes over) and the next enemies are easier again; he can join the same room to drop back in with the stocks he had. If the host leaves, the run ends.
 - The best wave is kept per way of playing: solo, coop, online.
 
+The Horde is played on the big scrolling Ruins: see `docs/BIG_LEVEL.md`.

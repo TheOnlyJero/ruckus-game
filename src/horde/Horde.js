@@ -5,6 +5,7 @@ import { Enemy, registerEnemyAnims } from './Enemy.js';
 import { waveList, ENEMY_TYPES, PER_PLAYER } from './enemies.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY = [190, 196, 210], GREEN = [120, 255, 140];
+const SPAWN_VIEW = 310;                     // online, big level: half the width of the widest phone picture, so nobody sees an enemy pop up
 const BREATHER = 4.2;                       // seconds of calm between two waves
 const KEY = (mode) => `ruckus_horde_${mode}`;      // solo / coop / online: each keeps its own best wave
 
@@ -24,7 +25,7 @@ class Glyphs {
   set(str) {
     if (str === this.str) return; this.str = str;
     const sc = this.scale, adv = 4 * sc, total = str.length * adv - sc, x0 = this.align === 'center' ? Math.round(this.x - total / 2) : this.align === 'right' ? Math.round(this.x - total) : this.x;
-    while (this.pool.length < str.length) this.pool.push(this.s.add.image(0, 0, pixelText(this.s, '0', this.col, sc, 1)).setOrigin(0, 0).setDepth(this.depth));
+    while (this.pool.length < str.length) this.pool.push(this.s.uiAdd.image(0, 0, pixelText(this.s, '0', this.col, sc, 1)).setOrigin(0, 0).setDepth(this.depth));
     this.pool.forEach((im, i) => { if (i < str.length) im.setVisible(true).setTexture(pixelText(this.s, str[i], this.col, sc, 1)).setPosition(x0 + i * adv, this.y); else im.setVisible(false); });
   }
   hide() { this.pool.forEach((im) => im.setVisible(false)); this.str = null; }
@@ -55,20 +56,20 @@ export class Horde {
 
   // ---------------------------------------------------------------- HUD
   buildHud() {
-    const s = this.s, W = s.arena.w;
-    this.waveBan = s.add.image(W / 2, 14, 'hz_wave_banner_small').setScale(2).setDepth(59);                  // the wave label: the small banner at 2x, the flag beside it
-    this.waveFlag = s.add.image(W / 2 - 70, 14, 'hz_wave_flag').setDepth(59);
+    const s = this.s, W = s.view.w;
+    this.waveBan = s.uiAdd.image(W / 2, 14, 'hz_wave_banner_small').setScale(2).setDepth(59);                  // the wave label: the small banner at 2x, the flag beside it
+    this.waveFlag = s.uiAdd.image(W / 2 - 70, 14, 'hz_wave_flag').setDepth(59);
     this.waveG = new Glyphs(s, W / 2, 9, 2, WHITE, 'center', 60); this.waveG.set('WAVE 1');
     this.kosG = new Glyphs(s, W / 2, 31, 2, WHITE, 'left', 60); this.scoreG = new Glyphs(s, W / 2, 31, 2, GOLD, 'left', 60);
-    this.skullI = s.add.image(0, 36, 'hz_skull').setScale(0.5).setDepth(59); this.coinI = s.add.image(0, 36, 'hz_score_coin').setScale(0.5).setDepth(59);      // small UI icons (half size)
+    this.skullI = s.uiAdd.image(0, 36, 'hz_skull').setScale(0.5).setDepth(59); this.coinI = s.uiAdd.image(0, 36, 'hz_score_coin').setScale(0.5).setDepth(59);      // small UI icons (half size)
     this.bestG = new Glyphs(s, W / 2, 46, 1, GREY, 'center', 60);
-    this.bossName = s.add.image(W / 2, 56, pixelText(s, 'BOSS', RED, 2, 1)).setOrigin(0.5, 0).setDepth(61).setVisible(false);
-    this.bossBar = s.add.graphics().setDepth(61);
+    this.bossName = s.uiAdd.image(W / 2, 56, pixelText(s, 'BOSS', RED, 2, 1)).setOrigin(0.5, 0).setDepth(61).setVisible(false);
+    this.bossBar = s.uiAdd.graphics().setDepth(61);
     this.buffIcons = [];
     this.refreshHud();
   }
   refreshHud() {
-    const W = this.s.arena.w, kos = `KOS ${this.kos}`, sc = `${this.score}`, wide = (t) => t.length * 8 - 2;
+    const W = this.s.view.w, kos = `KOS ${this.kos}`, sc = `${this.score}`, wide = (t) => t.length * 8 - 2;
     this.waveG.set(`WAVE ${Math.max(1, this.wave)}`);
     // one row, centred as a whole: [skull] KOS n   score [gem]
     const ic = 12, g1 = 3, g2 = 8, wk = wide(kos), ws = wide(sc), total = ic + g1 + wk + g2 + ws + g1 + ic, x0 = Math.round(W / 2 - total / 2);
@@ -78,8 +79,8 @@ export class Horde {
   }
   /** the "WAVE N" announcement: the medium banner (2x) slides in from the left, holds, slides out to the right */
   waveBanner(n) {
-    const s = this.s, W = s.arena.w, cy = Math.round(s.arena.h * 0.34), str = `WAVE ${n}`, sc = str.length <= 7 ? 4 : 3;
-    const ban = s.add.image(-110, cy, 'hz_wave_banner_medium').setScale(2).setDepth(90), txt = s.add.image(-110, cy - 2, pixelText(s, str, WHITE, sc, 2)).setDepth(91);
+    const s = this.s, W = s.view.w, cy = Math.round(s.view.h * 0.34), str = `WAVE ${n}`, sc = str.length <= 7 ? 4 : 3;
+    const ban = s.uiAdd.image(-110, cy, 'hz_wave_banner_medium').setScale(2).setDepth(90), txt = s.uiAdd.image(-110, cy - 2, pixelText(s, str, WHITE, sc, 2)).setDepth(91);
     const o = { x: -110 }, put = () => { ban.setX(Math.round(o.x)); txt.setX(Math.round(o.x) - 1); };
     s.tweens.add({ targets: o, x: W / 2, duration: 320, ease: 'Back.easeOut', onUpdate: put, onComplete: () => {
       put(); s.tweens.add({ targets: o, x: W + 110, delay: 950, duration: 260, ease: 'Quad.easeIn', onUpdate: put, onComplete: () => { ban.destroy(); txt.destroy(); } });
@@ -87,9 +88,9 @@ export class Horde {
   }
   /** two stars pop in beside WAVE CLEAR */
   clearStars() {
-    const s = this.s, W = s.arena.w, cy = Math.round(s.arena.h * 0.3);
+    const s = this.s, W = s.view.w, cy = Math.round(s.view.h * 0.3);
     for (const dx of [-104, 104]) {
-      const st = s.add.image(Math.round(W / 2 + dx), cy, 'hz_star').setDepth(91).setScale(0);
+      const st = s.uiAdd.image(Math.round(W / 2 + dx), cy, 'hz_star').setDepth(91).setScale(0);
       s.tweens.add({ targets: st, scale: 2, duration: 260, delay: 120, ease: 'Back.easeOut', onComplete: () => s.tweens.add({ targets: st, alpha: 0, delay: 900, duration: 250, onComplete: () => st.destroy() }) });
     }
   }
@@ -100,7 +101,7 @@ export class Horde {
       let col = 0;
       for (const [k, icon] of BUFFS) {
         const left = p[k] || 0; if (p.dead || left <= 0 || (k === 'invuln' && !p.shieldBuff)) continue;
-        const im = this.buffIcons[n] || (this.buffIcons[n] = this.s.add.image(0, 0, icon).setDepth(60).setOrigin(0, 0).setScale(0.5)); n++;
+        const im = this.buffIcons[n] || (this.buffIcons[n] = this.s.uiAdd.image(0, 0, icon).setDepth(60).setOrigin(0, 0).setScale(0.5)); n++;
         const h = this.s.match.hud && this.s.match.hud[row]; if (!h) continue; const r = !h.left, small = h.small, py = small ? 5 : 43, pips = h.pips.length;
         const run = (small ? 12 : pips * 11 + 4) + col * 13;                                                       // small 12px icons in the stock-pip row, right after the pips: clear of the % and of the item icon below
         im.setTexture(icon).setScale(0.5).setOrigin(r ? 1 : 0, 0).setPosition(r ? h.x - run : h.x + run, py - 1).setVisible(left > 2 || Math.floor(t * 6) % 2 === 0); col++;
@@ -113,7 +114,7 @@ export class Horde {
     const b = this.bossRef, g = this.bossBar; g.clear();
     if (b && !b.dead) {
       if (this.bossHpFor !== b) { this.bossHpFor = b; this.bossHp = new HpBar(this.s, 'boss'); }      // (a fresh bar, and a fresh trail, for every boss)
-      const W = this.s.arena.w, w = 150, x = Math.round(W / 2 - w / 2), y = 70;
+      const W = this.s.view.w, w = 150, x = Math.round(W / 2 - w / 2), y = 70;
       this.bossName.setVisible(true).setTexture(pixelText(this.s, b.boss.name, RED, 2, 1)).setPosition(W / 2, 56);
       this.bossHp.draw(g, x, y, w, 6, b.hp, b.hpMax);
     } else this.bossName.setVisible(false);
@@ -159,19 +160,30 @@ export class Horde {
     s.match.banner('WAVE CLEAR', GREEN, 4, 1.0, 0.3); s.sfx.play('waveClear'); this.clearStars();
     for (const p of this.humans) if (!p.dead) p.percent = Math.max(0, p.percent - 12);          // a breather heals a little
     const needs = this.humans.some((p) => !p.dead && p.percent > 90);
-    this.dropAt(s.arena.w / 2 + (Math.random() - 0.5) * 120, needs ? 'heart' : this.pickKind());
-    if (this.wave % 3 === 0) this.dropAt(s.arena.w / 2 + (Math.random() - 0.5) * 160, this.pickKind());
+    const near = () => { const p = this.pickTarget(); return s.big && p ? p.x : s.arena.w / 2; };      // (big level: beside one of the players)
+    this.dropAt(near() + (Math.random() - 0.5) * 120, needs ? 'heart' : this.pickKind());
+    if (this.wave % 3 === 0) this.dropAt(near() + (Math.random() - 0.5) * 160, this.pickKind());
     for (const p of this.humans) if (p.dead && p.stocks > 0) { /* respawns on its own */ }
     this.refreshHud();
   }
   pickKind() { const r = Math.random(); return r < 0.35 ? 'heart' : r < 0.6 ? 'star' : r < 0.8 ? 'shield' : 'speed'; }
 
   pickTarget() { const l = this.humans.filter((p) => !p.dead); return l.length ? l[Math.floor(Math.random() * l.length)] : null; }
+  /**
+   * Where the next enemy comes in: just outside the picture. Small arena: past its left or right edge. Big level: beside a random player, out of his view and, if there is a choice, out of everybody's,
+   * never behind the pillar gates. `pad` = how far out of view.
+   */
+  spawnX(pad) {
+    const s = this.s, W = s.arena.w, side = Math.random() < 0.5 ? -1 : 1; if (!s.big) return side < 0 ? -pad : W + pad;
+    const r = s.camera.rect, tg = this.pickTarget(), shared = s.camera.mode === 'group', half = shared ? r.w / 2 : s.netSession ? SPAWN_VIEW : s.view.w / 2, mid = shared ? r.x + r.w / 2 : tg ? tg.x : W / 2;
+    const ok = [mid + side * (half + pad), mid - side * (half + pad)].filter((x) => x > s.gates.x0 + 10 && x < s.gates.x1 - 10), unseen = ok.filter((x) => shared || this.humans.every((p) => p.dead || Math.abs(p.x - x) > half));
+    return unseen[0] ?? ok[0] ?? (mid < W / 2 ? s.gates.x1 - 20 : s.gates.x0 + 20);
+  }
   spawnNext() {
-    const q = this.queue.shift(), s = this.s, W = s.arena.w, gy = s.arena.gy, side = Math.random() < 0.5 ? -1 : 1;
-    const x = side < 0 ? -22 : W + 22;
+    const q = this.queue.shift(), s = this.s, W = s.arena.w, gy = s.arena.gy;
+    const x = this.spawnX(22);
     if (typeof q === 'object') {
-      const bd = ENEMY_TYPES[q.boss.type], e = new Enemy(s, q.boss.type, side < 0 ? -50 : W + 50, bd.fly ? 60 : gy, { wave: this.wave, boss: q.boss, tier: q.tier });
+      const bd = ENEMY_TYPES[q.boss.type], e = new Enemy(s, q.boss.type, this.spawnX(50), bd.fly ? 60 : gy, { wave: this.wave, boss: q.boss, tier: q.tier });
       this.enemies.push(e); this.bossRef = e; s.match.banner(q.boss.name, RED, 3, 1.0, 0.5); return;
     }
     if (q === 'plane') { this.spawnPlane(); this.packNext = this.queue[0] === 'plane'; return; }
@@ -183,9 +195,9 @@ export class Horde {
   }
   /** a paper plane: out of the screen edge at a player's height, flashes, then zips across */
   spawnPlane(y) {
-    const s = this.s, W = s.arena.w, tg = this.pickTarget(), side = Math.random() < 0.5 ? -1 : 1;
+    const s = this.s, tg = this.pickTarget(), side = Math.random() < 0.5 ? -1 : 1, z = s.zone(tg ? tg.x : s.arena.w / 2);
     const yy = y ?? (tg ? tg.y : s.arena.gy) - 12 + (Math.random() - 0.5) * 16;
-    const e = new Enemy(s, 'plane', side < 0 ? 16 : W - 16, yy, { wave: this.wave }); e.facing = side < 0 ? 1 : -1; this.enemies.push(e); return e;
+    const e = new Enemy(s, 'plane', side < 0 ? z.x0 + 16 : z.x1 - 16, yy, { wave: this.wave }); e.facing = side < 0 ? 1 : -1; this.enemies.push(e); return e;
   }
   summon(type, n, from) {
     const d = ENEMY_TYPES[type];

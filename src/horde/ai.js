@@ -37,7 +37,7 @@ const nearestPlayerY = (e, tgt) => (tgt ? tgt.y : e.scene.arena.gy);
 // ------------------------------------------------------------------------------------------------ 1. PAPER AIRPLANE: wobbles at the edge, then zips straight across
 const plane = {
   run(e, dt, tgt) {
-    const s = e.s, sc = e.scene, W = sc.arena.w, H = sc.horde;
+    const s = e.s, sc = e.scene, Z = sc.zone(tgt ? tgt.x : e.x), H = sc.horde;                    // Z: the stretch of the level it flies in (the whole arena, or on the big level the part around its target)
     if (!s.mode) { s.mode = 'tele'; s.t = 0; s.y0 = e.y; warn(e, 0.4, 'blink', 0xffffff); tell(e, 0.5, 1.7); sc.spark(Math.round(e.x), Math.round(e.y - 6), [[255, 255, 255], [255, 226, 96]], 6);
       const f = e.facing < 0 ? -1 : 1; if (sc.afx) sc.afx.play('dive_warning_streak', e.x + f * 34, e.y - 6, { rot: f > 0 ? Math.PI / 4 : -Math.PI / 4, flipX: f < 0, depth: 44 }); }      // the streak (drawn bottom-left to top-right) turned to point along its flight
     s.t += dt; e.facing = e.vx ? Math.sign(e.vx) : e.facing;
@@ -64,9 +64,9 @@ const plane = {
         return;
       }
     }
-    if (e.friendly) { if (e.x < -70 || e.x > W + 70) e.vanish(); return; }                       // a parried one is gone once it leaves
-    if ((f < 0 && e.x < -12) || (f > 0 && e.x > W + 12)) {                                       // hit the edge: it turns 180 degrees, shivers a moment, and zips back (until it is dealt with)
-      e.x = f < 0 ? -12 : W + 12; e.facing = -f; e.vx = 0; s.mode = 'tele'; s.t = 0; s.teleT = 0.3; e.warnT = 0; warn(e, 0.3, 'blink', 0xffffff); tell(e, 0.35, 1.5);
+    if (e.friendly) { if (e.x < Z.x0 - 70 || e.x > Z.x1 + 70) e.vanish(); return; }                       // a parried one is gone once it leaves
+    if ((f < 0 && e.x < Z.x0 - 12) || (f > 0 && e.x > Z.x1 + 12)) {                                       // hit the edge: it turns 180 degrees, shivers a moment, and zips back (until it is dealt with)
+      if (!sc.big) e.x = f < 0 ? -12 : Z.x1 + 12; e.facing = -f; e.vx = 0; s.mode = 'tele'; s.t = 0; s.teleT = 0.3; e.warnT = 0; warn(e, 0.3, 'blink', 0xffffff); tell(e, 0.35, 1.5);
     }
   },
 };
@@ -105,10 +105,10 @@ const eye = {
 // ------------------------------------------------------------------------------------------------ 3. BIG ANGRY EYEBALL (boss): laser sweep / summon / anger dash, a dizzy pause after each
 const eyeboss = {
   run(e, dt, tgt) {
-    const s = e.s, sc = e.scene, a = sc.arena, W = a.w, H = sc.horde, fx = H.fx;
+    const s = e.s, sc = e.scene, a = sc.arena, H = sc.horde, fx = H.fx, Z = sc.zone(tgt ? tgt.x : e.x), ZW = Z.x1 - Z.x0, ZC = (Z.x0 + Z.x1) / 2;      // Z: the stretch of the level it fights in
     if (!s.mode) { s.mode = 'drift'; s.t = 0; s.i = 0; e.cd = 1.2; }
     s.t += dt;
-    const hover = () => { const wx = tgt ? W / 2 + (tgt.x - W / 2) * 0.45 + Math.sin(e.phase * 0.6) * 50 : W / 2; steer(e, wx, 62 + Math.sin(e.phase * 1.3) * 6, e.speed, dt); };
+    const hover = () => { const wx = tgt ? ZC + (tgt.x - ZC) * 0.45 + Math.sin(e.phase * 0.6) * 50 : ZC; steer(e, wx, 62 + Math.sin(e.phase * 1.3) * 6, e.speed, dt); };
     const cy = e.y - e.h * 0.5;
     switch (s.mode) {
       case 'drift':
@@ -117,10 +117,10 @@ const eyeboss = {
         break;
       case 'laserTele': {                                                                      // lock-on flash 0.7 s, a thin aim line
         e.vx *= 0.9; e.vy *= 0.9; if (tgt) e.facing = Math.sign(tgt.x - e.x) || e.facing; if (s.t < 0.05) { warn(e, 0.7, 'blink', 0xffffff); aim(e, 'attack', 3, 0.7); s.side = Math.random() < 0.5 ? -1 : 1; }
-        const px = tgt ? tgt.x : e.x, pp = e.pupilPos(); fx.lineStyle(1, 0xff4040, 0.4 + 0.3 * Math.sin(s.t * 40)); fx.lineBetween(pp.x, pp.y, clamp(px, 8, W - 8), a.gy);
+        const px = tgt ? tgt.x : e.x, pp = e.pupilPos(); fx.lineStyle(1, 0xff4040, 0.4 + 0.3 * Math.sin(s.t * 40)); fx.lineBetween(pp.x, pp.y, clamp(px, Z.x0 + 8, Z.x1 - 8), a.gy);
         H.orb('l', pp.x, pp.y, s.t / 0.7);                                                     // the charge orb grows on the pupil
         alertAt(e, s, dt, 0.25);
-        if (s.t >= 0.7) { s.x0 = clamp(px + s.side * 200, 10, W - 10); s.x1 = clamp(px - s.side * 200, 10, W - 10); s.mode = 'laserSweep'; s.t = 0; s.hit = {}; e.warnT = 0; sc.cameras.main.shake(900, 0.003); sc.sfx.play('whooshLow', { x: e.x, vol: 1 }); }
+        if (s.t >= 0.7) { s.x0 = clamp(px + s.side * 200, Z.x0 + 10, Z.x1 - 10); s.x1 = clamp(px - s.side * 200, Z.x0 + 10, Z.x1 - 10); s.mode = 'laserSweep'; s.t = 0; s.hit = {}; e.warnT = 0; sc.cameras.main.shake(900, 0.003); sc.sfx.play('whooshLow', { x: e.x, vol: 1 }); }
         break;
       }
       case 'laserSweep': {                                                                     // a thick beam from the eye to a floor point that sweeps across the stage
@@ -149,12 +149,12 @@ const eyeboss = {
       case 'dash': {                                                                           // straight across the screen
         e.warnMode = 'tint'; e.warnT = 0.2; e.vy *= 0.9; e.facing = s.dir; touchHit(e, s.hit, 1.9);
         if (Math.floor(s.t * 30) !== Math.floor((s.t - dt) * 30)) sc.spark(Math.round(e.x - s.dir * 24), Math.round(cy + rnd(-18, 18)), [[255, 255, 255], [255, 90, 70]], 2);
-        if ((s.dir > 0 && e.x > W + 90) || (s.dir < 0 && e.x < -90) || s.t > 2.2) { s.mode = 'return'; s.t = 0; e.warnT = 0; e.vx = 0; }
+        if ((s.dir > 0 && e.x > Z.x1 + 90) || (s.dir < 0 && e.x < Z.x0 - 90) || s.t > 2.2) { s.mode = 'return'; s.t = 0; e.warnT = 0; e.vx = 0; }
         break;
       }
       case 'return':                                                                           // sails back in from the far side
-        if (s.t < 0.05) { e.x = s.dir > 0 ? -80 : W + 80; e.y = 62; }
-        hover(); e.vx = clamp(e.vx, -260, 260); if (Math.abs(e.x - W / 2) < W * 0.4 || s.t > 1.8) { s.mode = 'dizzy'; s.t = 0; }
+        if (s.t < 0.05) { e.x = s.dir > 0 ? Z.x0 - 80 : Z.x1 + 80; e.y = 62; }
+        hover(); e.vx = clamp(e.vx, -260, 260); if (Math.abs(e.x - ZC) < ZW * 0.4 || s.t > 1.8) { s.mode = 'dizzy'; s.t = 0; }
         break;
       case 'dizzy':                                                                            // DIZZY 1.0 s: the punish window
         if (s.t < 0.05) e.armor = 4;

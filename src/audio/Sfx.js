@@ -20,6 +20,7 @@ export class Sfx {
   constructor() {
     this.ctx = null; this.master = null; this.buffers = {}; this.voices = 0; this.last = {};
     this.slow = 1;                  // 1 = normal speed; set by GameScene.setSlow
+    this.ear = null;                // a scrolling level: { x, w } = what this screen shows now. Sounds are placed by it, and fade out with the distance outside it
     this.width = 480;               // arena width, to place sounds left / right
     let p = {}; try { p = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { /* private mode: no memory, still works */ }
     this.muted = !!p.muted; this.volume = typeof p.volume === 'number' ? clamp(p.volume, 0, 1) : 0.7;
@@ -66,11 +67,12 @@ export class Sfx {
     if (!c || !def || this.muted || c.state !== 'running') return;
     const now = c.currentTime;
     if (now - (this.last[name] ?? -1) < def.gap || this.voices >= MAX_VOICES) return;
+    let far = 1; if (x !== null && this.ear) { x = (x - this.ear.x) / this.ear.w; far = clamp(1 - Math.max(0, Math.abs(x - 0.5) - 0.5) / 0.7, 0, 1); x *= this.width; if (far <= 0) return; }
     this.last[name] = now;
     const src = c.createBufferSource(), g = c.createGain();
     src.buffer = this.buffer(name, Math.floor(Math.random() * VARIANTS));
     src.playbackRate.value = rate * (0.55 + 0.45 * this.slow);                  // slow motion drops the pitch
-    g.gain.value = def.gain * vol;
+    g.gain.value = def.gain * vol * far;
     src.connect(g);
     if (x !== null && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp((x / this.width - 0.5) * 1.4, -0.7, 0.7); g.connect(p); p.connect(this.master); }
     else g.connect(this.master);

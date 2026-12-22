@@ -14,6 +14,7 @@
 //
 // Every platform is reachable: each one is placed relative to a surface that can already be reached, using the jump numbers of the
 // weakest character (src/config.js PLAYER), and the finished layout is checked again by a flood fill (verify) before it is used.
+import { gatePillars } from './bigLevel.js';
 import { PLAYER } from '../config.js';
 
 export const RUINS = { floorH: 56, hudTop: 100 };                 // floorH: how much of the ground tile shows; hudTop: no platform surface above this (the HUD lives there)
@@ -23,6 +24,7 @@ export function preloadRuins(scene) { for (const [k, f] of Object.entries(FILES)
 export const KINDS = { s: { w: 54, h: 17, key: 'rn_plat_s' }, m: { w: 114, h: 35, key: 'rn_plat_m' } };      // the small wooden plank and the big wooden deck (the floating island is not used)
 const PILLAR = { s: { w: 19, h: 70 }, l: { w: 34, h: 123 } };
 const SKY_H = 189, SKY_BELOW = 20;                                 // the sky picture ends this far below the ground line (the ground hides it)
+const PARALLAX = [0.45, 0.7];                                     // big level: how fast the far and the near pillars pass by (1 = with the ground)
 const HAZE = [120, 68, 116];                                       // atmospheric haze colour the pillars fade into
 const MIST_RGB = 0x84507a;
 
@@ -42,6 +44,7 @@ const hGap = (a, b) => Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1));
 
 /**
  * Options: seed; density (1 = normal, how many platforms); tiers (max floors, default 3, fewer if the screen is short);
+ * margin (nothing within this far of the ends: room for the pillar gates); view (width of the screen, when the level is wider than that: the moon is placed for it);
  * pits (number of gaps in the ground, default 0: on an open stage a pit is a lost stock, and the Horde's ground enemies walk on one flat line).
  */
 export function generateRuins(W, H, gy, opt = {}) {
@@ -56,7 +59,8 @@ export function generateRuins(W, H, gy, opt = {}) {
 
 function attemptLayout(W, H, gy, opt) {
   const rnd = rng(opt.seed), R = (a, b) => a + (b - a) * rnd(), pick = (a) => a[Math.floor(rnd() * a.length)];
-  const wide = W / 480, dens = opt.density ?? 1, yMin = RUINS.hudTop, margin = 14;
+  const wide = W / 480, dens = opt.density ?? 1, yMin = RUINS.hudTop, margin = opt.margin ?? 14, view = opt.view ?? W;
+  const parts = Math.max(1, Math.round(W / 600)), part = W / parts;      // a wide level is filled part by part, so no stretch of it is left empty
   const tiers = dens <= 0 ? 0 : Math.max(1, Math.min(opt.tiers ?? 3, Math.floor((gy - yMin) / 38)));
 
   // --- ground: one long segment, or several with jumpable pits (never in the middle, where players start) ---
@@ -69,14 +73,15 @@ function attemptLayout(W, H, gy, opt) {
   // --- platforms: floor by floor, each one placed so that it can be reached from a surface that is already there ---
   const plats = []; let id = 100;
   const blocked = (x0, x1, y) => plats.some((q) => Math.min(x1, q.x1) - Math.max(x0, q.x0) + 20 > 0 && Math.abs(y - q.y) < 56);      // 10 px of air on each side, and head room for a stickman (one above another needs 56 px)
-  const place = (tier, forced) => {
+  const place = (tier, forced, n = 0) => {
+    const inPart = (p) => parts < 2 || Math.floor((p.x0 + p.x1) / 2 / part) === n;
     for (let tries = 0; tries < 60; tries++) {
       const kind = forced || (tier === 1 ? pick(['s', 's', 's', 'm']) : pick(['s', 's', 's', 's', 'm']));      // the big deck needs room: if it does not fit, the next try may pick the small plank
-      const w = KINDS[kind].w, sup = tier === 1 ? pick(ground) : pick(plats.filter((p) => p.tier === tier - 1));
+      const w = KINDS[kind].w, sup = tier === 1 ? pick(ground) : pick(plats.filter((p) => p.tier === tier - 1 && inPart(p)));
       if (!sup) return false;
       const rise = Math.round(R(30, MAX_RISE - 3)), y = Math.round(sup.y - rise); if (y < yMin) continue;
       let x;
-      if (sup.ground) { const lo = Math.max(margin, sup.x0), hi = Math.min(W - margin, sup.x1) - w; if (hi <= lo) continue; x = Math.round(R(lo, hi)); }
+      if (sup.ground) { const lo = Math.max(margin, sup.x0, parts > 1 ? n * part : -1e9), hi = Math.min(W - margin, sup.x1, parts > 1 ? (n + 1) * part : 1e9) - w; if (hi <= lo) continue; x = Math.round(R(lo, hi)); }
       else { const g = R(8, Math.max(9, gapMax(rise) * 0.85)); x = Math.round(rnd() < 0.5 ? sup.x1 + g : sup.x0 - g - w); }
       if (x < margin || x + w > W - margin || blocked(x, x + w, y)) continue;
       plats.push({ id: id++, kind, x0: x, x1: x + w, y, w, h: KINDS[kind].h, tier, support: sup.id }); return true;
@@ -85,16 +90,16 @@ function attemptLayout(W, H, gy, opt) {
   };
   for (let tier = 1; tier <= tiers; tier++) {
     const want = Math.max(1, Math.round(R(2.2, 3.2) * wide * dens * (tier === 1 ? 1.15 : tier === 2 ? 0.9 : 0.6)));
-    for (let k = 0; k < want; k++) place(tier, null);
+    for (let k = 0; k < want; k++) place(tier, null, k % parts);
   }
   // --- moon in the upper left or right, away from the HUD in the middle ---
-  const moon = { x: Math.round(rnd() < 0.5 ? R(100, W / 2 - 120) : R(W / 2 + 120, W - 100)), y: Math.round(R(40, 62)) };      // (clear of the player HUDs in the corners and the wave HUD in the middle)
+  const moon = { x: Math.round(rnd() < 0.5 ? R(100, view / 2 - 120) : R(view / 2 + 120, view - 100)), y: Math.round(R(40, 62)) };      // (clear of the player HUDs in the corners and the wave HUD in the middle)
 
   // --- pillars: two layers of broken columns standing in the mist, some sunk deeper than others so the tops vary ---
   const pillars = [];
   for (const layer of [0, 1]) {
-    let x = -240 + R(0, 40);
-    while (x < W + 240) {
+    let x = (W > view ? -420 : -240) + R(0, 40); const end = W > view ? W * PARALLAX[layer] + 900 : W + 240;
+    while (x < end) {
       const kind = layer === 0 ? (rnd() < 0.55 ? 's' : 'l') : (rnd() < 0.6 ? 'l' : 's'), p = PILLAR[kind];
       pillars.push({ kind, layer, x: Math.round(x), bottom: Math.round(gy + 4 + (kind === 'l' ? R(0, 38) : R(0, 14))), flip: rnd() < 0.5 });
       x += p.w + (layer === 0 ? R(30, 95) : R(55, 150));
@@ -163,6 +168,7 @@ export function paintRuinsPreview(c, scene, L) {
  */
 export function buildRuins(scene, W, H, gy, opt = {}) {
   ensureHazed(scene);
+  const big = opt.view && opt.view < W, F = big ? { sky: 0.12, moon: 0.03, pil: PARALLAX } : { sky: 1, moon: 0.93, pil: [0.9, 0.96] };      // how much each layer moves with the camera (only sideways)
   const E = 900, objs = [], solids = [], out = { layout: null };
   const add = (o) => { objs.push(o); return o; };
   const solid = (x, y, w, h, oneWay) => { const r = scene.addSolid(x, y, w, h); if (oneWay) { const k = r.body.checkCollision; k.down = false; k.left = false; k.right = false; } solids.push(r); return r; };
@@ -171,11 +177,11 @@ export function buildRuins(scene, W, H, gy, opt = {}) {
     const L = out.layout = generateRuins(W, H, gy, { ...opt, seed }), skyTop = gy + SKY_BELOW - SKY_H;
     // sky: the picture (already mirrored so it tiles) and a flat colour above it that carries on past the top
     add(scene.add.rectangle(-E, skyTop - 900, W + 2 * E, 900, 0x1c1131).setOrigin(0, 0).setDepth(-23));
-    add(scene.add.tileSprite(-E, skyTop, W + 2 * E, SKY_H, 'rn_sky').setOrigin(0, 0).setDepth(-22));
-    add(scene.add.image(L.moon.x, L.moon.y, 'rn_moon').setDepth(-21).setScrollFactor(0.93));
+    add(scene.add.tileSprite(-E, skyTop, W + 2 * E, SKY_H, 'rn_sky').setOrigin(0, 0).setDepth(-22).setScrollFactor(F.sky, 1));
+    add(scene.add.image(L.moon.x, L.moon.y, 'rn_moon').setDepth(-21).setScrollFactor(F.moon, 1));
     const mist = (depth, a) => { for (const [al, i] of MIST) add(scene.add.rectangle(-E, gy - MIST_TOP + i * MIST_H, W + 2 * E, MIST_H, MIST_RGB, al * a).setOrigin(0, 0).setDepth(depth)); };
     for (const layer of [0, 1]) {
-      for (const p of L.pillars) if (p.layer === layer) { const im = add(scene.add.image(p.x, p.bottom, `rn_pil_${p.kind}${layer}`).setOrigin(0, 1).setFlipX(p.flip).setDepth(layer === 0 ? -20 : -18).setScrollFactor(layer === 0 ? 0.9 : 0.96)); void im; }
+      for (const p of L.pillars) if (p.layer === layer) { const im = add(scene.add.image(p.x, p.bottom, `rn_pil_${p.kind}${layer}`).setOrigin(0, 1).setFlipX(p.flip).setDepth(layer === 0 ? -20 : -18).setScrollFactor(F.pil[layer], 1)); void im; }
       mist(layer === 0 ? -19 : -17, layer === 0 ? 1 : 0.55);
     }
     // ground: the tile along every segment, dark rock below it. The tile's top row is clear and the next one is half there, so it sits 2 px up: the first solid row lands on the line the feet stand on (feet are drawn over the half row), no gap
@@ -184,6 +190,8 @@ export function buildRuins(scene, W, H, gy, opt = {}) {
       solid(s.x0, gy, s.x1 - s.x0, H - gy + 40, false);
     }
     add(scene.add.rectangle(-E, gy + 127, W + 2 * E, 900, 0x140a1b).setOrigin(0, 0).setDepth(-6));
+    // the PILLAR GATES at both ends (bigLevel.js has the rule that stops players there)
+    if (big) for (const p of gatePillars(W, gy)) add(scene.add.image(p.x, p.bottom, 'rn_pil_l').setOrigin(0, 1).setFlipX(p.flip).setDepth(p.depth));
     // platforms: only the top is solid
     for (const p of L.platforms) { const q = platPos(p); add(scene.add.image(q.x, q.y, KINDS[p.kind].key).setOrigin(0, 0).setDepth(-4)); solid(p.x0 + 2, p.y, p.w - 4, 7, true); }
   }

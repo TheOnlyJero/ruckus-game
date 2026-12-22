@@ -150,6 +150,7 @@ export class Enemy {
     else { if (this.y > a.gy - 12) { this.y = a.gy - 12; if (this.vy > 0) this.vy = 0; } if (this.y < 18 && this.state !== 'hurt') { this.y = 18; if (this.vy < 0) this.vy = 0; } }      // fliers stay between the ceiling and the floor
     // a stunned one thrown past the edge of the arena is out for good (same rule as a fighter)
     if (this.state === 'hurt' && (this.x < -70 || this.x > a.w + 70 || this.y < -150)) { this.hp = 0; this.dying = true; this.dyingT = 0; this.state = 'dying'; this.spin = 600; this.ringOut = true; sc.horde.onKill(this, this.lastSrc); }
+    if (sc.gates) sc.gates.enemy(this);
     this.sync(); this.tintFlash();
   }
   tintFlash() {

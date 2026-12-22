@@ -14,6 +14,11 @@ const fit = () => {
   const dpr = window.devicePixelRatio || 1, p = isPortrait();
   if (window.RUCKUS && window.RUCKUS.fixedArena) {      // online match: every player gets exactly the same arena (480x270), as big as fits: it fills the height, with bars only at the sides on a wide phone. (The zoom need not be a whole number here: rounding it down left a frame all round)
     const dw = (p ? window.innerHeight : window.innerWidth) * dpr, dh = (p ? window.innerWidth : window.innerHeight) * dpr;
+    // the big level ('wide'): everybody has the same level but his own camera, so the picture may be as wide as the screen: no bars at all. The width is fixed when the match starts (a later change of size only zooms)
+    if (window.RUCKUS.fixedArena === 'wide') {
+      if (!game.wideW) { const z = Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT); game.wideW = Math.max(GAME_WIDTH, Math.min(720, Math.ceil(dw / z / 2) * 2)); }
+      return { zoom: Math.max(1, Math.min(dw / game.wideW, dh / GAME_HEIGHT)) / dpr, w: game.wideW, h: GAME_HEIGHT };
+    }
     const z = Math.max(1, Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT));
     return { zoom: z / dpr, w: GAME_WIDTH, h: GAME_HEIGHT };
   }

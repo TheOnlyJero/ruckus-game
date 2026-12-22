@@ -21,7 +21,7 @@ const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 export class Victory {
   constructor(scene, match, winner) {
     this.s = scene; this.m = match; this.w = winner; this.t = 0; this.acc = 0; this.landed = false;
-    const W = this.W = scene.arena.w, H = this.H = scene.arena.h, D = 100;
+    const W = this.W = scene.view.w, H = this.H = scene.view.h, D = 100;
     this.items = [];
     const add = (o) => { this.items.push(o); return o; };
 
@@ -35,10 +35,10 @@ export class Victory {
       img.data[p] = col[0]; img.data[p + 1] = col[1]; img.data[p + 2] = col[2]; img.data[p + 3] = 255;
     }
     c.putImageData(img, 0, 0); bg.refresh();
-    this.bg = add(scene.add.image(0, 0, 'vic_bg').setOrigin(0, 0).setDepth(D).setAlpha(0));
+    this.bg = add(scene.uiAdd.image(0, 0, 'vic_bg').setOrigin(0, 0).setDepth(D).setAlpha(0));
 
     // --- stars (top right) ---
-    this.stars = Array.from({ length: 46 }, () => add(scene.add.rectangle(Math.round(rnd(W * 0.35, W)), Math.round(rnd(0, H * 0.7)), 1, 1, 0xffffff).setOrigin(0, 0).setDepth(D + 1))).map((r) => ({ r, ph: rnd(0, 6.3) }));
+    this.stars = Array.from({ length: 46 }, () => add(scene.uiAdd.rectangle(Math.round(rnd(W * 0.35, W)), Math.round(rnd(0, H * 0.7)), 1, 1, 0xffffff).setOrigin(0, 0).setDepth(D + 1))).map((r) => ({ r, ph: rnd(0, 6.3) }));
 
     // --- speed lines: thin pixel streaks, all the same way, running along their own length ---
     this.streaks = [];
@@ -52,7 +52,7 @@ export class Victory {
         if (wd >= 4 && !fade) { g.fillStyle = 'rgb(255,235,250)'; g.fillRect(x + 2, y, wd - 4, 1); }
       }
       tex.refresh();
-      this.streaks.push({ img: add(scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(D + 2).setAlpha(wd >= 3 ? 0.9 : 1)), sl, len, sp: rnd(70, 260) * (wd >= 3 ? 1.3 : 1), x0: rnd(-sl * H, W), y0: rnd(0, H + len + 20) });
+      this.streaks.push({ img: add(scene.uiAdd.image(0, 0, key).setOrigin(0, 0).setDepth(D + 2).setAlpha(wd >= 3 ? 0.9 : 1)), sl, len, sp: rnd(70, 260) * (wd >= 3 ? 1.3 : 1), x0: rnd(-sl * H, W), y0: rnd(0, H + len + 20) });
     }
 
     const cx = Math.round(W * 0.52), feetY = H - 12;
@@ -66,8 +66,8 @@ export class Victory {
     }
     this.tex = fresh(scene, 'vic_actor', FRAME, FRAME);
     this.cx = cx; this.feetY = feetY;
-    this.actor = add(scene.add.image(cx, feetY - (FEET - FRAME / 2), 'vic_actor').setDepth(D + 5));
-    if (this.wtex) { this.wingImg = add(scene.add.image(cx, feetY - (FEET - FRAME / 2), 'vic_wings').setDepth(D + 4)); this.rays = add(scene.add.graphics().setDepth(D + 3)); this.orb = add(scene.add.graphics().setDepth(D + 7)); }
+    this.actor = add(scene.uiAdd.image(cx, feetY - (FEET - FRAME / 2), 'vic_actor').setDepth(D + 5));
+    if (this.wtex) { this.wingImg = add(scene.uiAdd.image(cx, feetY - (FEET - FRAME / 2), 'vic_wings').setDepth(D + 4)); this.rays = add(scene.uiAdd.graphics().setDepth(D + 3)); this.orb = add(scene.uiAdd.graphics().setDepth(D + 7)); }
     this.drawActor(0);
 
     // --- banner: "#1" in a ring and a skewed blue plate ---
@@ -86,11 +86,11 @@ export class Victory {
     rt.refresh();
     const bx = Math.round(W / 2 - (BW + 28) / 2 + 28), by = 10, ringX = bx - 4;
     this.banner = [
-      add(scene.add.image(bx, by, 'vic_banner').setOrigin(0, 0).setDepth(D + 20)),
-      add(scene.add.image(ringX, by + BH / 2, 'vic_ring').setDepth(D + 21)),
-      add(scene.add.image(ringX, by + BH / 2 + 1, pixelText(scene, match.rankText || '1', WHITE, match.rankText && match.rankText.length > 1 ? 5 : 7, 2)).setDepth(D + 22)),
-      add(scene.add.image(bx + 30 + 80, by + 14, pixelText(scene, match.titleText || 'CHAMPION', WHITE, 3, 2)).setDepth(D + 22)),
-      add(scene.add.image(bx + 30 + 80, by + 31, pixelText(scene, (match.winLabel || `${winner.fname} WINS`), [255, 226, 96], 2, 0)).setDepth(D + 22)),
+      add(scene.uiAdd.image(bx, by, 'vic_banner').setOrigin(0, 0).setDepth(D + 20)),
+      add(scene.uiAdd.image(ringX, by + BH / 2, 'vic_ring').setDepth(D + 21)),
+      add(scene.uiAdd.image(ringX, by + BH / 2 + 1, pixelText(scene, match.rankText || '1', WHITE, match.rankText && match.rankText.length > 1 ? 5 : 7, 2)).setDepth(D + 22)),
+      add(scene.uiAdd.image(bx + 30 + 80, by + 14, pixelText(scene, match.titleText || 'CHAMPION', WHITE, 3, 2)).setDepth(D + 22)),
+      add(scene.uiAdd.image(bx + 30 + 80, by + 31, pixelText(scene, (match.winLabel || `${winner.fname} WINS`), [255, 226, 96], 2, 0)).setDepth(D + 22)),
     ];
     this.banner.forEach((o, i) => { o.setAlpha(0); scene.tweens.add({ targets: o, alpha: 1, scale: { from: 1.7, to: 1 }, delay: 350 + i * 40, duration: 220, ease: 'Quad.easeOut' }); });
 
@@ -98,31 +98,31 @@ export class Victory {
     const st = winner.stats, lines = match.statLines || [`HITS ${st.hits}`, `BEST COMBO ${st.maxCombo}`, `DAMAGE ${Math.round(st.dealt)}`];
     const icons = match.statIcons && match.statIcons.every((k) => scene.textures.exists(k)) ? match.statIcons : null;      // (Horde: an icon beside each line, so the rows are taller)
     const rowH = icons ? 24 : 13, boxH = icons ? lines.length * rowH + 6 : 46, boxW = icons ? 136 : 110, tx = icons ? 44 : 17;
-    add(scene.add.rectangle(8, H - 8 - boxH, boxW, boxH, 0x120a30, 0.72).setOrigin(0, 0).setDepth(D + 20));
-    add(scene.add.rectangle(8, H - 8 - boxH, 3, boxH, 0xffe45a).setOrigin(0, 0).setDepth(D + 21));
+    add(scene.uiAdd.rectangle(8, H - 8 - boxH, boxW, boxH, 0x120a30, 0.72).setOrigin(0, 0).setDepth(D + 20));
+    add(scene.uiAdd.rectangle(8, H - 8 - boxH, 3, boxH, 0xffe45a).setOrigin(0, 0).setDepth(D + 21));
     lines.forEach((l, i) => {
       const y0 = H - 8 - boxH + (icons ? 3 : 5) + i * rowH;
-      if (icons) add(scene.add.image(28, y0 + rowH / 2, icons[i]).setDepth(D + 22));
-      add(scene.add.image(tx, y0 + (icons ? rowH / 2 - 5 : 0), pixelText(scene, l, WHITE, 2, 0)).setOrigin(0, 0).setDepth(D + 22));
+      if (icons) add(scene.uiAdd.image(28, y0 + rowH / 2, icons[i]).setDepth(D + 22));
+      add(scene.uiAdd.image(tx, y0 + (icons ? rowH / 2 - 5 : 0), pixelText(scene, l, WHITE, 2, 0)).setOrigin(0, 0).setDepth(D + 22));
     });
 
     // --- buttons (bottom right) ---
     this.btn = { rematch: { x: W - 136, y: H - 48, w: 128, h: 18 }, lobby: { x: W - 136, y: H - 26, w: 128, h: 18 } };
     const mk = (b, fill, edge, label) => {
-      add(scene.add.rectangle(b.x, b.y + 2, b.w, b.h, edge).setOrigin(0, 0).setDepth(D + 20));
-      const r = add(scene.add.rectangle(b.x, b.y, b.w, b.h, fill).setOrigin(0, 0).setDepth(D + 21));
-      const lb = add(scene.add.image(b.x + b.w / 2, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0.5, 0.5).setDepth(D + 22)); r.lbl = lb;
+      add(scene.uiAdd.rectangle(b.x, b.y + 2, b.w, b.h, edge).setOrigin(0, 0).setDepth(D + 20));
+      const r = add(scene.uiAdd.rectangle(b.x, b.y, b.w, b.h, fill).setOrigin(0, 0).setDepth(D + 21));
+      const lb = add(scene.uiAdd.image(b.x + b.w / 2, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0.5, 0.5).setDepth(D + 22)); r.lbl = lb;
       return r;
     };
     this.rBtn = mk(this.btn.rematch, 0xffec28, 0xa88a00, 'REMATCH');
-    if (scene.textures.exists('hz_rematch')) add(scene.add.image(this.btn.rematch.x + 13, this.btn.rematch.y + 9, 'hz_rematch').setDepth(D + 23));      // the rematch icon on the button's left end
+    if (scene.textures.exists('hz_rematch')) add(scene.uiAdd.image(this.btn.rematch.x + 13, this.btn.rematch.y + 9, 'hz_rematch').setDepth(D + 23));      // the rematch icon on the button's left end
     this.lBtn = mk(this.btn.lobby, 0xcdb9ff, 0x6a58b0, 'BACK TO LOBBY');
-    this.hint = add(scene.add.image(this.btn.rematch.x - 4, H - 48 + 9, pixelText(scene, '<', WHITE, 2, 0)).setOrigin(1, 0.5).setDepth(D + 22).setVisible(false));
+    this.hint = add(scene.uiAdd.image(this.btn.rematch.x - 4, H - 48 + 9, pixelText(scene, '<', WHITE, 2, 0)).setOrigin(1, 0.5).setDepth(D + 22).setVisible(false));
 
     // --- confetti ---
     this.conf = Array.from({ length: 34 }, () => {
       const col = (holy ? [0xffffff, 0xfff1a8, 0xffffff, 0xffe9a0, 0xe8dcff] : [0xff40a8, 0x78c8ff, 0xffe45a, 0xffffff, 0xc060ff])[Math.floor(Math.random() * 5)];
-      return { r: add(scene.add.rectangle(0, 0, Math.random() < 0.5 ? 2 : 3, 2, col).setOrigin(0, 0).setDepth(D + 6)), x: rnd(0, W), y: rnd(-H, 0), vy: rnd(28, 70), ph: rnd(0, 6.3), sw: rnd(4, 12) };
+      return { r: add(scene.uiAdd.rectangle(0, 0, Math.random() < 0.5 ? 2 : 3, 2, col).setOrigin(0, 0).setDepth(D + 6)), x: rnd(0, W), y: rnd(-H, 0), vy: rnd(28, 70), ph: rnd(0, 6.3), sw: rnd(4, 12) };
     });
     this.conf.forEach((q) => q.r.setVisible(false));
     scene.tweens.add({ targets: this.bg, alpha: 1, duration: 220 });
@@ -146,7 +146,7 @@ export class Victory {
       this.landed = true; this.s.sfx.play('victory'); this.m.flash(0.5, 0.2); this.s.cameras.main.shake(180, 0.008);
       this.conf.forEach((q) => q.r.setVisible(true));
       for (let i = 0; i < 18; i++) {
-        const a = Math.PI + (i / 17) * Math.PI, d = 30 + Math.random() * 40, r = this.s.add.rectangle(this.cx, this.feetY, 3, 3, i % 2 ? 0xffffff : 0xff8cdc).setDepth(110);
+        const a = Math.PI + (i / 17) * Math.PI, d = 30 + Math.random() * 40, r = this.s.uiAdd.rectangle(this.cx, this.feetY, 3, 3, i % 2 ? 0xffffff : 0xff8cdc).setDepth(110);
         this.s.tweens.add({ targets: r, x: this.cx + Math.cos(a) * d * 1.6, y: this.feetY + Math.sin(a) * d * 0.6, alpha: 0, duration: 520, onComplete: () => r.destroy() });
       }
     }

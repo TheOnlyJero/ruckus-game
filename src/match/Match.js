@@ -1,5 +1,6 @@
 import { pixelText } from '../ui/PixelText.js';
 import { BLAST } from '../levels/arena.js';
+import { LEVEL } from '../levels/bigLevel.js';
 import { Victory } from './Victory.js';
 import { itemFrameTexture } from '../items/Bomb.js';
 
@@ -14,7 +15,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Match {
   constructor(scene, fighters, { client = false } = {}) {
     this.client = client;      // online guest: no rules run here, the host's state is shown (syncState)
-    this.s = scene; this.f = fighters; this.W = scene.arena.w; this.H = scene.arena.h;
+    this.s = scene; this.f = fighters; this.W = scene.view.w; this.H = scene.view.h;      // the SCREEN (HUD, banners). The level is this.A, and may be much wider
+    this.A = scene.arena;
     this.state = 'intro'; this.t = 0; this.koT = 0; this.slowT = 0; this.over = null; this.banners = []; this.flashes = []; this.resultItems = [];
     this.buildHud();
     fighters.forEach((f) => { f.locked = true; });
@@ -38,11 +40,11 @@ export class Match {
     const s = this.s, W = this.W, N = this.f.length, many = N > 2, cw = (W - 16) / N, sc = many && cw < 118 ? 1 : 2, hz = many && s.isHorde;      // (Horde with 3 or 4: two small ones in each top corner, the middle belongs to the wave banner)
     this.hud = this.f.map((f, i) => {
       const left = hz ? i < 2 : !many ? i === 0 : true, small = hz || (many && cw < 118), x = hz ? (left ? 8 + i * 66 : W - 8 - (N - 1 - i) * 66) : many ? Math.round(8 + i * cw) : left ? 8 : W - 8, o = left ? 0 : 1;
-      const name = s.add.image(x, 6, pixelText(s, many ? `P${i + 1}` : f.fname, this.teamCol(f), small ? 1 : sc)).setOrigin(o, 0).setDepth(60);
-      const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, small ? 2 : 3)).setOrigin(o, 0).setDepth(60);
+      const name = s.uiAdd.image(x, 6, pixelText(s, many ? `P${i + 1}` : f.fname, this.teamCol(f), small ? 1 : sc)).setOrigin(o, 0).setDepth(60);
+      const pct = s.uiAdd.image(x, 19, pixelText(s, '0%', WHITE, small ? 2 : 3)).setOrigin(o, 0).setDepth(60);
       const pips = [], py = small ? 36 : 43;
-      for (let k = 0; k < f.stocks; k++) pips.push(s.add.image(left ? x + k * 11 : x - 9 - k * 11, py, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
-      const it = f.item ? s.add.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60).setScale(f.item.hudScale || 1) : null;      // the item: lit when it is ready, dim while it grows back
+      for (let k = 0; k < f.stocks; k++) pips.push(s.uiAdd.image(left ? x + k * 11 : x - 9 - k * 11, py, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
+      const it = f.item ? s.uiAdd.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60).setScale(f.item.hudScale || 1) : null;      // the item: lit when it is ready, dim while it grows back
       return { name, pct, pips, it, shown: -1, shake: 0, small, left, x };
     });
   }
@@ -50,6 +52,7 @@ export class Match {
     this.f.forEach((f, i) => {
       const h = this.hud[i], p = Math.min(999, Math.round(f.percent));
       if (p !== h.shown) { if (p > h.shown && h.shown >= 0) h.shake = 0.18; h.shown = p; h.pct.setTexture(pixelText(this.s, `${p}%`, pctColor(p), h.small ? 2 : 3)); }
+      h.pct.setAlpha(this.s.big && p >= LEVEL.boomWarn && Math.floor(this.t * 8) % 2 ? 0.35 : 1);      // about to blow up
       h.shake = Math.max(0, h.shake - rdt);
       h.pct.y = 19 + (h.shake > 0 ? (Math.floor(h.shake * 40) % 2 ? -2 : 2) : 0);
       h.pips.forEach((pip, k) => pip.setAlpha(k < f.stocks ? 1 : 0.22));
@@ -61,11 +64,11 @@ export class Match {
   banner(text, col, scale, hold = 0.9, y = 0.3) {
     const s = this.s, cx = Math.round(this.W / 2), cy = Math.round(this.H * y);
     const big = pixelText(s, text, col, scale + 4), fin = pixelText(s, text, col, scale);
-    const img = s.add.image(cx, cy, big).setDepth(90).setAlpha(0.6);
+    const img = s.uiAdd.image(cx, cy, big).setDepth(90).setAlpha(0.6);
     this.banners.push({ img, big, fin, t: 0, hold, cx, cy }); return img;
   }
   flash(alpha = 0.7, dur = 0.18, col = 0xffffff) {
-    const r = this.s.add.rectangle(0, 0, this.W, this.H, col, alpha).setOrigin(0, 0).setDepth(95);
+    const r = this.s.uiAdd.rectangle(0, 0, this.W, this.H, col, alpha).setOrigin(0, 0).setDepth(95);
     this.flashes.push({ r, t: 0, dur, a: alpha });
   }
   slow(f, dur) { this.s.setSlow(f); this.slowT = dur; }
@@ -85,7 +88,8 @@ export class Match {
 
   /** the big burst where a fighter leaves the screen */
   koBurst(x, y) {
-    const s = this.s, cx = this.W / 2, cy = this.H / 2, ang = Math.atan2(cy - y, cx - x);
+    const s = this.s, r0 = s.camera.rect, cx = r0.x + r0.w / 2, cy = r0.y + r0.h / 2, ang = Math.atan2(cy - y, cx - x);
+    s.fxAt = { x, t: s.time.now };
     const img = s.add.image(Math.round(x), Math.round(y), 'fx_big_1').setScale(2).setDepth(80);
     s.time.delayedCall(140, () => img.setTexture('fx_big_2'));
     s.time.delayedCall(300, () => img.destroy());
@@ -125,9 +129,10 @@ export class Match {
         const { x, y } = f;
         // out of the arena = out. Three ways to be out: past the blast zone, a broken position (NaN / infinity, which no comparison catches), or stuck off the screen for a while
         // (knocked hard enough to be hidden past the edge, but not yet past the blast zone, and never getting back)
-        const off = x < -10 || x > this.W + 10 || y < -40 || y > this.H + 10;
+        const off = x < -10 || x > this.A.w + 10 || y < -40 || y > this.A.h + 10;
         f.offT = off ? (f.offT || 0) + rdt : 0;
-        if (!Number.isFinite(x) || !Number.isFinite(y) || x < -BLAST || x > this.W + BLAST || y < -BLAST - 50 || y > this.H + BLAST || f.offT > 1.5) { f.offT = 0; this.knockOut(f); break; }
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < -BLAST || x > this.A.w + BLAST || y < -BLAST - 50 || y > this.A.h + BLAST || f.offT > 1.5) { f.offT = 0; this.knockOut(f); break; }
+        if (this.s.big && !this.s.training && f.percent >= LEVEL.boomPct) { this.boomOut(f); break; }
       }
     } else if (this.state === 'finish') {
       this.koT += rdt;
@@ -182,10 +187,19 @@ export class Match {
   /** the HUD icon follows the fighter's (new) item */
   refreshItem(f) { const h = this.hud && this.hud[this.f.indexOf(f)]; if (h && h.it && f.item) h.it.setTexture(itemFrameTexture(this.s, f.item, 0).key).setScale(f.item.hudScale || 1); }
   respawn(f) {
-    const i = this.f.indexOf(f), N = this.f.length, x = N === 2 ? this.W / 2 + (i === 0 ? -60 : 60) : this.W * (i + 1) / (N + 1);
+    const i = this.f.indexOf(f), N = this.f.length, W = this.A.w; let x = N === 2 ? W / 2 + (i === 0 ? -60 : 60) : W * (i + 1) / (N + 1);
+    if (this.s.big) {                                                             // beside the nearest one still in, or where he was
+      const at = Number.isFinite(f.x) ? f.x : W / 2, o = this.f.filter((q) => q !== f && !q.dead).sort((a, b) => Math.abs(a.x - at) - Math.abs(b.x - at))[0];
+      x = o ? o.x + (o.x > W / 2 ? -1 : 1) * LEVEL.respawnDist : at; x = clamp(x, 90, W - 90); f.gateX = null;
+    }
     if (this.s.itemRandom && !this.s.guest) this.s.rerollItem(f);
-    f.respawn(Math.round(x), 10); f.facing = x < this.W / 2 ? 1 : -1; f.setFlipX(f.facing < 0);
+    f.respawn(Math.round(x), 10); f.facing = x < W / 2 ? 1 : -1; f.setFlipX(f.facing < 0);
     this.s.sfx.play('respawn', { x: f.x });
+  }
+  /** BIG LEVEL: too much damage. No need to be thrown out: he goes up in a blast where he stands, and that is a lost stock */
+  boomOut(f) {
+    const s = this.s, x = Math.round(f.x), y = Math.round(f.y);
+    s.boom(x, y, 'blast'); s.vfx('ring', x, y, 1, 60, 2); s.popText(x, y - 34, 'BOOM!', RED); this.knockOut(f);
   }
   /** HORDE: nobody has a stock left */
   hordeOver(f) {
@@ -194,10 +208,10 @@ export class Match {
     this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver();
   }
   knockOut(f) {
-    const ex = clamp(f.x, 0, this.W), ey = clamp(f.y, 0, this.H);
+    const ex = clamp(f.x, 0, this.A.w), ey = clamp(f.y, 0, this.A.h), mid = this.s.camera.cx;
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
-    { const fin = !this.s.horde && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < this.W / 2 ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
+    { const fin = !this.s.horde && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < mid ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
     const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
     if (this.s.horde) {                                                           // HORDE: it ends when every human is out of stocks, not when one side is left
       if (alive.length === 0) this.hordeOver(f);

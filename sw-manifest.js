@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "e5ff096598",
+ "version": "092dd4fff1",
  "files": [
   "index.html",
   "style.css",
@@ -16,6 +16,8 @@ self.PRECACHE = {
   "src/ai/Brain.js",
   "src/audio/Sfx.js",
   "src/audio/sounds.js",
+  "src/camera/LevelCamera.js",
+  "src/camera/layers.js",
   "src/character/Poses.js",
   "src/character/Rig.js",
   "src/character/StickmanAnimator.js",
@@ -64,6 +66,7 @@ self.PRECACHE = {
   "src/items/items.js",
   "src/items/molotovFx.js",
   "src/levels/arena.js",
+  "src/levels/bigLevel.js",
   "src/levels/clouds.js",
   "src/levels/desert.js",
   "src/levels/extend.js",
@@ -88,6 +91,7 @@ self.PRECACHE = {
   "src/scenes/OnlineScene.js",
   "src/traits/traits.js",
   "src/ui/HpBar.js",
+  "src/ui/Offscreen.js",
   "src/ui/PixelText.js",
   "src/ui/Portrait.js",
   "assets/character/stickman_idle.png",
