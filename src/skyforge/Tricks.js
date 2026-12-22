@@ -1,5 +1,7 @@
 import { key } from './stage.js';
 import { asFoe } from './senses.js';
+import { LAUNCH } from './traps.js';
+import { PLAYER } from '../config.js';
 
 const FOG = { x: 150, y: 98 };      // half the size of what a fog machine hides, px (the picture is a little bigger: assets/skyforge/sabotage/fogbank.png)
 
@@ -15,7 +17,7 @@ export class Tricks {
   viewer() { const sf = this.sf; return sf.phase === 'build' && sf.view && sf.view.who !== undefined ? sf.view.who : sf.state.two ? -1 : 0; }
   /** FIGHT: the fog is gone */
   lift() {
-    if (this.lifted) return; this.lifted = true; const l = this.sf.works.list; l.forEach((o) => { o.img.setVisible(true).setDepth(o.depth); o.pip.setVisible(o.p.kind !== 'decoy'); if (o.tag) o.tag.setVisible(true); });
+    if (this.lifted) return; this.lifted = true; const l = this.sf.works.list; l.forEach((o) => { o.img.setVisible(true).setDepth(o.depth); o.pip.setVisible(!o.p.hide); if (o.tag) o.tag.setVisible(true); });
     if (this.banks.length) this.s.sfx.play('whooshLow', { x: this.banks[0].x, vol: 1 }); this.banks.forEach((b) => this.s.tweens.add({ targets: b, alpha: 0, scaleX: 1.35, scaleY: 1.2, duration: 700, onComplete: () => b.destroy() })); this.banks = [];
   }
   /** every frame, in every phase */
@@ -26,8 +28,11 @@ export class Tricks {
       const who = this.viewer(); this.banks = this.banks.filter((b) => { if (W.list.includes(b.o)) return true; b.destroy(); return false; });
       for (const o of W.list) {
         if (o.p.kind === 'fog') { if (!o.bank) { o.bank = this.s.add.image(o.cx, o.cy, key('sabotage/fogbank')).setDepth(39); o.bank.o = o; this.banks.push(o.bank); } o.bank.setPosition(Math.round(o.cx + Math.sin(t * 0.5 + o.cx) * 5), Math.round(o.cy + Math.sin(t * 0.8) * 2)).setAlpha(o.r.owner === who ? 0.28 : 1); }
-        const v = !this.hidden(o.r, who); o.img.setVisible(v).setDepth(o.r.painted ? 39.4 : o.depth); o.pip.setVisible(v && o.p.kind !== 'decoy'); if (o.tag) o.tag.setVisible(v);
+        const v = !this.hidden(o.r, who); o.img.setVisible(v).setDepth(o.r.painted ? 39.4 : o.depth); o.pip.setVisible(v && !o.p.hide); if (o.tag) o.tag.setVisible(v);
       }
+    }
+    if (this.sf.phase === 'build') for (const o of W.list) if (o.p.kind === 'catapult' && !this.hidden(o.r, this.viewer())) {      // where it will throw
+      const [vx, vy] = LAUNCH[o.r.rot % 4]; for (let i = 1; i <= 16; i++) { const q = i * 0.1; g.fillStyle(0xffffff, 0.9 - i * 0.04).fillRect(Math.round(o.cx + vx * q) - 1, Math.round(o.r.y + vy * q + PLAYER.gravity * q * q / 2) - 1, 2, 2); }
     }
     for (const o of W.list) if (o.r.painted && o.r.painted.length && !o.broken) {      // wet paint
       const r = o.r, a = 0.55 + 0.45 * Math.sin(t * 5); g.fillStyle(0x8cff5a, a); g.fillRect(r.x - 2, r.y - 2, r.w + 4, 1).fillRect(r.x - 2, r.y + r.h + 1, r.w + 4, 1).fillRect(r.x - 2, r.y - 1, 1, r.h + 2).fillRect(r.x + r.w + 1, r.y - 1, 1, r.h + 2); g.fillStyle(0x58c83c, 0.28).fillRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2); for (let i = 0; i < 3; i++) g.fillStyle(0x8cff5a, 0.9).fillRect(Math.round(r.x + (i + 0.6) * r.w / 3.2), r.y + r.h + 2, 1, 2 + Math.floor((t * 3 + i * 2) % 5));

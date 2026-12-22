@@ -11,6 +11,7 @@ import { SkyNav } from './SkyNav.js';
 import { Crew } from './Crew.js';
 import { Works } from './Works.js';
 import { SkyBrain } from './SkyBrain.js';
+import { asFoe } from './senses.js';
 import { DraftView } from './DraftView.js';
 import { BuildView } from './BuildView.js';
 import { ScoreView } from './ScoreView.js';
@@ -137,11 +138,14 @@ export class Skyforge {
     st.placed.push(rec); this.works.add(rec); s.spark(r.x + r.w / 2, r.y + r.h / 2, [[255, 255, 255], [255, 210, 70], [180, 106, 52]], 9); s.sfx.play('land', { x: r.x, vol: 0.9 }); return true;
   }
 
+  /** fighter f used his item: an echo cannon near him copies it */
+  used(f, kind) { if (this.phase !== 'clash' || kind === 'smelee') return; for (const o of this.works.list) if (o.p.kind === 'echo' && !o.broken && Math.hypot(o.cx - f.x, o.cy - f.y) < 130) { if (o.heard !== kind) this.s.popText(o.cx, o.r.y - 8, 'HEARD IT!', [205, 185, 255]); o.heard = kind; } }
+
   /** the item button of fighter f, asked first by what has been built (a trapdoor, a swap totem). true = used up */
   use(f) { return this.phase === 'clash' && this.started && this.works.use(f); }
   /** he is falling out: a checkpoint flag may bring him back */
   save(f) {
-    const o = f.check; if (!o || o.spent || o.broken) return false; o.spent = true; f.check = null; f.body.reset(o.cx, o.r.y + o.r.h - 30); f.setVelocity(0, 0); f.invuln = Math.max(f.invuln, 1.5); f.stun = 0; f.skate = f.ride = f.swing = f.zip = null;
+    const o = f.check; if (!o || o.spent || o.broken) return false; o.spent = true; f.check = null; f.body.reset(o.cx, o.r.y + o.r.h - 30); f.setVelocity(0, 0); f.invuln = Math.max(f.invuln, 1.5); f.stun = 0; f.body.setAllowGravity(true); f.skate = f.ride = f.swing = f.zip = f.bubbled = null; f.boxT = f.holdT = f.glueT = f.dizzyT = f.flungT = f.frozen = 0;
     this.s.spark(Math.round(f.x), Math.round(f.y), [[255, 214, 70], [255, 255, 255]], 18); this.s.sfx.play('ready', { x: f.x, rate: 1.4 }); this.say(f.slot, 'BACK AT THE FLAG'); return true;
   }
 
@@ -186,7 +190,16 @@ export class Skyforge {
   foeOf(me) {
     let best = null, bd = 1e9; for (const f of this.s.fighters) { if (f === me || f.dead) continue; const d = Math.abs(f.x - me.x) + Math.abs(f.y - me.y) * 2; if (d < bd) { bd = d; best = f; } }
     for (const d of this.tricks.decoys(me.slot, me.x, me.y, Math.min(bd, 420))) { const o = d.thing, k = o.fools || (o.fools = {}); if (k[me.slot] === undefined) k[me.slot] = Math.random() < FOOLED[this.state.diff]; if (k[me.slot]) return d; }      // (it falls for a decoy, or it does not)
-    return best || this.s.fighters.find((f) => f !== me);
+    return this.lure(me, best, bd) || best || this.s.fighters.find((f) => f !== me);
+  }
+  /** what else draws a bot: a fake item box it believes in, or its own crank gatling when a rival is in the line of fire */
+  lure(me, foe, bd) {
+    for (const o of this.works.list) {
+      if (o.broken) continue; const d = Math.abs(o.cx - me.x); if (Math.abs(o.cy - me.y) > 40) continue;
+      if (o.p.kind === 'fakebox' && o.r.owner !== me.slot && d < Math.min(bd, 170)) { const k = o.fools || (o.fools = {}); if (k[me.slot] === undefined) k[me.slot] = Math.random() < FOOLED[this.state.diff]; if (k[me.slot]) return asFoe({ x: o.cx, y: me.y, body: { velocity: { x: 0, y: 0 }, blocked: { down: true }, touching: {}, bottom: me.body.bottom }, thing: o }); }
+      if (o.p.kind === 'gatling' && o.r.owner === me.slot && foe && o.dir[0] && (foe.x - o.cx) * o.dir[0] > 30 && Math.abs(foe.x - o.cx) < 330 && Math.abs(foe.y - o.cy) < 30 && d < 160 && bd > 40) return asFoe({ x: o.cx, y: me.y, body: { velocity: { x: 0, y: 0 }, blocked: { down: true }, touching: {}, bottom: me.body.bottom }, thing: o });
+    }
+    return null;
   }
 
   /** no hiding: after a while the void rises */

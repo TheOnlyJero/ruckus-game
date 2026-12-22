@@ -2,16 +2,17 @@ import { partById } from './parts.js';
 import { pointing, solidity, surfaces, overlap } from './rules.js';
 import { KINDS as BASE } from './behaviors.js';
 import { GEAR, track, grounded } from './gear.js';
+import { TRAPS, statuses, chickens } from './traps.js';
 import { ENEMY_TYPES } from '../horde/enemies.js';
 import { itemById } from '../items/items.js';
 import { key } from './stage.js';
-const KINDS = { ...BASE, ...GEAR };
+const KINDS = { ...BASE, ...GEAR, ...TRAPS };
 // (nothing built works in the first 1.2 seconds of a fight, so nobody is thrown off before he can move)
 
 /** Everything that has been built: its pictures, its solid boxes, its health, and (in the clash) what it does. The list itself (sf.state.placed) is plain data: { id, x, y, w, h, rot, owner, pair } */
 export class Works {
   constructor(sf) {
-    this.sf = sf; this.s = sf.s; this.list = []; this.shots = []; this.now = 0; this.agents = {};
+    this.sf = sf; this.s = sf.s; this.list = []; this.shots = []; this.chicks = []; this.bombItem = itemById('bomb'); this.now = 0; this.agents = {};
     this.g = this.s.add.graphics().setDepth(43); this.bars = this.s.add.graphics().setDepth(46);
     for (const r of sf.state.placed) this.add(r, true); this.changed();
   }
@@ -19,14 +20,14 @@ export class Works {
   static picture(scene, p, img, r, rot) {
     const T = p.sheet && ENEMY_TYPES[p.type];
     if (T) return img.setTexture('en_' + p.sheet, 0).setOrigin(...T.origin).setPosition(r.x + r.w / 2, r.y + r.h - (p.type === 'plane' ? 6 : 0)).setAngle(0).setFlipX(p.turn === 'flip' ? !!rot : r.x > scene.arena.w / 2);
-    return img.setTexture(key(p.art)).setOrigin(0.5, 0.5).setPosition(r.x + r.w / 2, r.y + r.h / 2).setAngle(p.turn === 'turn' ? rot * 90 : p.turn === 'aim' && rot % 2 ? (rot === 1 ? 90 : -90) : 0).setFlipX((p.turn === 'flip' && !!rot) || (p.turn === 'aim' && rot === 2));
+    return img.setTexture(key(p.art)).setOrigin(0.5, 0.5).setPosition(r.x + r.w / 2, r.y + r.h / 2).setAngle(p.turn === 'turn' ? rot * 90 : p.turn === 'aim' && rot % 2 ? (rot === 1 ? 90 : -90) : p.turn === 'cata' ? [0, 16, -16, 0][rot % 4] : 0).setFlipX((p.turn === 'flip' && !!rot) || (p.turn === 'aim' && rot === 2) || (p.turn === 'cata' && rot >= 2));
   }
   add(r, quiet = false) {
     const s = this.s, p = partById(r.id), rec = r; r = { ...rec };      // (what moves in the fight moves a copy: the record in state.placed stays where it was built)
     const o = { rec, boxes: [], r, p, cx: r.x + r.w / 2, cy: r.y + r.h / 2, dir: pointing(p, r.rot), solidity: solidity(p, r.rot), t: 0, cd: (p.every || 0) * (0.35 + Math.random() * 0.3), seen: {}, hp: p.hp, img: s.add.sprite(0, 0, '__DEFAULT').setDepth(p.solid ? -4 : p.kind === 'summon' ? -0.5 : -3), solid: null };
     o.depth = o.img.depth; Works.picture(s, p, o.img, r, r.rot); const sf = this.sf;
     o.blink = (on) => { if (on && Math.floor(s.time.now / 60) % 2) o.img.setTintFill(0xffe27a); else o.img.clearTint(); };
-    o.pip = s.add.rectangle(r.x + 2, r.y + r.h - 5, 4, 4, sf.color(r.owner)).setOrigin(0, 0).setDepth(-2.9).setStrokeStyle(1, 0x0a060e).setVisible(p.kind !== 'decoy');      // whose it is
+    o.pip = s.add.rectangle(r.x + 2, r.y + r.h - 5, 4, 4, sf.color(r.owner)).setOrigin(0, 0).setDepth(-2.9).setStrokeStyle(1, 0x0a060e).setVisible(!p.hide);      // whose it is
     if (p.solid && !p.custom) { o.solid = s.addSolid(r.x, r.y, r.w, r.h); if (o.solidity === 'oneway') { const c = o.solid.body.checkCollision; c.down = c.left = c.right = false; } }
     this.list.push(o); const k = KINDS[p.kind]; if (k && k.make) k.make(o, this); if (!quiet) this.changed(); return o;
   }
@@ -89,17 +90,22 @@ export class Works {
 
   // ---------------------------------------------------------------- every frame of the fight
   update(dt) {
-    this.now += dt; this.g.clear(); const s = this.s, all = this.bodies(); track(all);
+    this.now += dt; this.g.clear(); const s = this.s, all = this.bodies(); track(all); statuses(this, dt); chickens(this, dt);
     for (const o of this.list) { if (o.broken) continue; o.t += dt; const k = KINDS[o.p.kind]; if (k && this.now > 1.2) k.run(o, k.pace ? dt : dt * this.sf.pace(o.cx, o.cy), this); }
     for (const f of all) if (f.body && grounded(f)) f.fell = 0;
     for (const q of this.shots) {
-      const d = dt * this.sf.pace(q.x, q.y); q.t += d; q.vy += q.g * d; q.x += q.vx * d; q.y += q.vy * d; q.img.setPosition(Math.round(q.x), Math.round(q.y));
-      if (q.x < -60 || q.x > s.arena.w + 60 || q.y > s.arena.h + 60 || q.t > 2.2) { q.dead = true; continue; }
-      const at = { x: q.x - 4, y: q.y - 3, w: 8, h: 6 }, foe = this.bodies(q.o).find((f) => this.isFoe(q.o, f) && f.body.right > at.x && f.body.left < at.x + 8 && f.body.bottom > at.y && f.body.top < at.y + 6);
+      if (q.dead) continue; const d = dt * this.sf.pace(q.x, q.y); q.t += d; q.vy += q.g * d; q.x += q.vx * d; q.y += q.vy * d; q.img.setPosition(Math.round(q.x), Math.round(q.y));
+      if (q.x < -60 || q.x > s.arena.w + 60 || q.y > s.arena.h + 60 || q.t > (q.life || 2.2)) { q.dead = true; continue; }
+      const at = { x: q.x - 4, y: q.y - 3, w: 8, h: 6 }, m = this.list.find((w) => w.p.kind === 'mirror' && w !== q.o && !w.broken && overlap(at, w.r));
+      if (m) {      // it comes back the way it came, and now it is the mirror owner's shot
+        if (m.r.h >= m.r.w) { q.vx = -q.vx; q.x = q.vx > 0 ? m.r.x + m.r.w + 5 : m.r.x - 5; } else { q.vy = -q.vy; q.y = q.vy > 0 ? m.r.y + m.r.h + 4 : m.r.y - 4; }
+        q.o = m; q.on = null; q.t = 0; q.img.setPosition(Math.round(q.x), Math.round(q.y)); if (!q.spin) q.img.setRotation(Math.atan2(q.vy, q.vx)); s.sfx.play('block', { x: q.x, rate: 1.6 }); s.spark(Math.round(q.x), Math.round(q.y), [[255, 255, 255], [216, 250, 255]], 6); continue;
+      }
+      const foe = this.bodies(q.o).find((f) => this.isFoe(q.o, f) && f.body.right > at.x && f.body.left < at.x + 8 && f.body.bottom > at.y && f.body.top < at.y + 6);
       const wall = !foe && (this.sf.land.some((r) => overlap(at, r)) ? {} : this.list.find((w) => w !== q.o && !w.broken && (w.solidity === 'full' || (w.hp > 0 && w.r.owner !== q.o.r.owner)) && overlap(at, w.r)));
       if (!foe && !wall) continue; q.dead = true;
       if (q.boom) { s.explode({ x: Math.round(q.x), y: Math.round(q.y), owner: this.agent(q.o.r.owner, false, q.o.r.painted), kind: 'blast', dmg: q.boom, radius: 32 }); s.cameras.main.shake(140, 0.006); }
-      else if (foe) this.hurt(q.o, foe, { dmg: q.dmg, mul: q.mul, angle: Math.abs(q.vx) > Math.abs(q.vy) ? 0.4 : q.vy < 0 ? 1.2 : -0.6, dir: Math.sign(q.vx) || Math.sign(foe.x - q.x) || 1 });
+      else if (foe) { const res = this.hurt(q.o, foe, { dmg: q.dmg, mul: q.mul, angle: Math.abs(q.vx) > Math.abs(q.vy) ? 0.4 : q.vy < 0 ? 1.2 : -0.6, dir: Math.sign(q.vx) || Math.sign(foe.x - q.x) || 1 }); if (q.on && res === 'hit' && !foe.dead) q.on(foe); }
       else { if (wall.r) this.damage(wall, q.dmg); s.spark(Math.round(q.x), Math.round(q.y), [[255, 255, 255], [180, 106, 52]], 3); }
     }
     this.shots = this.shots.filter((q) => { if (q.dead) q.img.destroy(); return !q.dead; });
@@ -109,11 +115,12 @@ export class Works {
   melee() {
     for (const p of this.s.fighters) {
       const hb = !p.dead && p.hitbox(); if (!hb) continue;
+      for (const c of this.chicks) if (overlap(hb, { x: c.x - 6, y: c.y - 6, w: 12, h: 12 })) c.dead = true;
       for (const o of this.list) { const k = KINDS[o.p.kind], ring = k && k.strike; if ((!ring && (!(o.hp > 0) || o.r.owner === p.slot)) || o.broken || o.seen['m' + p.uid] === p.moveId || !overlap(hb, o.r)) continue; o.seen['m' + p.uid] = p.moveId; if (ring) { k.strike(o, p, this); continue; } this.s.fx('small', Math.round(p.x + p.facing * 16), Math.round(hb.y + hb.h / 2), p.facing); this.s.sfx.play('hitMed', { x: o.cx }); this.s.hitStop(0.03); this.damage(o, p.move.dmg * p.stat.power); }
     }
   }
   /** an explosion (GameScene.explode calls this) */
-  blast(x, y, R, dmg, owner) { for (const o of this.list) { const r = o.r; const k = KINDS[o.p.kind]; if (o.broken) continue; if (!o.p.burns && !(k && k.boom) && (!(o.hp > 0) || (owner && owner.slot === r.owner))) continue; const dx = Math.max(r.x, Math.min(x, r.x + r.w)) - x, dy = Math.max(r.y, Math.min(y, r.y + r.h)) - y; if (Math.hypot(dx, dy) >= R) continue; if (o.p.burns) this.breakPart(o); else if (k && k.boom) k.boom(o, this); else this.damage(o, dmg * 1.6); } }
+  blast(x, y, R, dmg, owner) { for (const c of this.chicks) if (Math.hypot(c.x - x, c.y - y) < R) c.dead = true; for (const o of this.list) { const r = o.r; const k = KINDS[o.p.kind]; if (o.broken) continue; if (!o.p.burns && !(k && k.boom) && (!(o.hp > 0) || (owner && owner.slot === r.owner))) continue; const dx = Math.max(r.x, Math.min(x, r.x + r.w)) - x, dy = Math.max(r.y, Math.min(y, r.y + r.h)) - y; if (Math.hypot(dx, dy) >= R) continue; if (o.p.burns) this.breakPart(o); else if (k && k.boom) k.boom(o, this); else this.damage(o, dmg * 1.6); } }
   damage(o, dmg) {
     if (!(o.hp > 0) || o.broken) return; o.hp -= dmg; o.hurtT = this.now + 0.08;
     if (o.hp <= 0) this.breakPart(o);

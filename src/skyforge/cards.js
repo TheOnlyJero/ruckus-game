@@ -10,7 +10,7 @@ import { roll, POINTS } from './draft.js';
 
 export const TAX = 3;      // points moved by the Tax Collector, from each rival
 const PLAIN = ['wood', 'beam', 'stone'];
-export const HURTS = ['spikes', 'bumper', 'dart', 'cannon', 'laser', 'vortex', 'bombs'];
+export const HURTS = ['spikes', 'bumper', 'dart', 'cannon', 'laser', 'vortex', 'bombs', 'glove', 'axe', 'tesla', 'piano', 'lava', 'sun', 'gatling', 'banana', 'bear', 'glue', 'mushroom', 'whoopee', 'fakebox'];
 const give = (st, slot, id, n = 1) => { st.kits[slot][id] = (st.kits[slot][id] || 0) + n; };
 /** the last thing a rival has built that is worth copying (planks are not) */
 const lastOf = (st, slot) => st.placed.slice().reverse().find((q) => q.owner !== slot && !PLAIN.includes(q.id) && partById(q.id).draft) || null;

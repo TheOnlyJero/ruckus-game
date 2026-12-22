@@ -26,14 +26,44 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | `platforms/trapdoor.png` | 48x12 | the part in the arena |
 | `platforms/vine.png` | 12x60 | the part in the arena |
 | `platforms/wood.png` | 48x12 | the part in the arena |
+| `traps/alarm.png` | 24x24 | the part in the arena |
+| `traps/axe.png` | 24x72 | the part in the arena |
+| `traps/banana.png` | 24x12 | the part in the arena |
+| `traps/bear.png` | 24x12 | the part in the arena |
+| `traps/bear_shut.png` | 24x12 | the part in the arena |
 | `traps/bumper.png` | 24x24 | the part in the arena |
+| `traps/fakebox.png` | 24x24 | the part in the arena |
+| `traps/glove.png` | 24x24 | the part in the arena (faces right) |
+| `traps/glue.png` | 48x12 | the part in the arena |
+| `traps/lava.png` | 24x24 | the part in the arena |
+| `traps/mirror.png` | 12x48 | the part in the arena |
+| `traps/mushroom.png` | 24x24 | the part in the arena |
+| `traps/piano.png` | 48x24 | the part in the arena |
 | `traps/spikes.png` | 24x12 | the part in the arena (points up) |
 | `traps/spring.png` | 24x12 | the part in the arena (points up) |
+| `traps/tesla.png` | 12x48 | the part in the arena |
+| `traps/whoopee.png` | 24x12 | the part in the arena |
+| `turrets/bubble_shot.png` | 10x10 | what it shoots (faces right) |
+| `turrets/bubblegun.png` | 24x24 | the part in the arena (faces right) |
 | `turrets/cannon.png` | 48x36 | the part in the arena (faces right) |
 | `turrets/cannon_ball.png` | 11x11 | what it shoots (faces right) |
+| `turrets/catapult.png` | 36x24 | the part in the arena |
+| `turrets/chicken.png` | 12x12 | what it shoots (faces right) |
+| `turrets/chickengun.png` | 24x24 | the part in the arena (faces right) |
+| `turrets/confetti.png` | 24x24 | the part in the arena |
 | `turrets/dart.png` | 24x24 | the part in the arena (faces right) |
 | `turrets/dart_shot.png` | 13x5 | what it shoots (faces right) |
+| `turrets/echo.png` | 36x24 | the part in the arena |
+| `turrets/echo_rang.png` | 10x10 | what it shoots (faces right) |
+| `turrets/freeze.png` | 24x24 | the part in the arena (faces right) |
+| `turrets/gatling.png` | 36x24 | the part in the arena (faces right) |
+| `turrets/harpoon.png` | 36x24 | the part in the arena |
+| `turrets/hook.png` | 8x8 | what it shoots (faces right) |
+| `turrets/ice_shot.png` | 10x8 | what it shoots (faces right) |
 | `turrets/laser.png` | 24x36 | the part in the arena (faces right) |
+| `turrets/magnet.png` | 12x48 | the part in the arena |
+| `turrets/slimegun.png` | 36x24 | the part in the arena (faces right) |
+| `turrets/sun.png` | 36x36 | the part in the arena |
 | `portals/portal_in.png` | 24x48 | the part in the arena |
 | `portals/portal_out.png` | 24x48 | the part in the arena |
 | `gadgets/bomb_dispenser.png` | 36x36 | the part in the arena |
@@ -79,17 +109,25 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | `ui/slot.png` | 32x32 | inventory slot |
 | `ui/slot_selected.png` | 32x32 | inventory slot |
 | `icons/airplane.png` | 32x32 | inventory and draft card picture |
+| `icons/alarm.png` | 32x32 | inventory and draft card picture |
+| `icons/axe.png` | 32x32 | inventory and draft card picture |
+| `icons/banana.png` | 32x32 | inventory and draft card picture |
 | `icons/barricade.png` | 32x32 | inventory and draft card picture |
 | `icons/beam.png` | 32x32 | inventory and draft card picture |
+| `icons/bear.png` | 32x32 | inventory and draft card picture |
 | `icons/bell.png` | 32x32 | inventory and draft card picture |
 | `icons/bigspider.png` | 32x32 | inventory and draft card picture |
 | `icons/bomber.png` | 32x32 | inventory and draft card picture |
 | `icons/bombs.png` | 32x32 | inventory and draft card picture |
 | `icons/bubble.png` | 32x32 | inventory and draft card picture |
+| `icons/bubblegun.png` | 32x32 | inventory and draft card picture |
 | `icons/bubbles.png` | 32x32 | inventory and draft card picture |
 | `icons/bumper.png` | 32x32 | inventory and draft card picture |
 | `icons/cannon.png` | 32x32 | inventory and draft card picture |
+| `icons/catapult.png` | 32x32 | inventory and draft card picture |
+| `icons/chickengun.png` | 32x32 | inventory and draft card picture |
 | `icons/cloud.png` | 32x32 | inventory and draft card picture |
+| `icons/confetti.png` | 32x32 | inventory and draft card picture |
 | `icons/conveyor.png` | 32x32 | inventory and draft card picture |
 | `icons/crate.png` | 32x32 | inventory and draft card picture |
 | `icons/dart.png` | 32x32 | inventory and draft card picture |
@@ -98,24 +136,36 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | `icons/double.png` | 32x32 | inventory and draft card picture |
 | `icons/drawbridge.png` | 32x32 | inventory and draft card picture |
 | `icons/duck.png` | 32x32 | inventory and draft card picture |
+| `icons/echo.png` | 32x32 | inventory and draft card picture |
 | `icons/elevator.png` | 32x32 | inventory and draft card picture |
 | `icons/eye.png` | 32x32 | inventory and draft card picture |
+| `icons/fakebox.png` | 32x32 | inventory and draft card picture |
 | `icons/fan.png` | 32x32 | inventory and draft card picture |
 | `icons/flag.png` | 32x32 | inventory and draft card picture |
 | `icons/floater.png` | 32x32 | inventory and draft card picture |
 | `icons/fog.png` | 32x32 | inventory and draft card picture |
+| `icons/freeze.png` | 32x32 | inventory and draft card picture |
+| `icons/gatling.png` | 32x32 | inventory and draft card picture |
 | `icons/ghost.png` | 32x32 | inventory and draft card picture |
 | `icons/glass.png` | 32x32 | inventory and draft card picture |
 | `icons/glider.png` | 32x32 | inventory and draft card picture |
+| `icons/glove.png` | 32x32 | inventory and draft card picture |
+| `icons/glue.png` | 32x32 | inventory and draft card picture |
 | `icons/goblin.png` | 32x32 | inventory and draft card picture |
 | `icons/grapple.png` | 32x32 | inventory and draft card picture |
 | `icons/guardian.png` | 32x32 | inventory and draft card picture |
+| `icons/harpoon.png` | 32x32 | inventory and draft card picture |
 | `icons/hornet.png` | 32x32 | inventory and draft card picture |
 | `icons/ice.png` | 32x32 | inventory and draft card picture |
 | `icons/insurance.png` | 32x32 | inventory and draft card picture |
 | `icons/laser.png` | 32x32 | inventory and draft card picture |
+| `icons/lava.png` | 32x32 | inventory and draft card picture |
+| `icons/magnet.png` | 32x32 | inventory and draft card picture |
+| `icons/mirror.png` | 32x32 | inventory and draft card picture |
+| `icons/mushroom.png` | 32x32 | inventory and draft card picture |
 | `icons/net.png` | 32x32 | inventory and draft card picture |
 | `icons/paint.png` | 32x32 | inventory and draft card picture |
+| `icons/piano.png` | 32x32 | inventory and draft card picture |
 | `icons/portal.png` | 32x32 | inventory and draft card picture |
 | `icons/portal_out.png` | 32x32 | inventory and draft card picture |
 | `icons/repo.png` | 32x32 | inventory and draft card picture |
@@ -123,18 +173,23 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | `icons/seesaw.png` | 32x32 | inventory and draft card picture |
 | `icons/skates.png` | 32x32 | inventory and draft card picture |
 | `icons/slime.png` | 32x32 | inventory and draft card picture |
+| `icons/slimegun.png` | 32x32 | inventory and draft card picture |
 | `icons/spider.png` | 32x32 | inventory and draft card picture |
 | `icons/spikes.png` | 32x32 | inventory and draft card picture |
 | `icons/spring.png` | 32x32 | inventory and draft card picture |
 | `icons/stone.png` | 32x32 | inventory and draft card picture |
+| `icons/sun.png` | 32x32 | inventory and draft card picture |
 | `icons/swap.png` | 32x32 | inventory and draft card picture |
 | `icons/tax.png` | 32x32 | inventory and draft card picture |
 | `icons/termites.png` | 32x32 | inventory and draft card picture |
+| `icons/tesla.png` | 32x32 | inventory and draft card picture |
+| `icons/tesla_end.png` | 32x32 | inventory and draft card picture |
 | `icons/thief.png` | 32x32 | inventory and draft card picture |
 | `icons/trapdoor.png` | 32x32 | inventory and draft card picture |
 | `icons/umbrella.png` | 32x32 | inventory and draft card picture |
 | `icons/vine.png` | 32x32 | inventory and draft card picture |
 | `icons/vortex.png` | 32x32 | inventory and draft card picture |
+| `icons/whoopee.png` | 32x32 | inventory and draft card picture |
 | `icons/wood.png` | 32x32 | inventory and draft card picture |
 | `icons/zip.png` | 32x32 | inventory and draft card picture |
 | `icons/zip_end.png` | 32x32 | inventory and draft card picture |

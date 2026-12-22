@@ -63,6 +63,12 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.stun > 0 && (this.chain || 0) >= 5 && guardH) this.breakFree();                           // comboed 5+ times: holding guard breaks out of it
     const hurt = this.stun > 0;
     if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; specialP = false; specialH = false; }
+    // SKYFORGE traps (skyforge/traps.js): held by a bear trap, frozen or in a bubble, glued, dizzy, thrown
+    this.holdT = Math.max(0, (this.holdT || 0) - dt); this.boxT = Math.max(0, (this.boxT || 0) - dt); this.glueT = Math.max(0, (this.glueT || 0) - dt); this.dizzyT = Math.max(0, (this.dizzyT || 0) - dt); this.flungT = Math.max(0, (this.flungT || 0) - dt);
+    if (this.boxT > 0) { hitP = false; hitH = false; guardH = false; specialP = false; specialH = false; }
+    if (this.boxT > 0 || this.holdT > 0) { moveX = 0; moveY = 0; held = false; pressed = false; }
+    if (this.glueT > 0) { held = false; pressed = false; }
+    if (this.dizzyT > 0) { moveX = -moveX; moveY = -moveY; }
     this.pad = { moveY, held, pressed }; this.iceT = Math.max(0, (this.iceT || 0) - dt);      // (SKYFORGE's gear reads these)
     if (specialP && this.scene.skyforge && this.scene.skyforge.use(this)) specialP = false;      // (something built answers the button first)
     this.specialHeld = specialH;                                   // (the water gun's stream reads this)
@@ -121,7 +127,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     } else {
       // --- horizontal: eased toward the target speed, never snapped ---
       const busy = this.move && onGround ? 0.3 : this.guarding && onGround ? COMBAT.guardMove : 1;
-      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed * (this.webT > 0 ? 0.45 : 1) * (this.hordeSpeed || 1);      // (hordeSpeed: the Horde SPEED pickup)      // (WEBBED by a big spider: slow)
+      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed * (this.webT > 0 ? 0.45 : 1) * (this.glueT > 0 ? 0.4 : 1) * (this.hordeSpeed || 1);      // (hordeSpeed: the Horde SPEED pickup)      // (WEBBED by a big spider: slow)
       this.carryT = Math.max(0, (this.carryT || 0) - dt);
       if (this.carryT > 0 && Math.sign(moveX) === Math.sign(this.carryV) && Math.abs(moveX) > 0.05) target = Math.sign(moveX) * Math.max(Math.abs(target), Math.abs(this.carryV));      // the speed of the turn is kept for a moment, not eased back down to a walk
       this.runT = Math.max(0, (this.runT || 0) - dt);
@@ -131,7 +137,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       }
       const braking = Math.abs(target) < Math.abs(b.velocity.x) || Math.sign(target) !== Math.sign(b.velocity.x);
       const rate = (onGround ? (braking ? PLAYER.brake : PLAYER.accel) : PLAYER.airAccel) * (onGround && this.iceT > 0 ? (braking ? 0.05 : 0.3) : 1);      // (ice: slow to start, very slow to stop)
-      this.setVelocityX(b.velocity.x + clamp(target - b.velocity.x, -rate * dt, rate * dt));
+      if (onGround && this.flungT < 1.9) this.flungT = 0;
+      if (!(this.flungT > 0)) this.setVelocityX(b.velocity.x + clamp(target - b.velocity.x, -rate * dt, rate * dt));      // (a catapult's throw is not slowed)
       if (this.rollT > 0) this.setVelocityX(this.rollDir * 235 * UNITS);      // (the roll)
       // --- jump: coyote time + buffer, and a faster run = a higher jump ---
       this.coyote = onGround ? PLAYER.coyote : this.coyote - dt;

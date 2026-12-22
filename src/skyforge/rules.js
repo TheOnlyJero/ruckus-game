@@ -1,7 +1,7 @@
 /** SKYFORGE: the map, the build grid and placement. Pure (no Phaser): tools/skyforge/check_rules.mjs tests it, and an online host can re-check a guest's placement with it. */
 import { CELL, partById } from './parts.js';
 
-export const TIME = { show: 2.6, draft: 25, reveal: 4.5, grab: 5, build: 60, buildTwo: 45, clash: 50, outro: 2.6, score: 4.5 };      // seconds. show / outro = the whole map at the start and the end of a round; clash = until the void starts to rise
+export const TIME = { show: 2.6, draft: 25, reveal: 4.5, grab: 5, build: 60, buildTwo: 45, clash: 80, outro: 2.6, score: 4.5 };      // seconds. show / outro = the whole map at the start and the end of a round; clash = until the void starts to rise
 export const TARGET = 5;           // points that win the match
 export const HOME_W = 96, GAP = 1008, MARGIN = 192;      // an island, the open air between two of them, and outside the last ones
 const ISLAND_H = 36, SPAWN_W = 24, SPAWN_H = 60;
@@ -21,9 +21,9 @@ export const grid = (w, gy) => { const oy = gy % CELL; return { ox: 0, oy, x1: w
 
 export const sizeOf = (p, rot = 0) => { const [a, b] = p.cells; return (p.turn === 'turn' || p.turn === 'aim') && rot % 2 ? { w: b * CELL, h: a * CELL } : { w: a * CELL, h: b * CELL }; };
 /** the next rotation of a part (d = +1 / -1) */
-export const turned = (p, rot, d) => (p.turn === 'turn' || p.turn === 'aim' ? (rot + d + 4) % 4 : p.turn === 'flip' ? 1 - rot : 0);
+export const turned = (p, rot, d) => (p.turn === 'turn' || p.turn === 'aim' || p.turn === 'cata' ? (rot + d + 4) % 4 : p.turn === 'flip' ? 1 - rot : 0);
 /** which way a part points: [x, y] */
-export const pointing = (p, rot) => (p.turn === 'flip' ? [rot ? -1 : 1, 0] : p.turn === 'aim' ? [[1, 0], [0, 1], [-1, 0], [0, -1]][rot % 4] : [[0, -1], [1, 0], [0, 1], [-1, 0]][rot % 4]);
+export const pointing = (p, rot) => (p.turn === 'flip' ? [rot ? -1 : 1, 0] : p.turn === 'cata' ? [rot < 2 ? 1 : -1, 0] : p.turn === 'aim' ? [[1, 0], [0, 1], [-1, 0], [0, -1]][rot % 4] : [[0, -1], [1, 0], [0, 1], [-1, 0]][rot % 4]);
 
 /** how solid a placed part is: a plank you can jump through becomes a wall when it stands upright */
 export const solidity = (p, rot = 0) => (p.solid === 'oneway' && p.turn === 'turn' && rot % 2 ? 'full' : p.solid);
@@ -63,15 +63,16 @@ export const spawnBox = (i) => ({ x: i.x + i.w / 2 - SPAWN_W / 2, y: i.y - SPAWN
 
 /**
  * Why player `who` may not build p at r: a short text for the screen, or null = he may.
- * The main rule: everything must be ATTACHED to what is his: it touches his own island or one of his own solid parts, and creatures stand on his own floor. Only a `free` part (the floating platform) can hang in the air.
+ * The main rule: everything must be ATTACHED to what is his: it touches his own island or one of his own solid parts, and creatures stand on his own floor. Only a `free` part (the floating platform, clouds, portals, the vortex, flying creatures...) can be put anywhere.
  * Nothing goes on the others' islands or parts; only a solid part may meet them, so a bridge can arrive.
  */
 export function whyNot(g, p, r, W, who) {
   if (p.kind === 'card') return 'A CARD IS NOT BUILT';
   if (r.x < g.ox || r.x + r.w > g.x1 || r.y < Math.min(g.y0, p.floor ? 12 : 1e9) || r.y + r.h > g.y1) return 'TOO FAR OUT';
   if ([...W.isles, ...W.placed].some((i) => overlap(r, i))) return 'SOMETHING IS IN THE WAY';
-  if (p.kind !== 'summon' && W.isles.some((i) => overlap(r, spawnBox(i)))) return 'KEEP THE START FREE';
+  if ((p.kind !== 'summon' || p.free) && W.isles.some((i) => overlap(r, spawnBox(i)))) return 'KEEP THE START FREE';
   if (p.floor) { const c = r.x + r.w / 2; return mine(W, who).some((m) => m.y === r.y + r.h && c > m.x + 3 && c < m.x + m.w - 3) ? null : 'PUT IT ON YOUR OWN FLOOR'; }
+  if (p.hang) { const c = r.x + r.w / 2; return mine(W, who).some((m) => m.id && m.y + m.h === r.y && c > m.x && c < m.x + m.w) ? null : 'HANG IT UNDER YOUR OWN PARTS'; }
   const foe = theirs(W, who).some((m) => touching(r, m));
   if (p.free) return foe ? 'TOO CLOSE TO A RIVAL' : null;
   if (!mine(W, who).some((m) => touching(r, m))) return 'ATTACH IT TO YOUR OWN PARTS';

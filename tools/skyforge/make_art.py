@@ -25,6 +25,8 @@ PURP = [c(x) for x in ('f0d0ff', 'b878f8', '8444c8', '562890', '30165a')]
 BLUE = [c(x) for x in ('d8faff', '6ac8ff', '3c84e0', '2850a4', '182c68')]
 FIRE = [c(x) for x in ('fff8c0', 'ffc040', 'f07820', 'b04018', '5c1c20')]
 WHITE = c('f4f6fa')
+WHITE_T = [c(x) for x in ('ffffff', 'f4f6fa', 'd0d4e4', '9a9ec8', '565a74')]
+IRON_D = [c(x) for x in ('9094ac', '4a4e68', '2c2e44', '1c1c30', '100c1c')]
 
 class Art:
     def __init__(s, w, h, seed=1): s.im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im); s.r = random.Random(seed); s.w, s.h = w, h
@@ -241,7 +243,89 @@ def swap(a):
 def flag(a):
     a.block(3, 2, 4, 43, IRON); a.ball(2, 0, 6, 6, GOLD); a.poly([(7, 5), (23, 11), (7, 19)], GOLD[2]); a.poly([(8, 7), (18, 11), (8, 12)], GOLD[1]); a.block(0, 44, 12, 4, STONE)
 
+# --- traps and hazards ---
+def banana(a):
+    a.poly([(2, 11), (7, 7), (9, 3), (12, 3), (13, 7), (22, 8), (15, 9), (20, 11), (12, 9)], GOLD[1]); a.line([(9, 7), (4, 10)], GOLD[0]); a.rect(10, 1, 2, 3, WOOD[4]); a.line([(13, 8), (19, 8)], GOLD[2])
+def glove(a):
+    a.block(0, 6, 6, 12, IRON); a.block(5, 8, 7, 8, WHITE_T); a.ball(9, 2, 15, 19, RED); a.ball(9, 11, 9, 10, RED); a.rect(14, 5, 4, 2, RED[0]); a.line([(17, 13), (22, 11)], RED[3])
+def bear(a):
+    a.block(1, 9, 22, 3, IRON); a.rect(9, 7, 6, 3, RED[1])
+    for x in (2, 6): a.poly([(x, 9), (x + 2, 3), (x + 4, 9)], IRON[1])
+    for x in (14, 18): a.poly([(x, 9), (x + 2, 3), (x + 4, 9)], IRON[1])
+def bear_shut(a):
+    a.block(1, 9, 22, 3, IRON); a.d.arc([4, 0, 19, 18], 180, 360, fill=INK, width=4); a.d.arc([5, 1, 18, 17], 180, 360, fill=IRON[1], width=2)
+    for x in (8, 11, 14): a.rect(x, 5, 2, 4, IRON[0])
+def glue(a):
+    a.d.ellipse([0, 6, 47, 13], fill=INK); a.d.ellipse([1, 7, 46, 12], fill=GOLD[0]); a.d.ellipse([7, 4, 21, 11], fill=GOLD[0]); a.d.ellipse([28, 5, 38, 11], fill=GOLD[0]); a.rect(5, 10, 36, 1, GOLD[1])
+    for x, y in ((11, 6), (32, 7), (19, 9)): a.rect(x, y, 3, 1, WHITE)
+def axe(a):
+    a.block(7, 0, 10, 5, IRON)
+    for y in range(4, 54, 6): a.rect(10, y, 4, 5, INK); a.rect(11, y + 1, 2, 3, IRON[1])
+    a.block(10, 52, 4, 14, WOOD); a.poly([(10, 55), (1, 51), (0, 64), (4, 71), (10, 65)], IRON[1]); a.poly([(13, 55), (22, 51), (23, 64), (19, 71), (13, 65)], IRON[2]); a.line([(1, 55), (1, 64), (4, 69)], WHITE); a.rect(10, 58, 4, 5, RED[2])
+def fakebox(a):
+    a.block(0, 0, 24, 24, GOLD, 14); a.block(3, 3, 18, 18, BLUE, 6)
+    for dx, col in ((1, INK), (0, WHITE)):
+        for x, y, w, h in ((8, 6, 7, 2), (13, 7, 3, 5), (10, 11, 4, 2), (10, 12, 3, 3), (10, 16, 3, 3)): a.rect(x + dx, y + dx, w, h, col)
+def tesla(a):
+    a.block(1, 42, 10, 6, IRON); a.block(4, 10, 4, 33, IRON)
+    for y in (16, 23, 30): a.block(2, y, 8, 3, GOLD)
+    a.ball(0, 0, 12, 12, BLUE)
+def mushroom(a):
+    a.block(8, 11, 8, 13, WHITE_T); a.d.pieslice([0, 1, 23, 23], 180, 360, fill=INK); a.d.pieslice([1, 2, 22, 22], 180, 360, fill=PURP[1]); a.rect(1, 12, 22, 2, PURP[3])
+    for x, y in ((5, 7), (13, 4), (17, 9), (9, 10)): a.rect(x, y, 3, 2, WHITE)
+    a.rect(9, 17, 2, 1, INK); a.rect(13, 17, 2, 1, INK)
+def piano(a):
+    a.block(2, 2, 44, 14, IRON_D, 12); a.block(0, 13, 48, 6, IRON_D); a.rect(3, 15, 42, 3, WHITE)
+    for x in range(5, 44, 4): a.rect(x, 15, 2, 2, INK)
+    for x in (4, 40): a.block(x, 18, 4, 6, IRON_D)
+def mirror(a):
+    a.block(0, 0, 12, 48, GOLD); a.rect(3, 3, 6, 42, BLUE[1]); a.rect(3, 3, 6, 1, BLUE[0])
+    for y in (8, 28): a.line([(3, y + 8), (8, y)], WHITE); a.line([(3, y + 12), (8, y + 5)], BLUE[0])
+def whoopee(a):
+    a.d.ellipse([0, 4, 17, 11], fill=INK); a.d.ellipse([1, 5, 16, 10], fill=RED[1]); a.rect(4, 6, 6, 1, RED[0]); a.poly([(15, 6), (23, 4), (22, 11), (15, 9)], RED[2])
+def lava(a):
+    a.d.arc([3, 0, 20, 18], 180, 360, fill=INK, width=3); a.poly([(2, 8), (21, 8), (18, 23), (5, 23)], IRON[2]); a.block(1, 7, 22, 4, IRON); a.rect(3, 6, 18, 2, FIRE[1]); a.rect(6, 5, 5, 2, FIRE[0]); a.rect(17, 9, 3, 7, FIRE[2]); a.rect(17, 9, 1, 5, FIRE[1]); a.rect(5, 17, 13, 2, GOLD[2])
+def alarm(a):
+    a.block(2, 20, 20, 4, STONE); a.block(10, 15, 4, 6, IRON); a.d.pieslice([2, 2, 21, 30], 180, 360, fill=INK); a.d.pieslice([3, 3, 20, 29], 180, 360, fill=RED[1]); a.rect(3, 15, 18, 2, RED[3]); a.rect(7, 7, 3, 6, RED[0]); a.ball(9, 0, 6, 6, GOLD)
+# --- turrets and launchers (drawn facing right) ---
+def mount(a, x, y, w): a.block(x, y, w, a.h - y, STONE, 5)
+def slimegun(a):
+    mount(a, 3, 18, 22); a.ball(1, 1, 24, 20, MOSS); a.block(18, 5, 17, 13, IRON); a.block(31, 3, 5, 17, IRON); a.ball(29, 8, 7, 7, MOSS); a.rect(7, 7, 3, 4, WHITE); a.rect(14, 7, 3, 4, WHITE); a.rect(8, 8, 2, 2, INK); a.rect(15, 8, 2, 2, INK)
+def bubblegun(a):
+    mount(a, 3, 17, 16); a.block(3, 6, 14, 12, BLUE); a.ring(13, 3, 11, 16, PURP, 3); a.ball(6, 0, 7, 7, BLUE); a.rect(6, 10, 6, 3, BLUE[0])
+def freeze(a):
+    mount(a, 3, 17, 16); a.block(2, 6, 12, 12, IRON); a.block(12, 8, 7, 8, BLUE); a.poly([(17, 6), (23, 11), (17, 17)], BLUE[1]); a.rect(5, 2, 6, 5, INK); a.rect(6, 3, 4, 3, BLUE[0]); a.line([(19, 10), (21, 11)], WHITE)
+def harpoon(a):
+    mount(a, 8, 17, 20); a.block(2, 7, 24, 11, WOOD, 10); a.block(6, 5, 6, 15, IRON); a.rect(24, 11, 9, 3, INK); a.rect(24, 12, 9, 1, IRON[0]); a.poly([(29, 7), (35, 12), (29, 17), (31, 12)], IRON[1]); a.ring(0, 8, 9, 9, GOLD, 3)
+def chickengun(a):
+    mount(a, 3, 18, 16); a.block(1, 5, 17, 14, WOOD, 12); a.block(16, 7, 8, 10, IRON); a.rect(21, 9, 3, 6, INK); a.ball(4, 0, 9, 9, WHITE_T); a.rect(6, 0, 3, 2, RED[1]); a.rect(12, 3, 3, 2, GOLD[2]); a.rect(9, 3, 1, 2, INK)
+def chicken(a):
+    a.ball(0, 3, 10, 8, WHITE_T); a.ball(5, 0, 6, 7, WHITE_T); a.rect(7, 0, 2, 1, RED[1]); a.rect(11, 3, 1, 2, GOLD[2]); a.rect(8, 2, 1, 1, INK); a.rect(3, 10, 1, 2, GOLD[3]); a.rect(6, 10, 1, 2, GOLD[3])
+def catapult(a):
+    a.block(1, 19, 34, 5, WOOD, 12); a.block(14, 11, 6, 9, WOOD); a.line([(4, 18), (30, 8)], INK, 5); a.line([(4, 18), (30, 8)], WOOD[1], 3); a.block(24, 4, 11, 6, RED); a.ball(1, 14, 9, 9, IRON); a.poly([(25, 3), (33, 0), (31, 4)], GOLD[1])
+def echo(a):
+    mount(a, 6, 18, 20); a.block(2, 5, 20, 14, PURP, 8); a.poly([(20, 7), (35, 1), (35, 22), (20, 17)], PURP[1]); a.d.ellipse([31, 2, 35, 21], fill=PURP[4]); a.ring(6, 7, 10, 10, BLUE, 3)
+def confetti(a):
+    mount(a, 2, 19, 20); a.poly([(6, 19), (3, 5), (20, 5), (17, 19)], RED[1]); a.block(2, 3, 20, 4, GOLD)
+    for y in (10, 15): a.rect(6, y, 12, 2, GOLD[1])
+    for x, y, col in ((6, 0, BLUE[1]), (11, 1, MOSS[0]), (16, 0, PURP[1])): a.rect(x, y, 2, 2, col)
+def magnet(a):
+    a.block(0, 43, 12, 5, IRON); a.block(4, 16, 4, 28, IRON); a.d.pieslice([0, 2, 11, 22], 0, 180, fill=INK); a.d.pieslice([1, 3, 10, 21], 0, 180, fill=RED[1]); a.block(0, 2, 4, 11, RED); a.block(8, 2, 4, 11, RED); a.block(0, 0, 4, 4, IRON); a.block(8, 0, 4, 4, IRON)
+def sun(a):
+    mount(a, 8, 29, 20); a.block(16, 22, 4, 8, WOOD); a.ring(5, 1, 26, 24, GOLD, 4); a.ball(9, 5, 18, 16, BLUE); a.d.ellipse([15, 10, 21, 16], fill=FIRE[0])
+    for x, y in ((0, 12), (33, 12), (3, 2), (30, 2)): a.rect(x, y, 3, 2, GOLD[0])
+def gatling(a):
+    mount(a, 8, 17, 18); a.block(5, 5, 16, 14, IRON, 8)
+    for y in (6, 10, 14): a.block(19, y, 17, 4, IRON)
+    a.block(26, 5, 3, 14, GOLD); a.ring(0, 6, 11, 11, WOOD, 4); a.rect(4, 4, 2, 5, WOOD[0])
+def bubble_shot(a): a.d.ellipse([0, 0, 9, 9], fill=BLUE[1][:3] + (130,), outline=BLUE[0]); a.rect(2, 2, 2, 2, WHITE)
+def ice_shot(a): a.poly([(0, 4), (4, 0), (9, 4), (4, 7)], BLUE[1]); a.rect(3, 2, 3, 2, BLUE[0])
+def hook(a): a.rect(0, 3, 5, 2, IRON[0]); a.d.arc([2, 0, 7, 7], 270, 90, fill=IRON[0], width=2)
+def echo_rang(a): a.ring(0, 0, 10, 10, PURP, 3); a.rect(4, 0, 2, 10, PURP[0])
+
 PARTS = {
+    **{'traps/' + f.__name__: (w, h, f) for w, h, f in ((24, 12, banana), (24, 24, glove), (24, 12, bear), (24, 12, bear_shut), (48, 12, glue), (24, 72, axe), (24, 24, fakebox), (12, 48, tesla), (24, 24, mushroom), (48, 24, piano), (12, 48, mirror), (24, 12, whoopee), (24, 24, lava), (24, 24, alarm))},
+    **{'turrets/' + f.__name__: (w, h, f) for w, h, f in ((36, 24, slimegun), (24, 24, bubblegun), (24, 24, freeze), (36, 24, harpoon), (24, 24, chickengun), (12, 12, chicken), (36, 24, catapult), (36, 24, echo), (24, 24, confetti), (12, 48, magnet), (36, 36, sun), (36, 24, gatling), (10, 10, bubble_shot), (10, 8, ice_shot), (8, 8, hook), (10, 10, echo_rang))},
     'platforms/conveyor': (48, 12, conveyor), 'platforms/ice': (48, 12, ice), 'platforms/cloud': (36, 12, cloud), 'platforms/vine': (12, 60, vine), 'platforms/trapdoor': (48, 12, wood), 'platforms/seesaw': (72, 12, seesaw), 'platforms/glass': (144, 12, glass),
     'platforms/domino': (72, 36, domino), 'platforms/drawbridge': (60, 12, drawbridge), 'platforms/elevator': (36, 24, elevator), 'platforms/bubbles': (96, 12, bubbles), 'platforms/seed': (24, 24, seed),
     'gadgets/umbrella': (24, 36, umbrella), 'gadgets/grapple': (12, 48, grapple), 'gadgets/skates': (24, 12, skates), 'gadgets/zip': (12, 48, zip_post(GOLD)), 'gadgets/zip_end': (12, 48, zip_post(RED)), 'gadgets/net': (72, 12, net),
@@ -255,7 +339,7 @@ PARTS = {
 }
 SUMMON_ICONS = {'airplane': ('plane', 40, 31), 'spider': ('spider_s', 62, 54), 'goblin': ('goblin', 32, 32), 'guardian': ('golem', 173, 152), 'hornet': ('hornet', 56, 56), 'zombie': ('zombie', 64, 64), 'eye': ('eye', 64, 65), 'bigspider': ('spider_l', 96, 79), 'slime': ('slime', 60, 64), 'bomber': ('bomber', 54, 74), 'ghost': ('ghost', 80, 82)}
 CARDS = {'tax': c_tax, 'thief': c_thief, 'repo': c_repo, 'paint': c_paint, 'insurance': c_insurance, 'double': c_double}
-ICON_OF = {**{k: 'sabotage/' + k for k in ('termites', 'decoy', 'fog', 'crate', 'bell', 'bubble', 'duck')}, 'beam': 'platforms/beam', 'floater': 'platforms/floater', 'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
+ICON_OF = {**{k: 'traps/' + k for k in ('banana', 'glove', 'bear', 'glue', 'axe', 'fakebox', 'tesla', 'mushroom', 'piano', 'mirror', 'whoopee', 'lava', 'alarm')}, 'tesla_end': 'traps/tesla', **{k: 'turrets/' + k for k in ('slimegun', 'bubblegun', 'freeze', 'harpoon', 'chickengun', 'catapult', 'echo', 'confetti', 'magnet', 'sun', 'gatling')}, **{k: 'sabotage/' + k for k in ('termites', 'decoy', 'fog', 'crate', 'bell', 'bubble', 'duck')}, 'beam': 'platforms/beam', 'floater': 'platforms/floater', 'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
            'portal': 'portals/portal_in', 'portal_out': 'portals/portal_out', 'fan': 'gadgets/fan', 'vortex': 'gadgets/vortex', 'bombs': 'gadgets/bomb_dispenser',
            **{k: 'platforms/' + k for k in ('conveyor', 'ice', 'cloud', 'vine', 'trapdoor', 'seesaw', 'glass', 'domino', 'drawbridge', 'elevator', 'bubbles', 'seed')}, **{k: 'gadgets/' + k for k in ('umbrella', 'grapple', 'skates', 'zip', 'zip_end', 'net', 'glider', 'swap', 'flag')}}
 
@@ -359,7 +443,7 @@ for folder in FOLDERS:
     for n, i in enumerate(ims): sheet.paste(i, ((n % cols) * cw + (cw - i.width) // 2, (n // cols) * ch + ch - i.height))
     sheet.save(os.path.join(ROOT, 'sheets', folder + '.png'))
     for f, i in zip(files, ims):
-        s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'a player\'s island' if s.startswith('island') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'the cloud of the fog machine' if s == 'fogbank' else 'only a picture: in the game it is a copy of its owner' if s == 'decoy' and folder == 'sabotage' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
+        s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'a player\'s island' if s.startswith('island') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'the cloud of the fog machine' if s == 'fogbank' else 'only a picture: in the game it is a copy of its owner' if s == 'decoy' and folder == 'sabotage' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball', 'bubble_shot', 'ice_shot', 'hook', 'echo_rang', 'chicken') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser', 'glove', 'slimegun', 'bubblegun', 'freeze', 'chickengun', 'gatling') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
         rows.append(f'| `{folder}/{f}` | {i.width}x{i.height} | {use} |')
 open(os.path.join(ROOT, 'README.md'), 'w').write(
     '# SKYFORGE art (placeholders to draw over)\n\nDraw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.\n\n'

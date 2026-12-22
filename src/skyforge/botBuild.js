@@ -19,11 +19,11 @@ export function nextBuild({ kit, slot, W, grid: g, dir = 1, tries = 120, rng = M
     }
     return null;
   }
-  const order = (id) => (id === 'beam' || id === 'glass' ? -1 : id === 'wood' || partById(id).span ? 0 : partById(id).free ? 1 : id === 'stone' ? 2 : 3);
+  const order = (id) => (id === 'beam' || id === 'glass' ? -1 : id === 'wood' || partById(id).span ? 0 : partById(id).free && partById(id).solid ? 1 : id === 'stone' ? 2 : 3);
   for (const id of Object.keys(kit).filter((k) => kit[k] > 0 && partById(k).kind !== 'card').sort((a, b) => order(a) - order(b))) {
     const p = partById(id);
     if (id === 'wood' || id === 'beam' || id === 'stone' || p.span) { const r = bridge(p); if (r) return { id, r, rot: id === 'conveyor' && d0 < 0 ? 2 : 0 }; if ((id === 'wood' || id === 'beam') && rng() < 0.6) continue; }      // (it keeps some planks for the next round)
-    if (p.free) { const { end, goal } = way(d0); if (goal && gapOf(end, goal) > REACH) { const r = snap(g, p, d0 > 0 ? end.x + end.w + 96 : end.x - 96, (end.y + goal.y) / 2 + 12); if (canPlace(g, p, r, W, slot)) return { id, r, rot: 0 }; } }
+    if (p.free && (p.solid || p.id === 'vortex' || p.id === 'bubble')) { const { end, goal } = way(d0); if (goal && gapOf(end, goal) > REACH) { const r = snap(g, p, d0 > 0 ? end.x + end.w + 96 : end.x - 96, (end.y + goal.y) / 2 + 12); if (canPlace(g, p, r, W, slot)) return { id, r, rot: 0 }; } }
     const all = surfaces(own); let best = null, top = -1e9;
     for (let i = 0; i < tries; i++) {
       const m = own[Math.floor(rng() * own.length)], rot = p.turn === 'flip' ? (d0 > 0 ? 0 : 1) : p.turn === 'aim' ? (rng() < 0.85 ? (d0 > 0 ? 0 : 2) : 3) : p.solid === 'oneway' ? 0 : p.turn === 'turn' ? (rng() < 0.7 ? 0 : Math.floor(rng() * 4)) : 0;
@@ -32,8 +32,8 @@ export function nextBuild({ kit, slot, W, grid: g, dir = 1, tries = 120, rng = M
       if (p.solid && id !== 'barricade') { if (p.turn === 'turn' && rot % 2 ? !under : r.y < home.y - 60 || own.some((q) => q.x < r.x + r.w && q.x + q.w > r.x && Math.abs(q.y - r.y) < 48)) continue; }      // (no piles, and nothing low over its own way)
       if (p.kind === 'spring') v += (under && ny < 0 ? 30 : 0) + out * 0.05;
       if (p.kind === 'spikes') v += (nx === d0 || ny > 0 ? 25 : 0) - (under && ny < 0 ? 25 : 0) + out * 0.05;
-      if (['dart', 'cannon', 'laser', 'fan', 'portal'].includes(p.kind) || id === 'barricade') v += (under ? 30 : 0) + (out > 0 ? 8 : 0);
-      if (p.kind === 'fan') v += nx === d0 ? 30 : ny > 0 ? -30 : 0; if (p.kind === 'summon') v += out * 0.1; if (p.bot === 'mid') v += out * 0.15; if (p.bot === 'own') v -= out * 0.12; if (p.kind === 'decoy') v += under ? 12 : 0; if (p.kind === 'bubble') v += r.y < home.y - 24 ? 8 : 0; if (p.pairOf) v += out * 0.3 + (p.kind === 'zip' ? (r.y - home.y) * 0.4 : 0); if (p.kind === 'zip' && !p.pairOf) v -= (r.y - home.y) * 0.4; if (p.kind === 'net') v += r.y > home.y - 12 ? 25 : 0;
+      if (['dart', 'cannon', 'laser', 'fan', 'portal', 'bubblegun', 'freeze', 'slimegun', 'chickengun', 'gatling'].includes(p.kind) || id === 'barricade') v += (under ? 30 : 0) + (out > 0 ? 8 : 0);
+      if (p.hang) v += out * 0.2 + 20; if (['glue', 'banana', 'bear', 'mushroom', 'whoopee'].includes(p.kind)) v += out * 0.2; if (p.kind === 'gatling') v += nx === d0 ? 30 : -40; if (p.kind === 'fan') v += nx === d0 ? 30 : ny > 0 ? -30 : 0; if (p.kind === 'summon') v += out * 0.1; if (p.bot === 'mid') v += out * 0.15; if (p.bot === 'own') v -= out * 0.12; if (p.kind === 'decoy') v += under ? 12 : 0; if (p.kind === 'bubble') v += r.y < home.y - 24 ? 8 : 0; if (p.pairOf) v += out * 0.3 + (p.kind === 'zip' ? (r.y - home.y) * 0.4 : 0); if (p.kind === 'zip' && !p.pairOf) v -= (r.y - home.y) * 0.4; if (p.kind === 'net') v += r.y > home.y - 12 ? 25 : 0;
       if (v > top) { top = v; best = { id, r, rot }; }
     }
     if (best) return best;

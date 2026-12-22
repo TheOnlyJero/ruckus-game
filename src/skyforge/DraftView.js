@@ -53,7 +53,7 @@ export class DraftView extends Layer {
   card(x, y, id, on = false, dim = false) {
     const p = partById(id), R = RARITY[p.rarity]; if (on) this.rect(x - 2, y - 2, CW + 4, CH + 4, 0xffffff, 1, 65);
     const a = [this.img(x, y, key('ui/card_' + p.rarity)), this.img(x + 32, y + 26, key(iconOf(p)), 0.5, 0.5, 67), this.img(x + 3, y + 3, key('ui/rarity_' + p.rarity), 0, 0, 68), this.text(x + 32, y + 52, p.short || p.name, WHITE, 1, 0.5), this.text(x + 32, y + 64, R.name, R.col, 1, 0.5)];
-    if (p.kind === 'summon' || p.kind === 'card') a.push(this.text(x + 9, y + 39, p.kind === 'card' ? 'CARD' : 'ONE USE', GOLD, 1)); if (p.count > 1) a.push(this.text(x + 55, y + 38, 'x' + p.count, WHITE, 1, 1)); if (dim) a.forEach((o) => o.setAlpha(0.3)); return p;
+    if (p.kind === 'summon' || p.kind === 'card') a.push(this.text(x + 9, y + 39, p.kind === 'card' ? 'CARD' : 'ONE USE', GOLD, 1)); if (p.free && p.kind !== 'summon') a.push(this.text(x + 9, y + 39, 'FLOATS', [106, 200, 255], 1)); if (p.count > 1) a.push(this.text(x + 55, y + 38, 'x' + p.count, WHITE, 1, 1)); if (dim) a.forEach((o) => o.setAlpha(0.3)); return p;
   }
   title(str, col = GOLD) { this.text(10, 8, str, col, 2); this.text(this.W - 10, 8, `ROUND ${this.sf.state.round}`, LAV, 2, 1); }
 

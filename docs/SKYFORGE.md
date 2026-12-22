@@ -16,12 +16,13 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 ## How it works now
 - **Map:** only the islands: same size, same height, 1008 px of air between neighbours (`GAP` in `rules.js`), nothing in between. Who gets which island is random every match; two humans on one screen are always neighbours. 1104 px per extra player.
 - **Attached only:** `whyNot` in `rules.js` is the one rule for people and bots. A part must share an edge with your own island or your own solid parts; creatures stand on your own floor; nothing goes on a rival's island or parts (only a solid part may meet them, so a bridge can arrive). The FLOATING PLATFORM (rare, x2) is the only part that may hang in the air, and you can build on from it.
+- **Floating parts:** `free: true` in `parts.js` = it can be put anywhere, mid air too (not over a start spot, not touching a rival's island or parts). The draft card says FLOATS. Things that need a floor or hang from a part are not free.
 - **Placing helps:** a part jumps to the nearest allowed spot within 66 px (`nearest`). Planks, slabs, barricades, springs, spikes and fans turn four ways (a turned plank is a wall), dart, cannon and laser aim four ways, creatures flip. Q / E, the wheel, right click or the ROTATE button.
 - **Camera:** follows you like in the Horde, with arrows for the others. The whole map is shown at the start of a round, during READY and at the end (`camera.direct`). Building: A / D, the arrows or the screen edge move the view, on a phone drag; the magnifier (F) shows the map. Two on one screen: it zooms out to 35% at most.
 - **Rounds:** every round is a fresh start of GameScene; `state.js` (on `game.sf`) keeps points, kits, built parts and looks. `Skyforge.js` runs draft > build > clash > score. The fight itself is the normal `Match` with one life.
 - **Draft:** 25 s. Ties go to the player with fewer points, then to who won less in this draft, then a coin toss. Two humans on one device: bid in turns ("P2 look away"); in the scramble each has his own half of the screen.
 - **Build:** 60 s (45 s each for two humans, one after the other). Nothing is free (the owner's rule): you build only with what you won in a draft, and every draft offers two kinds of plank to bid on. A round in which the void takes everybody at the same moment is a draw.
-- **Clash:** parts wake up after 1.2 s. After 50 s the void rises until somebody is left. Everybody has one extra air jump in this mode (the Angel has two).
+- **Clash:** parts wake up after 1.2 s. After 80 s the void rises until somebody is left. Everybody has one extra air jump in this mode (the Angel has two).
 - **Who can be hurt:** spikes, spring, bumper, fan and portal work on everybody, the owner too. Turrets, bombs, the vortex and creatures only go for the owner's foes. Broken parts are back next round.
 - **Creatures** are the Horde's enemies: same class, AI, sheets and numbers (every non-boss enemy: plane, spider_s, goblin, golem, hornet, zombie, slime, eye, bomber, ghost, spider_l). The eyes' lasers and the webs are the Horde's own shot code; a wall or floor stops them; a slime splits; the bomber's fuse waits until a foe is within 220 px. `Crew.js` gives every owner a view of the scene in which "the humans" are his opponents; `SkyNav.js` is their path finder over built floors. At most 10 at once. They are used up: a creature fights in one round and is gone.
 - **Points:** `score.js`. Last one standing 1; a K.O. by your trap or creature 0.5. If that K.O. is the one that wins the round, it is only the 0.5. Every blow goes through `Fighter.receive`, wrapped once in `Skyforge.js`, so the ledger sees everything. Shoves without damage (fan, spring, vortex) count for a fall right after them.
@@ -37,6 +38,7 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 - **Bell / bubble:** half gravity and 1.4x knockback for everybody for 6 s / half speed inside. The bubble works through `Skyforge.pace(x, y)`; fighters are slowed for the physics engine only (`slowDown` / `fullSpeed`).
 - **Items** now ask `scene.groundAt(x, y)` for the floor (in every other mode that is still the one floor line).
 - **Platforms, bridges and movement gear** (`gear.js`, all 20 from the ideas list): parts that move or switch off make their own solid boxes (`W.box` / `W.shape`, `custom: true` in `parts.js`). The item button is offered to built parts first (`Skyforge.use`: trapdoor, swap totem). The island seed grows at the end of each round (`Skyforge.next`); broken while growing, it is gone for good.
+- **Traps, hazards, turrets and launchers** (`traps.js`, 13 + 11, the whole of those two lists). What a trap does to a fighter is a timer on him (`holdT`, `boxT`, `glueT`, `dizzyT`, `flungT`), read in `Fighter.step`. A mirror bounces shots and the laser; the alarm bell fires its owner's turrets; lava burns parts marked `wooden`.
 - **Choices made where the idea did not say:** trapdoor opens for 2 s; the domino row only falls when hit from the back end (or by a blast) and then lies as a bridge; the drawbridge stays up until its owner comes near; skates last until a wall, a rival or 5 s; the swap totem gives one swap, used with the item button; the umbrella opens while you hold jump.
 
 ## Files
@@ -45,6 +47,7 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 | `parts.js` | the parts as data: rarity, size, numbers. A new part starts here |
 | `behaviors.js` | what each kind of part does, one entry per kind |
 | `gear.js` | the same for platforms, bridges and movement gear |
+| `traps.js` | the same for traps, hazards, turrets and launchers, plus the chickens and what is drawn on a trapped fighter |
 | `Works.js` | built parts in the world: pictures, solid boxes, health, shots |
 | `cards.js` | what the cards do, crate contents, which card a bot plays. Pure |
 | `Tricks.js` | fog, paint, the decoy's disguise |
@@ -59,7 +62,9 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 **Adding a part:** an entry in `parts.js` + its PNG in `assets/skyforge/` + `icons/<id>.png`; a new kind of behaviour is one entry in `behaviors.js`. A creature is an entry with the `type` of an enemy from `horde/enemies.js`. Run the check.
 
 ## Known limits
-- With 3 or 4 fighters the outer islands have one neighbour and the inner ones two; that is why seats are random.
+
+- Bots walk into most traps, stand at their own gatling and may fall for a fake item box, but do not plan with the catapult.
+- The piano, the lava bucket and the sun lens can be hung over a rival's island (not tuned yet).- With 3 or 4 fighters the outer islands have one neighbour and the inner ones two; that is why seats are random.
 - Bots use bridges, nets, posts and gear when they run into them, but do not plan routes with ziplines, grapple posts or gliders.
 - Creatures cannot climb walls; the spider runs and jumps like in the Horde.
 - Balance numbers are a first guess: only bots have played full matches.

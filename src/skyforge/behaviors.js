@@ -62,6 +62,9 @@ export const KINDS = {
         const L = Math.round(W.ray(x0, y0, o.dir, o, 430)), x = Math.min(x0, x0 + dx * L), y = Math.min(y0, y0 + dy * L), bar = (c, a, t) => { W.g.fillStyle(c, a); if (dx) W.g.fillRect(x, y0 - (t >> 1), L, t); else W.g.fillRect(x0 - (t >> 1), y, t, L); };
         if (o.beamT > 0) {
           bar(0x8444c8, 0.8, 9); bar(0xf0d0ff, 1, 5); bar(0xffffff, 1, 3);
+          const m = W.list.find((q) => q.p.kind === 'mirror' && !q.broken && q.r.owner !== o.r.owner && (dx ? y0 > q.r.y && y0 < q.r.y + q.r.h && Math.abs((dx > 0 ? q.r.x : q.r.x + q.r.w) - (x0 + dx * L)) < 2 : x0 > q.r.x && x0 < q.r.x + q.r.w && Math.abs((dy > 0 ? q.r.y : q.r.y + q.r.h) - (y0 + dy * L)) < 2)), who = W.s.fighters[o.r.owner];      // a rival's mirror throws it back at its owner
+          if (m && !o.hit.has(m)) { o.hit.add(m); W.damage(o, o.p.dmg); }
+          if (m && !who.dead && !o.hit.has(who) && (dx ? box(who.body, x, y0 - 4, L, 9) : box(who.body, x0 - 4, y, 9, L))) { o.hit.add(who); W.hurt(m, who, { dmg: o.p.dmg, mul: o.p.knock, angle: 0.45, dir: -dx || 1 }); }
           for (const q of W.list) if ((q.p.burns || (q.p.kind === 'decoy' && q.r.owner !== o.r.owner)) && !q.broken && !o.hit.has(q) && q.r.x < x + (dx ? L : 0) + 5 && q.r.x + q.r.w > x - 5 && q.r.y < y + (dx ? 0 : L) + 5 && q.r.y + q.r.h > y - 5) { o.hit.add(q); W.damage(q, o.p.dmg); }
           for (const f of W.bodies(o)) if (W.isFoe(o, f) && !o.hit.has(f) && (dx ? box(f.body, x, y0 - 4, L, 9) : box(f.body, x0 - 4, y, 9, L))) { o.hit.add(f); W.hurt(o, f, { dmg: o.p.dmg, mul: o.p.knock, angle: dx ? 0.45 : dy < 0 ? 1.2 : -0.6, dir: dx || Math.sign(f.x - x0) || 1 }); }
         } else if (Math.floor(o.t * 16) % 2) bar(0xff5a5a, 0.8, 1);

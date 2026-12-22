@@ -42,6 +42,8 @@ export function danger(me, sf, skill, seen, now) {
     if (o.broken) continue; const k = o.p.kind, mine = o.r.owner === me.slot;
     if (k === 'laser' && !mine && o.dir[0] && (o.cd < skill.see || o.beamT > 0)) { const [x, y] = sf.works.spot(o, 12, -10), d = (me.x - x) * o.dir[0]; if (d > 0 && d < 430 && y > b.top - 2 && y < b.bottom + 2 && notice(o, 2)) return { do: 'jump', x }; }
     if (k === 'spikes' && b.velocity.x) { const d = (o.cx - me.x) * Math.sign(b.velocity.x); if (d > 8 && d < 34 && Math.abs(o.r.y + o.r.h - b.bottom) < 6 && notice(o, 2)) return { do: 'jump', x: me.x, on: true }; }
+    if (k === 'tesla' && !mine && !o.p.pairOf && o.t % 2.8 > 1.1) { const q = sf.works.partner(o); if (q) { const x = clamp(me.x, Math.min(o.cx, q.cx), Math.max(o.cx, q.cx)); if (Math.abs(x - me.x) < 26 && Math.abs((o.r.y + q.r.y) / 2 + 7 - mid) < 40 && notice(o, 2)) return { do: 'jump', x }; } }
+    if (((k === 'lava' && o.t % 6 > 3.3 && o.cy < mid) || (k === 'axe') || (k === 'piano' && !mine && o.state === 'fall')) && Math.abs((k === 'axe' ? o.tipX || o.cx : k === 'piano' ? o.dx : o.cx) - me.x) < 26 && Math.abs((k === 'axe' ? o.tipY || o.cy : k === 'lava' ? mid : o.dy) - mid) < 50 && notice(o, 1.5)) return { do: 'away', x: k === 'axe' ? o.tipX || o.cx : k === 'piano' ? o.dx : o.cx };
     if (k === 'vortex' && !mine && o.t % (o.p.on + o.p.off) < o.p.on && Math.hypot(o.cx - me.x, o.cy - mid) < o.p.range + 10 && notice(o, 3)) return { do: 'away', x: o.cx };
   }
   for (const q of s.bombs) { const own = q.owner; if ((q.kind !== 'throw' && q.kind !== 'mine') || own === me || (own && own.team === me.team)) continue; if (Math.abs(q.x - me.x) < 44 && Math.abs(q.y - mid) < 46 && q.fuse < 1.1 && notice(q)) return { do: 'away', x: q.x }; }

@@ -577,6 +577,7 @@ export class GameScene extends Phaser.Scene {
   /** a fighter's special reaches its moment (host only): throw the bomb, set it as a mine, or blast off the ground */
   useSpecial(f, kind, aim, moveX) {
     const U = UNITS, dir = f.facing, top = f.body.top;
+    if (this.skyforge) this.skyforge.used(f, kind);      // (the echo cannon listens)
     if (kind === 'throw') {
       const [vx, vy] = aim < 0 ? [110, -330] : aim > 0 ? [170, -40] : [230, -175];       // up lobs it high, down pitches it at the floor, neutral is a flat-ish throw
       this.addBomb({ owner: f, x: f.x + dir * 12, y: top + 20, vx: dir * vx * U + f.body.velocity.x * 0.4, vy: vy * U, kind: 'throw', fuse: 1.9, facing: dir, item: f.item });
