@@ -1,19 +1,24 @@
 import { DummyBrain, BotBrain, InsaneBrain } from '../ai/Brain.js';
 
+import { SKILL, prey, danger } from './senses.js';
+
 const LEVEL = { easy: 0.2, normal: 0.5, hard: 0.85 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** A bot that knows about the void: the usual fighting brain when somebody is in reach, the path finder (SkyNav) to get to him, and a way back when it has been knocked off. */
 export class SkyBrain extends DummyBrain {
   constructor(sf, diff) {
-    super(); this.sf = sf; this.core = diff === 'insane' ? new InsaneBrain() : new BotBrain(LEVEL[diff] ?? 0.5); this.clock = 0; this.hold = 0; this.stuck = 0;
-    this.p = { x: 0, y: 0, t: 0, speed: 75, d: { jump: 430 }, onGround: false, facing: 1, maxGap: 124, navAir: false };      // what the path finder needs to know about a walker
+    super(); this.sf = sf; this.core = diff === 'insane' ? new InsaneBrain() : new BotBrain(LEVEL[diff] ?? 0.5); this.hunter = new BotBrain(diff === 'insane' ? 1 : LEVEL[diff] ?? 0.5);      // (hunter: against creatures and turrets, so the insane bot does not learn from them)
+    this.skill = SKILL[diff] || SKILL.normal; this.seen = new Map(); this.clock = 0; this.hold = 0; this.stuck = 0;
+    this.p = { x: 0, y: 0, t: 0, speed: 75, d: { jump: 430 }, onGround: false, facing: 1, maxGap: this.skill.gap, stretch: this.skill.gap > 130 ? 1.35 : 1, navAir: false };      // what the path finder needs to know about a walker
   }
   think(me, foe, dt) {
     const nav = this.sf.nav, p = this.p, b = me.body, feet = b.bottom, on = b.blocked.down || b.touching.down, a = this.sf.s.arena;
     this.clock += dt; this.hold -= dt; this.moveX = 0; this.moveY = 0; this.guardHeld = false; this.hitHeld = false; this.jumpHeld = this.hold > 0; this._specialHold = Math.max(0, this._specialHold - dt);
     p.x = me.x; p.y = feet; p.t = this.clock; p.onGround = on; if (me.locked || me.dead) return;
     if (me.stun > 0) { p.navAir = false; this.core.think(me, foe, dt, { ...a, gy: 1e5 }); this.guardHeld = this.core.guardHeld; this.core._jump = this.core._hit = this.core._special = false; return; }
-    foe = this.aim(me, foe, dt, nav, feet, on);
+    if (this.seen.size > 60) this.seen.clear();
+    const bad = danger(me, this.sf, this.skill, this.seen, this.clock); if (bad && this.dodge(me, bad, on, nav, feet)) return;
+    const hunt = prey(me, foe, this.sf, this.skill); if (hunt) { this.bored = 0; foe = hunt; } else foe = this.aim(me, foe, dt, nav, feet, on);
     const alive = foe && !foe.dead, dx = alive ? foe.x - me.x : 0, dy = alive ? foe.y - me.y : 0, mine = on ? nav.surf(me.x, feet) : null, g = alive ? nav.goal(p, foe) : { x: me.x, proxy: true };
     if (!on) {
       if (p.navAir) {      // on a planned leap or drop: steer for the landing spot, with the second jump if the first one will not do
@@ -38,9 +43,21 @@ export class SkyBrain extends DummyBrain {
     this.stuck = on && Math.abs(this.moveX) > 0.25 && Math.abs(b.velocity.x) < 8 ? this.stuck + dt : 0; if (this.stuck > 0.25) { this._hit = true; if (this.stuck > 1.6) { this._jump = true; this.hold = 0.4; this.stuck = 0; } }
     this.keepOn(me, mine, on, g);
   }
+  /** out of the way: guard toward it, jump over it, or walk away from it (never off an edge). false = it cannot */
+  dodge(me, d, on, nav, feet) {
+    if (d.do === 'guard') { if (me.move) return false; this.guardHeld = true; this.moveX = 0.07 * (Math.sign(d.x - me.x) || 1); return true; }
+    const q = on ? nav.surf(me.x, feet) : null; if (!q) return false;
+    if (d.do === 'jump') { this._jump = true; this.hold = 0.3; this.jumpHeld = true; if (d.on) this.moveX = Math.sign(me.body.velocity.x); else this.moveX = 0; return true; }
+    const way = Math.sign(me.x - d.x) || 1; if (way > 0 ? q.x1 - me.x > 24 : me.x - q.x0 > 24) { this.moveX = way; return true; }
+    this._jump = true; this.hold = 0.3; this.jumpHeld = true; this.moveX = -way * 0.8; return true;      // at the edge: over it
+  }
   fight(me, foe, dt, a, mine, on) {
-    const c = this.core; c.think(me, foe, dt, { ...a, gy: 1e5 }); this.moveX = c.moveX; this.moveY = c.moveY; this.guardHeld = c.guardHeld; this.hitHeld = c.hitHeld; this.jumpHeld = c.jumpHeld;
+    const c = foe.prey ? this.hunter : this.core; c.think(me, foe, dt, { ...a, gy: 1e5 }); this.moveX = c.moveX; this.moveY = c.moveY; this.guardHeld = c.guardHeld; this.hitHeld = c.hitHeld; this.jumpHeld = c.jumpHeld;
     this._hit = c._hit; this._jump = c._jump; this._special = c._special; this._specialHold = Math.max(this._specialHold, c._specialHold); c._hit = c._jump = c._special = false;
+    if (foe.thing && on) { const d = Math.abs(foe.x - me.x); this.guardHeld = false; this.moveX = d > 22 ? Math.sign(foe.x - me.x) * 0.8 : 0.07 * Math.sign(foe.x - me.x || 1); if (d < 34) this._hit = true; }      // a turret does not hit back at arm's length: just break it
+    else if (this.skill.push && !foe.prey && mine && on && Math.abs(foe.x - me.x) < 50) {      // the good ones fight for the middle: they do not stand with their back to the void
+      const back = foe.x > me.x ? me.x - mine.x0 : mine.x1 - me.x; if (back < 40 && !me.move && !c.guardHeld && Math.random() < this.skill.push * dt * 6) { this._jump = true; this.hold = 0.35; this.jumpHeld = true; this.moveX = Math.sign(foe.x - me.x); return; }
+    }
     if (this._jump && mine && (me.x < mine.x0 + 26 || me.x > mine.x1 - 26)) { this._jump = false; this.jumpHeld = false; }
     this.keepOn(me, mine, on, null);
   }

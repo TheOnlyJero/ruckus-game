@@ -1,5 +1,5 @@
 import { partById } from './parts.js';
-import { pointing, surfaces, overlap } from './rules.js';
+import { pointing, solidity, surfaces, overlap } from './rules.js';
 import { KINDS } from './behaviors.js';
 import { ENEMY_TYPES } from '../horde/enemies.js';
 import { itemById } from '../items/items.js';
@@ -17,14 +17,14 @@ export class Works {
   static picture(scene, p, img, r, rot) {
     const T = p.sheet && ENEMY_TYPES[p.type];
     if (T) return img.setTexture('en_' + p.sheet, 0).setOrigin(...T.origin).setPosition(r.x + r.w / 2, r.y + r.h - (p.type === 'plane' ? 6 : 0)).setAngle(0).setFlipX(p.turn === 'flip' ? !!rot : r.x > scene.arena.w / 2);
-    return img.setTexture(key(p.art)).setOrigin(0.5, 0.5).setPosition(r.x + r.w / 2, r.y + r.h / 2).setAngle(p.turn === 'turn' ? rot * 90 : 0).setFlipX(p.turn === 'flip' && !!rot);
+    return img.setTexture(key(p.art)).setOrigin(0.5, 0.5).setPosition(r.x + r.w / 2, r.y + r.h / 2).setAngle(p.turn === 'turn' ? rot * 90 : p.turn === 'aim' && rot % 2 ? (rot === 1 ? 90 : -90) : 0).setFlipX((p.turn === 'flip' && !!rot) || (p.turn === 'aim' && rot === 2));
   }
   add(r, quiet = false) {
-    const s = this.s, p = partById(r.id), o = { r, p, cx: r.x + r.w / 2, cy: r.y + r.h / 2, dir: pointing(p, r.rot), t: 0, cd: (p.every || 0) * (0.35 + Math.random() * 0.3), seen: {}, hp: p.hp, img: s.add.sprite(0, 0, '__DEFAULT').setDepth(p.solid ? -4 : p.kind === 'summon' ? -0.5 : -3), solid: null };
+    const s = this.s, p = partById(r.id), o = { r, p, cx: r.x + r.w / 2, cy: r.y + r.h / 2, dir: pointing(p, r.rot), solidity: solidity(p, r.rot), t: 0, cd: (p.every || 0) * (0.35 + Math.random() * 0.3), seen: {}, hp: p.hp, img: s.add.sprite(0, 0, '__DEFAULT').setDepth(p.solid ? -4 : p.kind === 'summon' ? -0.5 : -3), solid: null };
     Works.picture(s, p, o.img, r, r.rot); const sf = this.sf;
     o.blink = (on) => { if (on && Math.floor(s.time.now / 60) % 2) o.img.setTintFill(0xffe27a); else o.img.clearTint(); };
     o.pip = s.add.rectangle(r.x + 2, r.y + r.h - 5, 4, 4, sf.color(r.owner)).setOrigin(0, 0).setDepth(-2.9).setStrokeStyle(1, 0x0a060e);      // whose it is
-    if (p.solid) { o.solid = s.addSolid(r.x, r.y, r.w, r.h); if (p.solid === 'oneway') { const c = o.solid.body.checkCollision; c.down = c.left = c.right = false; } }
+    if (p.solid) { o.solid = s.addSolid(r.x, r.y, r.w, r.h); if (o.solidity === 'oneway') { const c = o.solid.body.checkCollision; c.down = c.left = c.right = false; } }
     this.list.push(o); if (!quiet) this.changed(); return o;
   }
   changed() { this.sf.nav.set(surfaces(this.sf.land.concat(this.list.filter((o) => o.p.solid && !o.broken).map((o) => o.r)))); }
@@ -50,17 +50,20 @@ export class Works {
   touch(o, f) { if (f.body && this.s.fighters.includes(f)) this.sf.ledger.touch(f.slot, o.r.owner, this.now); }
   every(o, dt) { o.cd -= dt; if (o.cd > 0) return false; o.cd = o.p.every; return true; }
   /** a little jolt of the picture */
-  kick(o, dx = 0) { const x = o.r.x + o.r.w / 2, y = o.r.y + o.r.h / 2; o.img.setPosition(x + dx, y + (dx ? 0 : 2)); this.s.time.delayedCall(80, () => o.img.active && o.img.setPosition(x, y)); }
+  kick(o, back = 0) { const x = o.r.x + o.r.w / 2, y = o.r.y + o.r.h / 2, [dx, dy] = o.dir; o.img.setPosition(x - dx * back, y + (back ? -dy * back : 2)); this.s.time.delayedCall(80, () => o.img.active && o.img.setPosition(x, y)); }
   partner(o) { return o.r.pair == null ? null : this.list.find((q) => q !== o && q.p.kind === 'portal' && q.r.pair === o.r.pair && q.r.owner === o.r.owner) || null; }
   warp(f, x, y) { const v = { ...f.body.velocity }; if (f.setPosition) { f.body.reset(x, y); f.setVelocity(v.x, v.y); } else { f.x = x; f.y = y; f.sync(); } }
   bomb(o, x, y) { this.s.addBomb({ owner: this.agent(o.r.owner), x, y, vx: 0, vy: 20, kind: 'throw', fuse: 1.9, facing: 1, item: itemById('bomb') }); this.s.sfx.play('bombSet', { x }); }
   /** how far a straight beam gets from (x, y) before something solid stops it */
-  ray(x, y, d, self, max) {
-    let end = x + d * max;
-    for (const r of this.solids(self)) if (y > r.y && y < r.y + r.h) { const e = d > 0 ? r.x : r.x + r.w; if ((e - x) * d >= 0 && (e - end) * d < 0) end = e; } return end;
+  ray(x, y, [dx, dy], self, max) {
+    let len = max; for (const r of this.solids(self)) {
+      if (dx ? y > r.y && y < r.y + r.h : x > r.x && x < r.x + r.w) { const e = dx ? ((dx > 0 ? r.x : r.x + r.w) - x) * dx : ((dy > 0 ? r.y : r.y + r.h) - y) * dy; if (e >= 0 && e < len) len = e; }
+    } return len;
   }
-  solids(self) { return this.sf.land.concat(this.list.filter((o) => o !== self && o.p.solid === 'full' && !o.broken).map((o) => o.r)); }
-  shoot(o, q) { this.shots.push({ o, t: 0, g: 0, ...q, img: this.s.add.image(q.x, q.y, key(q.art)).setDepth(6).setFlipX(q.vx < 0) }); }
+  solids(self) { return this.sf.land.concat(this.list.filter((o) => o !== self && o.solidity === 'full' && !o.broken).map((o) => o.r)); }
+  shoot(o, q) { this.shots.push({ o, t: 0, g: 0, ...q, img: this.s.add.image(q.x, q.y, key(q.art)).setDepth(6).setRotation(q.spin ? 0 : Math.atan2(q.vy, q.vx)) }); }
+  /** a point of a turret's picture (from its middle, drawn facing right) after it has been turned */
+  spot(o, x, y) { const [dx, dy] = o.dir; return dx ? [o.cx + dx * x, o.cy + y] : [o.cx - dy * y, o.cy + dy * x]; }
 
   // ---------------------------------------------------------------- every frame of the fight
   update(dt) {
@@ -70,10 +73,10 @@ export class Works {
       q.t += dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.img.setPosition(Math.round(q.x), Math.round(q.y));
       if (q.x < -60 || q.x > s.arena.w + 60 || q.y > s.arena.h + 60 || q.t > 2.2) { q.dead = true; continue; }
       const at = { x: q.x - 4, y: q.y - 3, w: 8, h: 6 }, foe = this.bodies(q.o).find((f) => this.isFoe(q.o, f) && f.body.right > at.x && f.body.left < at.x + 8 && f.body.bottom > at.y && f.body.top < at.y + 6);
-      const wall = !foe && (this.sf.land.some((r) => overlap(at, r)) ? {} : this.list.find((w) => w !== q.o && !w.broken && (w.p.solid === 'full' || (w.hp > 0 && w.r.owner !== q.o.r.owner)) && overlap(at, w.r)));
+      const wall = !foe && (this.sf.land.some((r) => overlap(at, r)) ? {} : this.list.find((w) => w !== q.o && !w.broken && (w.solidity === 'full' || (w.hp > 0 && w.r.owner !== q.o.r.owner)) && overlap(at, w.r)));
       if (!foe && !wall) continue; q.dead = true;
       if (q.boom) { s.explode({ x: Math.round(q.x), y: Math.round(q.y), owner: this.agent(q.o.r.owner), kind: 'blast', dmg: q.boom, radius: 32 }); s.cameras.main.shake(140, 0.006); }
-      else if (foe) this.hurt(q.o, foe, { dmg: q.dmg, mul: q.mul, angle: 0.4, dir: Math.sign(q.vx) || 1 });
+      else if (foe) this.hurt(q.o, foe, { dmg: q.dmg, mul: q.mul, angle: Math.abs(q.vx) > Math.abs(q.vy) ? 0.4 : q.vy < 0 ? 1.2 : -0.6, dir: Math.sign(q.vx) || Math.sign(foe.x - q.x) || 1 });
       else { if (wall.r) this.damage(wall, q.dmg); s.spark(Math.round(q.x), Math.round(q.y), [[255, 255, 255], [180, 106, 52]], 3); }
     }
     this.shots = this.shots.filter((q) => { if (q.dead) q.img.destroy(); return !q.dead; });
@@ -98,5 +101,5 @@ export class Works {
     for (const o of this.list) { if (!(o.hp > 0) || o.broken) continue; if (o.hurtT > this.now) o.img.setTintFill(0xffffff); else if (o.hurtT) { o.img.clearTint(); o.hurtT = 0; } if (o.hp >= o.p.hp) continue; const x = Math.round(o.cx) - 11, y = o.r.y - 7; g.fillStyle(0x0a060e, 1).fillRect(x, y, 22, 4); g.fillStyle(0xffc040, 1).fillRect(x + 1, y + 1, Math.max(1, Math.round(20 * o.hp / o.p.hp)), 2); }
   }
   /** what a creature cannot walk through */
-  walls() { return this.list.filter((o) => o.p.solid === 'full' && !o.broken && o.r.h >= 24); }
+  walls() { return this.list.filter((o) => o.solidity === 'full' && !o.broken && o.r.h >= 24); }
 }

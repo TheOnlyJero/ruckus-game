@@ -9,11 +9,9 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | File | Size | Used for |
 |---|---|---|
 | `platforms/barricade.png` | 12x36 | the part in the arena |
+| `platforms/beam.png` | 96x12 | the part in the arena |
 | `platforms/floater.png` | 48x24 | the part in the arena |
 | `platforms/island.png` | 96x36 | a player's island |
-| `platforms/rock_48.png` | 48x24 | neutral rock |
-| `platforms/rock_72.png` | 72x36 | neutral rock |
-| `platforms/rock_96.png` | 96x36 | neutral rock |
 | `platforms/stone.png` | 48x12 | the part in the arena |
 | `platforms/wood.png` | 48x12 | the part in the arena |
 | `traps/bumper.png` | 24x24 | the part in the arena |
@@ -53,6 +51,7 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | `ui/slot_selected.png` | 32x32 | inventory slot |
 | `icons/airplane.png` | 32x32 | inventory and draft card picture |
 | `icons/barricade.png` | 32x32 | inventory and draft card picture |
+| `icons/beam.png` | 32x32 | inventory and draft card picture |
 | `icons/bombs.png` | 32x32 | inventory and draft card picture |
 | `icons/bumper.png` | 32x32 | inventory and draft card picture |
 | `icons/cannon.png` | 32x32 | inventory and draft card picture |

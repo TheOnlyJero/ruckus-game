@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "86b8d85693",
+ "version": "d82d87189b",
  "files": [
   "index.html",
   "style.css",
@@ -104,6 +104,7 @@ self.PRECACHE = {
   "src/skyforge/parts.js",
   "src/skyforge/rules.js",
   "src/skyforge/score.js",
+  "src/skyforge/senses.js",
   "src/skyforge/stage.js",
   "src/skyforge/state.js",
   "src/traits/traits.js",
@@ -199,6 +200,7 @@ self.PRECACHE = {
   "assets/skyforge/gadgets/vortex.png",
   "assets/skyforge/icons/airplane.png",
   "assets/skyforge/icons/barricade.png",
+  "assets/skyforge/icons/beam.png",
   "assets/skyforge/icons/bombs.png",
   "assets/skyforge/icons/bumper.png",
   "assets/skyforge/icons/cannon.png",
@@ -217,11 +219,9 @@ self.PRECACHE = {
   "assets/skyforge/icons/vortex.png",
   "assets/skyforge/icons/wood.png",
   "assets/skyforge/platforms/barricade.png",
+  "assets/skyforge/platforms/beam.png",
   "assets/skyforge/platforms/floater.png",
   "assets/skyforge/platforms/island.png",
-  "assets/skyforge/platforms/rock_48.png",
-  "assets/skyforge/platforms/rock_72.png",
-  "assets/skyforge/platforms/rock_96.png",
   "assets/skyforge/platforms/stone.png",
   "assets/skyforge/platforms/wood.png",
   "assets/skyforge/portals/portal_in.png",

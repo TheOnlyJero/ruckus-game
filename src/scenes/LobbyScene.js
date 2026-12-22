@@ -36,7 +36,7 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const game = this.game;
     if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
-    game.sf = null;      // back in the lobby: a SKYFORGE match is over
+    game.sf = null; game.keepSize = false; setTimeout(() => { if (game.refit) game.refit(); }, 0);      // back in the lobby: the match is over, and the window may have another size by now
     this.st = game.settings; this.two = isTwo(this.st.bot); this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.traits = [savedTraits(1), savedTraits(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());

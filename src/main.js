@@ -26,6 +26,11 @@ const fit = () => {
   const z = Math.max(1, Math.floor(Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT) + 1e-6));
   return { zoom: z / dpr, w: Math.ceil(dw / z / 2) * 2, h: Math.ceil(dh / z / 2) * 2 };
 };
+/** A match keeps the size it started with (game.keepSize, set by GameScene), however the window changes: going in or out of fullscreen only makes the same picture bigger or smaller, with bars where the shape does not match. */
+const fitSame = (w, h) => {
+  const dpr = window.devicePixelRatio || 1, dw = window.innerWidth * dpr, dh = window.innerHeight * dpr, z = Math.min(dw / w, dh / h), r = Math.round(z);
+  return { zoom: (r >= 1 && Math.abs(w * r - dw) <= 2 * r + 1 && h * r - dh <= 2 * r + 1 || r >= 1 && Math.abs(h * r - dh) <= 2 * r + 1 && w * r - dw <= 2 * r + 1 ? r : z) / dpr, w, h };      // (back at the size it started with: the exact whole-number zoom again)
+};
 const f0 = fit();
 // Samsung Internet (a Galaxy S25 Ultra went black on the first tap with the graphics card renderer) draws with the plain 2D canvas renderer instead. ?canvas / ?webgl in the address force one or the other.
 // (The 2D renderer cannot flash a fighter white when hit; everything else is the same.)
@@ -54,15 +59,13 @@ let settle = 0;
 // does the picture fill the window the way fit() says it should? (a turn of the phone can leave the size right but the zoom wrong, or the other way round, with no event to say so)
 const fits = () => {
   const c = game.canvas; if (!c) return true; const r = c.getBoundingClientRect(), tol = 3 + 2 * game.scale.zoom;      // (the size is rounded up to an even number of game pixels, so a few screen pixels of difference are normal)
-  if (window.RUCKUS && window.RUCKUS.fixedArena) return r.width <= window.innerWidth + 3 && r.height <= window.innerHeight + 3 && (r.width > window.innerWidth - tol || r.height > window.innerHeight - tol);      // (online: fills the height or the width, never bigger than the window)
+  if (window.RUCKUS && (window.RUCKUS.fixedArena || window.RUCKUS.keepSize)) return r.width <= window.innerWidth + 3 && r.height <= window.innerHeight + 3 && (r.width > window.innerWidth - tol - 3 || r.height > window.innerHeight - tol);      // (online: fills the height or the width, never bigger than the window)
   return Math.abs(r.width - window.innerWidth) < tol && Math.abs(r.height - window.innerHeight) < tol;
 };
 const apply = () => {
   if (isPortrait() || window.innerWidth < 200 || window.innerHeight < 120) return;      // upright phone or a half-finished fullscreen switch: keep the game as it is
-  const f = fit(), sc = game.scale;
+  const sc = game.scale, f = game.keepSize && !game.fixedArena ? fitSame(sc.width, sc.height) : fit();
   if (f.w === sc.width && f.h === sc.height && Math.abs(f.zoom - sc.zoom) < 1e-6 && fits()) return;
-  const gs = game.scene.getScene('GameScene');      // in a match, a small change of size (the address bar, a turn of the phone) must not rebuild the arena: it would restart the match
-  if (gs && gs.sys.isActive() && gs.match && gs.match.state !== 'over' && Math.abs(f.w - sc.width) <= 80 && Math.abs(f.h - sc.height) <= 80) { sc.setZoom(f.zoom); return; }
   sc.resize(f.w, f.h); sc.setZoom(f.zoom);
   setTimeout(() => { const c = game.canvas; if (c && (c.clientWidth < 50 || c.clientHeight < 50) && !isPortrait()) location.reload(); }, 600);      // (a canvas that ended up with no size = a black screen: start again)
 };

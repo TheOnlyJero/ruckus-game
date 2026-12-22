@@ -7,10 +7,10 @@ const gapOf = (a, b) => Math.max(0, Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x
 
 /** dir = which neighbour it prefers (-1 / 1) */
 export function nextBuild({ kit, slot, W, grid: g, dir = 1, tries = 120, rng = Math.random }) {
-  const own = mine(W, slot), home = W.isles[slot], mid = home.x + home.w / 2, F = myFloors(W, slot), land = [...W.isles.filter((i) => i !== home), ...W.rocks, ...W.placed.filter((q) => q.owner !== slot && partById(q.id).solid)];
+  const own = mine(W, slot), home = W.isles[slot], mid = home.x + home.w / 2, F = myFloors(W, slot), land = [...W.isles.filter((i) => i !== home), ...W.placed.filter((q) => q.owner !== slot && partById(q.id).solid)];
   const has = (d) => W.isles.some((i) => (i.x - home.x) * d > 0), dirs = [dir, -dir].filter(has), d0 = dirs[0] || 1;
   /** the end of my own way toward d, and the next thing to reach */
-  const way = (d) => { const end = own.filter((o) => o === home || partById(o.id).solid === 'oneway' || o.w > o.h).sort((a, b) => (d > 0 ? b.x + b.w - a.x - a.w : a.x - b.x) || a.y - b.y)[0], goal = land.filter((l) => (d > 0 ? l.x >= end.x + end.w : l.x + l.w <= end.x)).sort((a, b) => gapOf(end, a) - gapOf(end, b) || Math.abs(a.y - end.y) - Math.abs(b.y - end.y))[0]; return { end, goal }; };
+  const way = (d) => { const end = own.filter((o) => o === home || (partById(o.id).solid === 'oneway' && o.w >= o.h) || o.w > o.h).sort((a, b) => (d > 0 ? b.x + b.w - a.x - a.w : a.x - b.x) || a.y - b.y)[0], goal = land.filter((l) => (d > 0 ? l.x >= end.x + end.w : l.x + l.w <= end.x)).sort((a, b) => gapOf(end, a) - gapOf(end, b) || Math.abs(a.y - end.y) - Math.abs(b.y - end.y))[0]; return { end, goal }; };
   function bridge(p) {
     for (const d of dirs) {
       const { end, goal } = way(d); if (!goal || (gapOf(end, goal) <= REACH && end.y - goal.y < 60)) continue;
@@ -19,14 +19,14 @@ export function nextBuild({ kit, slot, W, grid: g, dir = 1, tries = 120, rng = M
     }
     return null;
   }
-  const order = (id) => (id === 'wood' ? 0 : partById(id).free ? 1 : id === 'stone' ? 2 : 3);
+  const order = (id) => (id === 'beam' ? -1 : id === 'wood' ? 0 : partById(id).free ? 1 : id === 'stone' ? 2 : 3);
   for (const id of Object.keys(kit).filter((k) => kit[k] > 0).sort((a, b) => order(a) - order(b))) {
     const p = partById(id);
-    if (id === 'wood' || id === 'stone') { const r = bridge(p); if (r) return { id, r, rot: 0 }; if (id === 'wood' && rng() < 0.5) continue; }      // (it keeps some planks for the next round)
+    if (id === 'wood' || id === 'beam' || id === 'stone') { const r = bridge(p); if (r) return { id, r, rot: 0 }; if (id !== 'stone' && rng() < 0.6) continue; }      // (it keeps some planks for the next round)
     if (p.free) { const { end, goal } = way(d0); if (goal && gapOf(end, goal) > REACH) { const r = snap(g, p, d0 > 0 ? end.x + end.w + 96 : end.x - 96, (end.y + goal.y) / 2 + 12); if (canPlace(g, p, r, W, slot)) return { id, r, rot: 0 }; } }
     const all = surfaces(own); let best = null, top = -1e9;
     for (let i = 0; i < tries; i++) {
-      const m = own[Math.floor(rng() * own.length)], rot = p.turn === 'flip' ? (d0 > 0 ? 0 : 1) : p.turn === 'turn' ? (rng() < 0.7 ? 0 : Math.floor(rng() * 4)) : 0;
+      const m = own[Math.floor(rng() * own.length)], rot = p.turn === 'flip' ? (d0 > 0 ? 0 : 1) : p.turn === 'aim' ? (rng() < 0.85 ? (d0 > 0 ? 0 : 2) : 3) : p.solid === 'oneway' ? 0 : p.turn === 'turn' ? (rng() < 0.7 ? 0 : Math.floor(rng() * 4)) : 0;
       const r = snap(g, p, m.x + rng() * (m.w + 48) - 24, p.floor ? m.y - 20 : m.y - rng() * 48 + 12, rot, F); if (!canPlace(g, p, r, W, slot)) continue;
       const c = r.x + r.w / 2, under = all.find((f) => c > f.x0 && c < f.x1 && f.y === r.y + r.h), [nx, ny] = pointing(p, rot), out = (c - mid) * d0; let v = rng() * 14;
       if (p.solid && id !== 'barricade') { if (rot % 2 ? !under : r.y < home.y - 60 || own.some((q) => q.x < r.x + r.w && q.x + q.w > r.x && Math.abs(q.y - r.y) < 48)) continue; }      // (no piles, and nothing low over its own way)

@@ -211,11 +211,7 @@ export class GameScene extends Phaser.Scene {
     this.setupQol();
     if (this.netSession) { this.netSession.scene = this; if (this.netSession.host) this.netSession.attachHost(this); }
     // the screen size changed (rotation, resize): rebuild the room to the new size. (Online the arena has a fixed size, so there is nothing to rebuild.)
-    if (!this.netSession) {      // (a 'resize' is also sent by a plain zoom refresh: only rebuild the room when the game size itself changed, or turning the phone would restart the match)
-      const bw = this.scale.width, bh = this.scale.height;
-      this.onResize = () => { if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
-      this.scale.on('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));
-    }
+    this.game.keepSize = !this.netSession;      // the match keeps this size until it is left: fullscreen, a turn of the phone or a resized window never restart it (main.js)
   }
 
   /** quality of life: settings gates, the YOU arrow, the combo hint, training readout, ping, vibration, pause menu (all local to this device) */
@@ -296,6 +292,7 @@ export class GameScene extends Phaser.Scene {
   pauseGame(on) { if (this.netSession) return; if (on && this.sys.isActive()) this.scene.pause(); else if (!on && this.sys.isPaused()) this.scene.resume(); }
   /** QUIT in the pause menu */
   quitMatch() {
+    this.game.keepSize = false;
     if (this.netSession) { this.match.restarting = true; this.match.leave(); if (this.netSession.host) this.netSession.client.send({ k: 'lobby' }); this.setSlow(1); this.netSession.end(); this.scene.start('LobbyScene'); return; }
     this.match.restarting = true; this.match.leave(); this.setSlow(1); if (this.sys.isPaused()) this.scene.resume(); this.scene.start('LobbyScene');
   }

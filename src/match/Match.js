@@ -177,6 +177,7 @@ export class Match {
     if (n && !this.restarting) n.client.send({ k: 'restart', r: ++n.round });
     if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1);
     this.s.game.sf = null;      // (SKYFORGE: a rematch starts at round 1)
+    if (!n) { this.s.game.keepSize = false; this.s.game.refit(); }      // (between two matches it may take the new size of the window)
     if (!n && this.s.botRoll) this.s.game.rematchLoad = { bot: this.s.botWhich, roll: this.s.botRoll };      // a rematch: same rules, stage, fighters, traits and cosmetics (the opponent's look is kept)
     this.s.scene.restart(); }
   toLobby() {

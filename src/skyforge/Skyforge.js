@@ -19,20 +19,20 @@ import { pixelText } from '../ui/PixelText.js';
 import { isPC } from '../input/device.js';
 
 const GOLD = [255, 214, 70], RED = [255, 84, 56], VIOLET = [190, 130, 255];
-const VOID_SPEED = 9, BOT_PARTS = 7;      // px per second; parts a bot places per round at most
+const VOID_SPEED = 9, BOT_PARTS = { easy: 8, normal: 10, hard: 13, insane: 16 };      // px per second; parts a bot places per round at most
 
 export class Skyforge {
-  /** map = { isles (in player order), rocks } at their real height */
+  /** map = { isles } (in player order) at their real height */
   constructor(scene, map) {
-    const s = this.s = scene, a = s.arena; this.isles = map.isles; this.rocks = map.rocks; this.land = map.isles.concat(map.rocks); this.state = s.game.sf; this.g = grid(a.w, a.gy);
-    this.W = { isles: map.isles, rocks: map.rocks, placed: this.state.placed }; this.held = new Set();
+    const s = this.s = scene, a = s.arena; this.isles = map.isles; this.land = map.isles; this.state = s.game.sf; this.g = grid(a.w, a.gy);
+    this.W = { isles: map.isles, placed: this.state.placed }; this.held = new Set();
     this.keys = this.mouse = !!isPC(); this.button = 0; this.down = false; this.ledger = new Ledger(this.state.n); this.kos = []; this.endT = null; this.started = false; this.voidY = null; this.view = null;
     this.nav = new SkyNav(s); this.crew = new Crew(this); this.works = new Works(this); this.voidG = s.add.graphics().setDepth(60);
     this.brains = s.fighters.map((f, i) => (this.human(i) ? null : new SkyBrain(this, this.state.diff)));
     for (const f of s.fighters) { f.locked = true; f.skyJumps = 1; const take = f.receive.bind(f); f.receive = (h) => { const was = f.percent, r = take(h); if (r === 'hit' && h.src && h.src.slot != null) this.ledger.hit(f.slot, h.src.slot, f.percent - was, h.src.build, this.works.now); return r; }; }      // every blow in the game goes through receive: the one place to write down who did it
     this.hud(); this.listen();
     if (!this.state.pool) this.state.pool = makePool();
-    const cam = s.camera; cam.minZoom = 0.42; cam.group = () => s.fighters.filter((f, i) => this.human(i)); cam.direct = { all: true };      // (two on one screen: only the humans count)
+    const cam = s.camera; cam.minZoom = 0.35; cam.group = () => s.fighters.filter((f, i) => this.human(i)); cam.direct = { all: true };      // (two on one screen: only the humans count)
     this.names = s.fighters.map((f, i) => s.uiAdd.image(0, 0, pixelText(s, this.name(i), this.tint(i), 2, 1)).setOrigin(0.5, 1).setDepth(61).setVisible(false));
     this.phase = 'show'; this.t = TIME.show; this.hudShow(false); this.view = this.skip(); s.match.banner(`ROUND ${this.state.round}`, GOLD, 6, 1.5, 0.2);
   }
@@ -53,6 +53,7 @@ export class Skyforge {
     const l = [['pointerdown', (e) => { this.mouse = e.pointerType === 'mouse'; this.button = e.button; this.down = true; }, true], ['pointerup', (e) => { this.down = false; if (e.pointerType !== 'mouse' && this.view && this.view.lift) this.view.lift(...spot(e)); }, true], ['pointercancel', () => { this.down = false; }, true],
       ['pointermove', (e) => { if (!this.view || s.sys.isPaused()) return; if (e.pointerType !== 'mouse') { if (this.down && this.view.drag) this.view.drag(...spot(e)); return; } this.mouse = true; this.view.move(...spot(e)); }, false],
       ['keyup', (e) => { this.held.delete(e.code); }, false], ['blur', () => this.held.clear(), false],
+      ['wheel', (e) => { if (this.view && this.view.turn && !s.sys.isPaused() && Math.abs(e.deltaY) > 3 && performance.now() - (this.wheelT || 0) > 140) { this.wheelT = performance.now(); this.view.turn(e.deltaY > 0 ? 1 : -1); } }, false],
       ['keydown', (e) => { this.held.add(e.code); if (!e.repeat && this.view && !s.sys.isPaused()) this.view.key(e.code); }, false]];
     l.forEach(([n, f, c]) => window.addEventListener(n, f, c)); s.events.once('shutdown', () => { l.forEach(([n, f, c]) => window.removeEventListener(n, f, c)); this.view = null; });
   }
@@ -69,7 +70,7 @@ export class Skyforge {
   }
   build() {
     this.phase = 'build'; this.hudShow(true); this.turnOf = 0; this.setView(new BuildView(this, 0, this.state.two ? TIME.buildTwo : TIME.build)); this.s.match.banner('BUILD!', GOLD, 6, 0.6, 0.4);
-    this.bots = this.state.looks.map((l, slot) => ({ slot, human: l.human, left: BOT_PARTS, t: 1.2 + Math.random() * 1.5, dir: Math.random() < 0.5 ? -1 : 1 })).filter((b) => !b.human);
+    this.bots = this.state.looks.map((l, slot) => ({ slot, human: l.human, left: BOT_PARTS[this.state.diff], t: 1.2 + Math.random() * 1.5, dir: Math.random() < 0.5 ? -1 : 1 })).filter((b) => !b.human);
   }
   /** a human is done: the next one builds (one device), or the bots finish and the fight starts */
   built() {
@@ -97,7 +98,7 @@ export class Skyforge {
     if (this.phase !== 'clash') {
       for (const f of s.fighters) f.step([], dt);
       m.updateHud(rdt); m.tickFx(rdt); s.qolTick(rdt);
-      if (this.phase === 'build') for (const b of this.bots) if ((b.t -= rdt) <= 0) { b.t = 1.3 + Math.random() * 1.8; this.botPlace(b); if (this.view && this.view.paint) this.view.paint(); }
+      if (this.phase === 'build') for (const b of this.bots) if ((b.t -= rdt) <= 0) { b.t = 0.8 + Math.random() * 1.2; this.botPlace(b); if (this.view && this.view.paint) this.view.paint(); }
       if (this.view) this.view.update(rdt);
       if (this.phase === 'show' && (this.t -= rdt) <= 0) { if (this.state.drafted) this.build(); else { this.phase = 'draft'; this.view = new DraftView(this); } }
       if (this.phase === 'outro' && (this.t -= rdt) <= 0) { this.phase = 'score'; this.setView(new ScoreView(this, this.gain, this.champ)); }
@@ -121,7 +122,7 @@ export class Skyforge {
     const s = this.s, a = s.arena, t = this.works.now; if (t < TIME.clash || this.endT !== null) return;
     if (this.voidY === null) { this.voidY = a.h + 10; s.match.banner('THE VOID RISES!', VIOLET, 4, 1.2, 0.3); s.sfx.play('whooshLow', { x: a.w / 2, vol: 1.4 }); }
     this.voidY = Math.max(-120, this.voidY - VOID_SPEED * dt); const g = this.voidG, y = Math.round(this.voidY); g.clear();
-    [[0, 0x8444c8, 0.55], [5, 0x562890, 0.75], [12, 0x1c0f34, 0.94]].forEach(([o, c, al], k) => { g.fillStyle(c, al); for (let x = -400; x < a.w + 400; x += 8) { const w = Math.round(Math.sin(x * 0.05 + t * (2 + k)) * 2.5 + Math.sin(x * 0.13 - t * 3)); g.fillRect(x, y + o + w, 8, k === 2 ? 2600 : [5, 7][k] + 4); } });
+    [[0, 0x8444c8, 0.55], [5, 0x562890, 0.75], [12, 0x1c0f34, 0.94]].forEach(([o, c, al], k) => { g.fillStyle(c, al); const v = s.camera.rect; for (let x = Math.floor(v.x / 8) * 8 - 40; x < v.x + v.w + 40; x += 8) { const w = Math.round(Math.sin(x * 0.05 + t * (2 + k)) * 2.5 + Math.sin(x * 0.13 - t * 3)); g.fillRect(x, y + o + w, 8, k === 2 ? 2600 : [5, 7][k] + 4); } });
     for (const f of s.fighters) if (!f.dead && f.body.bottom > this.voidY + 16) { s.match.knockOut(f); break; }
   }
   /** Match.knockOut tells us */
@@ -139,6 +140,7 @@ export class Skyforge {
     if (this.champ >= 0) {
       this.setView(null); s.touch.onTap = null; this.phase = 'done'; st.over = true; m.winner = s.fighters[this.champ]; m.loser = null; m.statLines = [`POINTS ${st.scores[this.champ]}`, `KOS ${st.kos[this.champ]}`, `ROUNDS ${st.round}`]; m.state = 'finish'; m.koT = 1.6; s.kc = true; return;
     }
+    st.placed = st.placed.filter((r) => partById(r.id).kind !== 'summon');      // creatures are used up after one fight
     st.round++; st.pool = null; st.drafted = false; st.kits.forEach((k) => { for (const [id, n] of Object.entries(ROUND_KIT)) k[id] = (k[id] || 0) + n; });
     if (m.restarting) return; m.restarting = true; m.leave(); s.setSlow(1); s.scene.restart();
   }

@@ -28,6 +28,7 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 - **Lobby:** GAME MODE bar + READY, then GAME MODES and PLAY screens. Online: host / join / no internet.
 
 ## Done recently (newest first)
+0. A match keeps its size (`game.keepSize`, `fitSame` in `main.js`): fullscreen or a resized window never restart it, in any mode. The sound button is gone (Settings > SOUND, or M).
 0. Impact frames (all modes) are drawn on the HUD layer in screen pixels, so they always fill the whole screen.
 1. Black under the Ruins ground (a cyan strip showed when zoomed out).
 2. Phones: floor line sits above the touch buttons on every map (camera only, so levels stay identical online). Two players on one phone zoom out to 75% at most.

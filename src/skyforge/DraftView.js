@@ -10,7 +10,7 @@ const CW = 64, CH = 80, KEYS = { KeyA: [0, -1, 0], KeyD: [0, 1, 0], KeyF: [0, 0,
 /** PHASE A. Secret bids (on one device: hand the phone over), the reveal, and the scramble for what nobody bid on. Calls sf.drafted([[part ids], ...]) when it is over */
 export class DraftView extends Layer {
   constructor(sf) {
-    super(sf); const st = sf.state; this.pool = st.pool; this.bids = Array.from({ length: st.n }, (_, i) => (sf.human(i) ? this.pool.map(() => 0) : botBid(this.pool))); this.won = this.bids.map(() => []);
+    super(sf); const st = sf.state; this.pool = st.pool; this.bids = Array.from({ length: st.n }, (_, i) => (sf.human(i) ? this.pool.map(() => 0) : botBid(this.pool, Math.random, st.diff))); this.won = this.bids.map(() => []);
     this.gap = Math.min(12, Math.floor((this.W - 6 * CW - 12) / 5)); this.x0 = Math.round((this.W - 6 * CW - 5 * this.gap) / 2); this.y = 30; this.sel = 0; this.who = 0; this.sec = -1;
     if (st.two) this.pass(0); else this.bid(0);
   }
@@ -52,7 +52,7 @@ export class DraftView extends Layer {
   card(x, y, id, on = false, dim = false) {
     const p = partById(id), R = RARITY[p.rarity]; if (on) this.rect(x - 2, y - 2, CW + 4, CH + 4, 0xffffff, 1, 65);
     const a = [this.img(x, y, key('ui/card_' + p.rarity)), this.img(x + 32, y + 26, key(iconOf(p)), 0.5, 0.5, 67), this.img(x + 3, y + 3, key('ui/rarity_' + p.rarity), 0, 0, 68), this.text(x + 32, y + 52, p.name, WHITE, 1, 0.5), this.text(x + 32, y + 64, R.name, R.col, 1, 0.5)];
-    if (p.count > 1) a.push(this.text(x + 55, y + 38, 'x' + p.count, WHITE, 1, 1)); if (dim) a.forEach((o) => o.setAlpha(0.3)); return p;
+    if (p.kind === 'summon') a.push(this.text(x + 9, y + 39, 'ONE USE', GOLD, 1)); if (p.count > 1) a.push(this.text(x + 55, y + 38, 'x' + p.count, WHITE, 1, 1)); if (dim) a.forEach((o) => o.setAlpha(0.3)); return p;
   }
   title(str, col = GOLD) { this.text(10, 8, str, col, 2); this.text(this.W - 10, 8, `ROUND ${this.sf.state.round}`, LAV, 2, 1); }
 

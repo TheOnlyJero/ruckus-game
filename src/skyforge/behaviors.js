@@ -43,24 +43,25 @@ export const KINDS = {
       for (let i = 0; i < 6; i++) { const k = (o.t * 1.5 + i / 6) % 1, q = (i * 37 % 24) / 24, d = Math.round(k * (L - 14)); W.g.fillStyle(0xd8faff, 0.5 * (1 - k)); if (nx) W.g.fillRect(Math.round(nx > 0 ? z.x + d : z.x + z.w - d - 12), Math.round(z.y + 6 + q * (z.h - 12)), 12, 1); else W.g.fillRect(Math.round(z.x + 6 + q * (z.w - 12)), Math.round(ny > 0 ? z.y + d : z.y + z.h - d - 12), 1, 12); }
     },
   },
+  // the three turrets can point any way: W.spot(o, x, y) = a point of the picture (drawn facing right) after turning it
   dart: {
-    run(o, dt, W) { if (!W.every(o, dt)) return; const d = o.dir[0]; W.kick(o, -2 * d); W.shoot(o, { art: 'turrets/dart_shot', x: o.cx + d * 16, y: o.r.y + 12, vx: d * o.p.speed, vy: 0, dmg: o.p.dmg, mul: o.p.knock }); W.s.sfx.play('whoosh', { x: o.cx, rate: 1.9, vol: 0.5 }); },
+    run(o, dt, W) { if (!W.every(o, dt)) return; const [dx, dy] = o.dir, [x, y] = W.spot(o, 16, 0); W.kick(o, 2); W.shoot(o, { art: 'turrets/dart_shot', x, y, vx: dx * o.p.speed, vy: dy * o.p.speed, dmg: o.p.dmg, mul: o.p.knock }); W.s.sfx.play('whoosh', { x: o.cx, rate: 1.9, vol: 0.5 }); },
   },
   cannon: {
     run(o, dt, W) {
-      o.blink(o.cd < 0.45); if (!W.every(o, dt)) return; const d = o.dir[0]; W.kick(o, -5 * d);
-      W.shoot(o, { art: 'turrets/cannon_ball', x: o.cx + d * 26, y: o.r.y + 14, vx: d * 285, vy: -95, g: 250, boom: o.p.dmg, dmg: 0 }); W.s.sfx.play('boom', { x: o.cx, vol: 0.45, rate: 1.5 }); W.s.spark(Math.round(o.cx + d * 26), o.r.y + 14, [[255, 226, 96], [255, 255, 255], [120, 120, 140]], 9);
+      o.blink(o.cd < 0.45); if (!W.every(o, dt)) return; const [dx, dy] = o.dir, [x, y] = W.spot(o, 28, -3); W.kick(o, 5);
+      W.shoot(o, { art: 'turrets/cannon_ball', x, y, vx: dx * 285, vy: dx ? -95 : dy < 0 ? -430 : 200, g: 250, spin: true, boom: o.p.dmg, dmg: 0 }); W.s.sfx.play('boom', { x: o.cx, vol: 0.45, rate: 1.5 }); W.s.spark(Math.round(x), Math.round(y), [[255, 226, 96], [255, 255, 255], [120, 120, 140]], 9);
     },
   },
   laser: {
     run(o, dt, W) {
-      const d = o.dir[0], y = o.r.y + 8, x0 = o.cx + d * 12; o.beamT = Math.max(0, (o.beamT || 0) - dt);
+      const [dx, dy] = o.dir, [x0, y0] = W.spot(o, 12, -10).map(Math.round); o.beamT = Math.max(0, (o.beamT || 0) - dt);
       if (o.cd < 0.75 || o.beamT > 0) {
-        const x1 = W.ray(x0, y, d, o, 430), l = Math.min(x0, x1), w = Math.abs(x1 - x0);
+        const L = Math.round(W.ray(x0, y0, o.dir, o, 430)), x = Math.min(x0, x0 + dx * L), y = Math.min(y0, y0 + dy * L), bar = (c, a, t) => { W.g.fillStyle(c, a); if (dx) W.g.fillRect(x, y0 - (t >> 1), L, t); else W.g.fillRect(x0 - (t >> 1), y, t, L); };
         if (o.beamT > 0) {
-          W.g.fillStyle(0x8444c8, 0.8).fillRect(l, y - 4, w, 9); W.g.fillStyle(0xf0d0ff, 1).fillRect(l, y - 2, w, 5); W.g.fillStyle(0xffffff, 1).fillRect(l, y - 1, w, 3);
-          for (const f of W.bodies(o)) if (W.isFoe(o, f) && box(f.body, l, y - 4, w, 9) && !o.hit.has(f)) { o.hit.add(f); W.hurt(o, f, { dmg: o.p.dmg, mul: o.p.knock, angle: 0.45, dir: d }); }
-        } else if (Math.floor(o.t * 16) % 2) W.g.fillStyle(0xff5a5a, 0.8).fillRect(l, y, w, 1);
+          bar(0x8444c8, 0.8, 9); bar(0xf0d0ff, 1, 5); bar(0xffffff, 1, 3);
+          for (const f of W.bodies(o)) if (W.isFoe(o, f) && !o.hit.has(f) && (dx ? box(f.body, x, y0 - 4, L, 9) : box(f.body, x0 - 4, y, 9, L))) { o.hit.add(f); W.hurt(o, f, { dmg: o.p.dmg, mul: o.p.knock, angle: dx ? 0.45 : dy < 0 ? 1.2 : -0.6, dir: dx || Math.sign(f.x - x0) || 1 }); }
+        } else if (Math.floor(o.t * 16) % 2) bar(0xff5a5a, 0.8, 1);
         o.blink(o.beamT <= 0);
       }
       if (W.every(o, dt)) { o.beamT = 0.32; o.hit = new Set(); o.blink(false); W.s.sfx.play('dive', { x: o.cx, rate: 1.6, vol: 0.9 }); W.s.cameras.main.shake(90, 0.003); }

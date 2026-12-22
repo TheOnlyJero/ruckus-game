@@ -7,7 +7,7 @@ const UI = ['slot', 'slot_selected', 'confirm', 'invalid', 'rotate', 'more', 'ma
 export function preloadSkyforge(scene) {
   const load = (a) => { if (!scene.textures.exists(key(a))) scene.load.image(key(a), `assets/skyforge/${a}.png`); };
   for (const p of PARTS) { if (p.art) load(p.art); load(iconOf(p)); }
-  ['platforms/island', 'platforms/rock_48', 'platforms/rock_72', 'platforms/rock_96', 'turrets/dart_shot', 'turrets/cannon_ball'].forEach(load); UI.forEach((n) => load('ui/' + n));
+  ['platforms/island', 'turrets/dart_shot', 'turrets/cannon_ball'].forEach(load); UI.forEach((n) => load('ui/' + n));
 }
 
 const SKY_H = 189, E = 1600, DEEP = 0x935884;      // DEEP: the colour the sky picture ends on. It simply goes on, all the way down
@@ -22,11 +22,10 @@ function wisps(scene) {
   }
   t.refresh(); return k;
 }
-/** the sky, the islands and the neutral rocks. The sky moves less than the ground when the camera scrolls (like the Ruins) */
+/** the sky, the islands. The sky moves less than the ground when the camera scrolls (like the Ruins) */
 export function buildSky(scene, W, H, gy, map) {
   const top = Math.min(20, gy - 170), far = (o, d, f) => o.setOrigin(0, 0).setDepth(d).setScrollFactor(f, 1);
   far(scene.add.rectangle(-E, top - 2400, W + 2 * E, 2400, 0x1c1131), -30, 1); far(scene.add.rectangle(-E, top + SKY_H - 1, W + 2 * E, 3000, DEEP), -30, 1);
   far(scene.add.tileSprite(-E, top, W + 2 * E, SKY_H, 'rn_sky'), -29, 0.12); far(scene.add.tileSprite(-E, top + SKY_H, W + 2 * E, 240, wisps(scene)), -29, 0.3); scene.add.image(Math.round(scene.view.w / 2), top + 46, 'rn_moon').setDepth(-28).setScrollFactor(0.03, 1);
-  const land = (l, art) => l.forEach((i) => { scene.add.image(i.x, i.y, key(art(i))).setOrigin(0, 0).setDepth(-5); scene.addSolid(i.x, i.y, i.w, i.h > 24 ? 22 : 14); });
-  land(map.isles, () => 'platforms/island'); land(map.rocks, (i) => 'platforms/rock_' + i.w);
+  for (const i of map.isles) { scene.add.image(i.x, i.y, key('platforms/island')).setOrigin(0, 0).setDepth(-5); scene.addSolid(i.x, i.y, i.w, 22); }
 }

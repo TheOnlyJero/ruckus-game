@@ -18,9 +18,12 @@ export class Ledger {
   }
 }
 
-/** the scoring rules. A new bonus = a new entry: r = { alive: [slots], kos: [{ victim, by: { slot, build } | null }] } -> add(slot, points, label) */
+/**
+ * The scoring rules. A K.O. by something you built or summoned is worth HALF, also when it wins the round: if the last rival fell to your trap, you get the half for that, not the half and the whole point.
+ * A new bonus = a new entry: r = { alive: [slots], kos: [{ victim, by: { slot, build } | null }] } (kos in the order they happened) -> add(slot, points, label)
+ */
 export const SCORING = [
-  (r, add) => { if (r.alive.length === 1) add(r.alive[0], 1, 'LAST ONE STANDING'); },
+  (r, add) => { const last = r.kos[r.kos.length - 1], me = r.alive[0]; if (r.alive.length === 1 && !(last && last.by && last.by.build && last.by.slot === me)) add(me, 1, 'LAST ONE STANDING'); },
   (r, add) => { for (const k of r.kos) if (k.by && k.by.build) add(k.by.slot, 0.5, 'TRAP K.O.'); },
 ];
 /** [{ points, why: [labels] }] per player */

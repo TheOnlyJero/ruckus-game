@@ -6,13 +6,11 @@ const MAX_VOICES = 14;       // never more sounds at once than this (a phone wou
 const KICKS = new Set(['front', 'roundhouse', 'upkick', 'sweep', 'airkick']);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-const ICON_ON = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#fff" d="M2 6h3l4-3v10l-4-3H2z"/><rect fill="#fff" x="11" y="5" width="1" height="6"/><rect fill="#fff" x="13" y="3" width="1" height="10"/></svg>';
-const ICON_OFF = '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#fff" d="M2 6h3l4-3v10l-4-3H2z"/><path stroke="#fff" stroke-width="1.4" d="M11 6l4 4M15 6l-4 4"/></svg>';
 
 /**
  * Sound for the whole game: one audio context, one master volume, every sound pre-rendered from src/audio/sounds.js.
  * - Browsers (and iPhones above all) keep the audio context silent until the first tap or key, so the first one unlocks it.
- * - A small speaker button (bottom centre) or the M key mutes. The choice is remembered.
+ * - Settings > SOUND or the M key mutes. The choice is remembered.
  * - Slow motion (KO) lowers the pitch of everything that plays during it.
  * Made once per game and kept across scene restarts (see GameScene.create), like the touch controls.
  */
@@ -24,7 +22,6 @@ export class Sfx {
     this.width = 480;               // arena width, to place sounds left / right
     let p = {}; try { p = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { /* private mode: no memory, still works */ }
     this.muted = !!p.muted; this.volume = typeof p.volume === 'number' ? clamp(p.volume, 0, 1) : 0.7;
-    this.buildButton();
     // the first tap / key / click unlocks the audio (a touch only counts as a gesture when the finger lifts)
     ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, () => this.unlock(), { capture: true }));
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) this.setMuted(!this.muted); });
@@ -95,7 +92,6 @@ export class Sfx {
   setMuted(m) {
     this.muted = m; this.save();
     if (this.master) this.master.gain.value = m ? 0 : this.volume;
-    this.paintButton();
     if (!m) { this.unlock(); this.play('color'); }
   }
   /** the master volume, 0 to 1 (the settings screen steps it); plays a short sound so you hear the new level */
@@ -105,15 +101,4 @@ export class Sfx {
     if (!this.muted) { this.unlock(); this.play('color'); }
   }
   save() { try { localStorage.setItem(PREFS, JSON.stringify({ muted: this.muted, volume: this.volume })); } catch (e) { /* ignore */ } }
-
-  buildButton() {
-    const b = this.button = document.createElement('button');
-    b.id = 'mute'; b.type = 'button'; b.tabIndex = -1;                            // tabIndex -1: Space and Enter must never press it while you fight
-    b.addEventListener('click', () => { this.setMuted(!this.muted); b.blur(); });
-    document.body.appendChild(b); this.paintButton();
-  }
-  paintButton() {
-    this.button.innerHTML = this.muted ? ICON_OFF : ICON_ON;
-    this.button.setAttribute('aria-label', this.muted ? 'Sound off' : 'Sound on');
-  }
 }

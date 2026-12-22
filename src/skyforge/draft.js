@@ -33,10 +33,14 @@ export function resolveBids(bids, scores, rng = Math.random) {
   });
 }
 
-/** a bot's bid: it likes rare parts, puts its points on 2 or 3 cards, and is a little unpredictable */
-export function botBid(pool, rng = Math.random) {
-  const like = pool.map((id, i) => ({ i, v: RARITY[partById(id).rarity].value * (0.4 + rng() * 1.2) })).sort((a, b) => b.v - a.v).slice(0, 2 + Math.floor(rng() * 2));
-  const sum = like.reduce((a, q) => a + q.v, 0), out = pool.map(() => 0);
-  for (const q of like) out[q.i] = Math.max(1, Math.floor((POINTS * q.v) / sum));
+/** how good a part really is, for the bots that know what they are doing */
+const WORTH = { guardian: 14, vortex: 12, laser: 11, cannon: 11, floater: 9, bombs: 7, goblin: 8, spider: 7, dart: 7, fan: 6, beam: 6, wood: 4, portal: 3, airplane: 5, bumper: 4, spring: 3, spikes: 3, barricade: 3, stone: 2 };
+/** a bot's bid. The better the bot, the better it knows what a part is worth, and the harder it goes for one or two of them instead of spreading its points */
+export function botBid(pool, rng = Math.random, diff = 'normal') {
+  const smart = { easy: 0, normal: 0.35, hard: 0.75, insane: 1 }[diff] ?? 0.35, value = (id) => RARITY[partById(id).rarity].value * (1 - smart) + (WORTH[id] || 5) * smart;
+  const like = pool.map((id, i) => ({ i, v: value(id) * (1 - 0.6 * (1 - smart * 0.7) + rng() * 1.2 * (1 - smart * 0.7)) })).sort((a, b) => b.v - a.v).slice(0, smart > 0.7 ? 2 : 2 + Math.floor(rng() * 2)), pow = 1 + smart;
+  const sum = like.reduce((a, q) => a + q.v ** pow, 0), out = pool.map(() => 0);
+  for (const q of like) out[q.i] = Math.max(1, Math.floor((POINTS * q.v ** pow) / sum));
+  if (smart > 0.7) { const left = POINTS - out.reduce((a, v) => a + v, 0); if (left > 0) out[like[0].i] += left; }
   return cleanBid(out, pool.length);
 }
