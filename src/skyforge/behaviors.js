@@ -56,7 +56,7 @@ export const KINDS = {
     run(o, dt, W) {
       const d = o.dir[0], y = o.r.y + 8, x0 = o.cx + d * 12; o.beamT = Math.max(0, (o.beamT || 0) - dt);
       if (o.cd < 0.75 || o.beamT > 0) {
-        const x1 = W.ray(x0, y, d, o), l = Math.min(x0, x1), w = Math.abs(x1 - x0);
+        const x1 = W.ray(x0, y, d, o, 430), l = Math.min(x0, x1), w = Math.abs(x1 - x0);
         if (o.beamT > 0) {
           W.g.fillStyle(0x8444c8, 0.8).fillRect(l, y - 4, w, 9); W.g.fillStyle(0xf0d0ff, 1).fillRect(l, y - 2, w, 5); W.g.fillStyle(0xffffff, 1).fillRect(l, y - 1, w, 3);
           for (const f of W.bodies(o)) if (W.isFoe(o, f) && box(f.body, l, y - 4, w, 9) && !o.hit.has(f)) { o.hit.add(f); W.hurt(o, f, { dmg: o.p.dmg, mul: o.p.knock, angle: 0.45, dir: d }); }

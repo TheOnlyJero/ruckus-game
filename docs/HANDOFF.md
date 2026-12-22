@@ -28,6 +28,7 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 - **Lobby:** GAME MODE bar + READY, then GAME MODES and PLAY screens. Online: host / join / no internet.
 
 ## Done recently (newest first)
+0. Impact frames (all modes) are drawn on the HUD layer in screen pixels, so they always fill the whole screen.
 1. Black under the Ruins ground (a cyan strip showed when zoomed out).
 2. Phones: floor line sits above the touch buttons on every map (camera only, so levels stay identical online). Two players on one phone zoom out to 75% at most.
 3. Ruins became a 5-screen scrolling level: follow / shared camera, pillar gates, BOOM at 300% (blinks from 240%), O> arrows for off-screen players, full-screen online.
@@ -40,7 +41,7 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 - A browser-zoom fix was tried, made things worse, and was removed at the owner's request.
 
 ## SKYFORGE (new mode, first local version, 22 Dec)
-Draft parts with secret bids, build on floating islands, fight with one life, first to 5 points. In the lobby; 1-2 humans on one device plus bots, no online yet. Everything about it: `docs/SKYFORGE.md`. Art to draw over: `assets/skyforge/` (keep names and sizes). Checks: `node tools/skyforge/check_rules.mjs`.
+Draft parts with secret bids, build on floating islands, fight with one life, first to 5 points. In the lobby; 1-2 humans on one device plus bots, no online yet. Wide random maps with a follow camera, everything must be attached to your own island or parts. Everything about it: `docs/SKYFORGE.md`. Art to draw over: `assets/skyforge/` (keep names and sizes). Checks: `node tools/skyforge/check_rules.mjs`.
 
 ## Where things are
 | Topic | Files | Doc |

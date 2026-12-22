@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { PARTS, RARITY, CELL, STARTER_KIT, ROUND_KIT, partById, isEpic, iconOf } from '../../src/skyforge/parts.js';
-import { islands, grid, snap, canPlace, spawnBox, sizeOf, surfaces, turned } from '../../src/skyforge/rules.js';
+import { makeMap, placeMap, grid, whyNot, overlap, sizeOf, surfaces, turned, HOME_W, GAP } from '../../src/skyforge/rules.js';
 import { makePool, resolveBids, botBid, cleanBid, POINTS } from '../../src/skyforge/draft.js';
+import { nextBuild } from '../../src/skyforge/botBuild.js';
 import { Ledger, scoreRound, matchWinner } from '../../src/skyforge/score.js';
 
 const png = (p) => new URL(`../../assets/${p}.png`, import.meta.url);
@@ -11,25 +12,34 @@ assert.equal(new Set(PARTS.map((p) => p.id)).size, PARTS.length, 'ids are unique
 for (const p of PARTS) { assert.ok(RARITY[p.rarity]); assert.ok(p.kind || p.solid, p.id + ' does something'); for (const f of [p.art ? 'skyforge/' + p.art : 'enemies/' + p.sheet, 'skyforge/' + iconOf(p)]) assert.ok(existsSync(png(f)), f + '.png is missing'); assert.ok(!/[_,']/.test(p.name + p.text), p.id + ': the pixel font has no such letter'); }
 for (const id of [...Object.keys(STARTER_KIT), ...Object.keys(ROUND_KIT)]) assert.ok(partById(id));
 
-// --- islands and placement, for several screens
-for (const [w, h] of [[480, 270], [586, 270], [634, 294], [720, 330]]) for (const n of [2, 3, 4]) {
-  const gy = h - Math.round(h * 0.31), I = islands(w, h, gy, n), g = grid(w, h, gy, I), wood = partById('wood'), gob = partById('goblin'), F = surfaces(I, []);
-  assert.equal(I.length, n);
-  for (const i of I) {
-    assert.ok(i.x >= 12 && i.x + i.w <= w - 12); assert.equal((i.x - g.ox + 1200) % CELL, i === I[0] ? (i.x - g.ox + 1200) % CELL : 0, 'on the grid');
-    assert.ok(!canPlace(g, wood, snap(g, wood, i.x + i.w / 2, i.y + CELL), I, []), 'not into an island'); const s = spawnBox(i); assert.ok(!canPlace(g, wood, snap(g, wood, s.x + 12, s.y + 30), I, []), 'not on a spawn');
-    const r = snap(g, gob, i.x + i.w / 2, i.y - 40, 0, F); assert.equal(r.y + r.h, i.y, 'the goblin drops onto the island'); assert.ok(canPlace(g, gob, r, I, [], F));
-    const big = snap(g, partById('guardian'), i.x + i.w / 2, i.y - 40, 0, F); assert.ok(canPlace(g, partById('guardian'), big, I, [], F), 'the golem fits on every island');
-  }
-  const r = { x: I[0].x + I[0].w, y: gy, w: 48, h: 12 };
-  assert.ok(canPlace(g, wood, r, I, [])); assert.ok(!canPlace(g, wood, r, I, [r]), 'no overlap');
-  assert.equal(surfaces(I, [r]).length, F.length, 'a plank against an island is one surface');
-  assert.ok(!canPlace(g, gob, snap(g, gob, w / 2, h, 0, F.filter((f) => f.y === gy)), I, [], F) || n > 2, 'no goblin in the air');
+// --- maps: fair, on the grid, never two things in one place
+let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let k = 0; k < 600; k++) for (const n of [2, 3, 4]) {
+  const m = makeMap(n, k % 2 === 1, rng), all = [...m.isles, ...m.rocks], flip = (r) => m.w - r.x - r.w;
+  assert.equal(new Set(m.isles.map((i) => i.y)).size, 1, 'islands at one height'); const xs = m.isles.map((i) => i.x).sort((a, b) => a - b); for (let i = 1; i < n; i++) assert.equal(xs[i] - xs[i - 1], HOME_W + GAP, 'the same distance');
+  for (const r of all) { assert.ok(!(r.x % CELL) && !(r.y % CELL)); assert.ok(all.some((q) => q.x === flip(r) && q.y === r.y && q.w === r.w), 'the map is its own mirror image'); assert.ok(!all.some((q) => q !== r && overlap(q, r))); }
+  if (k % 2) assert.equal(Math.abs(m.isles[0].x - m.isles[1].x), HOME_W + GAP, 'two on one screen are neighbours');
 }
-assert.deepEqual(sizeOf(partById('stone'), 1), { w: CELL, h: 4 * CELL }); assert.equal(turned(partById('cannon'), 0, 1), 1); assert.deepEqual(sizeOf(partById('cannon'), 1), { w: 48, h: 36 });
+// --- placement: only attached to your own
+{
+  const gy = 186, m = makeMap(2, false, rng), W = { ...placeMap(m, gy), placed: [] }, g = grid(m.w, gy), P = partById, [A, B] = W.isles, at = (id, x, y, rot = 0) => ({ x, y, ...sizeOf(P(id), rot) }), why = (id, x, y, who = 0, rot = 0) => whyNot(g, P(id), at(id, x, y, rot), W, who), put = (id, x, y, owner, rot = 0) => W.placed.push({ id, owner, ...at(id, x, y, rot) });
+  W.rocks = []; const R = A.x < B.x ? A.x + A.w : A.x - 48, s = A.x < B.x ? 1 : -1;
+  assert.equal(why('wood', R, gy), null, 'against my island'); assert.equal(why('wood', R + s * 24, gy), 'ATTACH IT TO YOUR OWN PARTS', 'in the air'); assert.equal(why('floater', R + s * 120, gy), null, 'the floating platform may');
+  assert.equal(why('wood', B.x - s * (s > 0 ? 48 : -96), gy), 'ATTACH IT TO YOUR OWN PARTS', 'not from his island'); assert.equal(why('spikes', B.x, gy - 12), 'ATTACH IT TO YOUR OWN PARTS'); assert.equal(why('goblin', B.x, gy - 36), 'PUT IT ON YOUR OWN FLOOR');
+  put('wood', R, gy, 0); assert.equal(why('wood', R + s * 48, gy), null, 'on from my plank'); assert.equal(why('wood', R + s * 48, gy, 1), 'ATTACH IT TO YOUR OWN PARTS', 'not from a rival plank'); assert.equal(why('wood', R + s * 48, gy - 12), 'ATTACH IT TO YOUR OWN PARTS', 'a corner is not enough'); assert.equal(why('wood', R + s * 36, gy - 12), null, 'a step up');
+  assert.equal(why('goblin', R + 12, gy - 36), null); assert.equal(why('goblin', R + 12, gy - 36, 1), 'PUT IT ON YOUR OWN FLOOR'); assert.equal(why('spikes', R, gy - 12, 1), 'ATTACH IT TO YOUR OWN PARTS'); assert.equal(why('floater', R + s * 48, gy, 1), 'TOO CLOSE TO A RIVAL');
+  put('floater', R + s * 120, gy, 0); assert.equal(why('wood', R + s * 168, gy), null, 'on from the floating platform'); put('spikes', R, gy - 12, 0); assert.equal(why('spikes', R, gy - 24), 'ATTACH IT TO YOUR OWN PARTS', 'a trap holds nothing');
+  assert.equal(why('wood', A.x + 24, gy - 24), 'KEEP THE START FREE'); assert.equal(why('wood', A.x, gy + 12), 'SOMETHING IS IN THE WAY'); assert.equal(why('guardian', A.x + 12, gy - 84), null, 'the golem fits on an island');
+  assert.equal(surfaces([A, at('wood', R, gy)]).length, 1, 'a plank against an island is one surface');
+}
+assert.deepEqual(sizeOf(partById('stone'), 1), { w: CELL, h: 4 * CELL }); assert.equal(turned(partById('cannon'), 0, 1), 1);
+// --- bots build by the same rules, and find a way to the middle in the first round or two
+for (let k = 0; k < 60; k++) for (const n of [2, 4]) {
+  const gy = 186, m = makeMap(n, false, rng), W = { ...placeMap(m, gy), placed: [] }, g = grid(m.w, gy);
+  for (let who = 0; who < n; who++) { const kit = { ...STARTER_KIT, spikes: 1, goblin: 1, floater: 1, fan: 1, cannon: 1 }; for (let i = 0; i < 9; i++) { const b = nextBuild({ kit, slot: who, W, grid: g, dir: 1, rng }); if (!b) break; assert.equal(whyNot(g, partById(b.id), b.r, W, who), null); kit[b.id]--; W.placed.push({ ...b.r, id: b.id, rot: b.rot, owner: who }); } assert.ok(W.placed.filter((q) => q.owner === who).length >= 4, 'bot builds'); }
+}
 
 // --- draft
-let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (let i = 0; i < 3000; i++) {
   const p = makePool(rng); assert.equal(new Set(p).size, 6); assert.ok(p.some((id) => isEpic(partById(id)))); assert.ok(p.every((id) => partById(id).draft));
   const b = botBid(p, rng); assert.ok(b.every((v) => v >= 0 && Number.isInteger(v)) && b.reduce((a, v) => a + v, 0) <= POINTS);

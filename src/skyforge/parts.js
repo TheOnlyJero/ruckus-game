@@ -4,7 +4,8 @@
  *   art     PNG under assets/skyforge/ (replace the file, keep the size); summons use `sheet`: the enemy sheet the Horde already has
  *   turn    'turn' = 4 quarter turns, 'flip' = faces right or left, null = no rotation
  *   solid   'oneway' = stand on it, jump up through it; 'full' = blocks from every side; null = no body
- *   floor   it must stand on something            hp  it can be broken (until the next round)
+ *   floor   it must stand on something of yours   free  it can hang in the air (everything else must touch your own island or parts)
+ *   hp  it can be broken (until the next round)
  *   kind    what it does: a function in behaviors.js (structures) or 'summon' (Crew.js). The other numbers belong to that kind
  *   bot     where a bot likes to put it: path / own / foe / mid
  */
@@ -19,7 +20,7 @@ export const RARITY = {
 };
 export const isEpic = (p) => p.rarity === 'epic' || p.rarity === 'legendary';
 
-const part = (id, name, rarity, w, h, text, o) => ({ id, name, rarity, cells: [w, h], text, count: 1, turn: null, solid: null, floor: false, hp: 0, kind: null, bot: 'path', draft: true, art: null, sheet: null, ...o });
+const part = (id, name, rarity, w, h, text, o) => ({ id, name, rarity, cells: [w, h], text, count: 1, turn: null, solid: null, floor: false, free: false, hp: 0, kind: null, bot: 'path', draft: true, art: null, sheet: null, ...o });
 
 export const PARTS = [
   // common
@@ -34,6 +35,7 @@ export const PARTS = [
   part('bumper', 'PUSH BUMPER', 'uncommon', 2, 2, 'BOUNCES ANYONE AWAY. HARD.', { art: 'traps/bumper', kind: 'bumper', dmg: 4, knock: 1.5, bot: 'mid' }),
   part('spider', 'SPIDER', 'uncommon', 3, 2, 'FAST. RUNS AT YOUR FOES AND BITES.', { sheet: 'spider_s', type: 'spider_s', floor: true, kind: 'summon', count: 2, bot: 'own' }),
   // rare
+  part('floater', 'FLOATING PLATFORM', 'rare', 4, 2, 'THE ONLY PART THAT CAN HANG IN THE AIR. BUILD ON FROM IT.', { art: 'platforms/floater', solid: 'oneway', free: true, count: 2 }),
   part('portal', 'PORTAL PAIR', 'rare', 2, 4, 'PLACE TWO. GO IN ONE AND COME OUT THE OTHER.', { art: 'portals/portal_in', kind: 'portal', bot: 'own' }),
   part('portal_out', 'PORTAL EXIT', 'rare', 2, 4, 'THE OTHER END OF YOUR PORTAL.', { art: 'portals/portal_out', kind: 'portal', bot: 'foe', draft: false }),
   part('goblin', 'GOBLIN', 'rare', 2, 3, 'A SCRAPPY ALLY. HE FIGHTS FOR YOU.', { sheet: 'goblin', type: 'goblin', floor: true, kind: 'summon', bot: 'own' }),
@@ -50,5 +52,5 @@ export const partById = (id) => PARTS.find((p) => p.id === id) || null;
 export const iconOf = (p) => 'icons/' + p.id;
 
 /** everybody can always build a little: the first round, and what is added every round after it */
-export const STARTER_KIT = { wood: 3, stone: 1 };
-export const ROUND_KIT = { wood: 2 };
+export const STARTER_KIT = { wood: 5, stone: 1 };
+export const ROUND_KIT = { wood: 3 };

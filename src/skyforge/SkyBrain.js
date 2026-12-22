@@ -6,7 +6,7 @@ const LEVEL = { easy: 0.2, normal: 0.5, hard: 0.85 }, clamp = (v, a, b) => Math.
 export class SkyBrain extends DummyBrain {
   constructor(sf, diff) {
     super(); this.sf = sf; this.core = diff === 'insane' ? new InsaneBrain() : new BotBrain(LEVEL[diff] ?? 0.5); this.clock = 0; this.hold = 0; this.stuck = 0;
-    this.p = { x: 0, y: 0, t: 0, speed: 75, d: { jump: 430 }, onGround: false, facing: 1, maxGap: 104, navAir: false };      // what the path finder needs to know about a walker
+    this.p = { x: 0, y: 0, t: 0, speed: 75, d: { jump: 430 }, onGround: false, facing: 1, maxGap: 124, navAir: false };      // what the path finder needs to know about a walker
   }
   think(me, foe, dt) {
     const nav = this.sf.nav, p = this.p, b = me.body, feet = b.bottom, on = b.blocked.down || b.touching.down, a = this.sf.s.arena;
@@ -26,7 +26,7 @@ export class SkyBrain extends DummyBrain {
     if (!on) { if (alive && !foe.spot && Math.abs(dx) < 62 && Math.abs(dy) < 52) this.fight(me, foe, dt, a, mine, on); this.hover(me, feet, nav, alive ? foe.x : me.x); return; }
     if (alive && !foe.spot && Math.abs(dx) < 62 && Math.abs(dy) < 52) { this.fight(me, foe, dt, a, mine, on); return; }
     if (alive && g.same && !foe.spot) { this.fight(me, foe, dt, a, mine, on); if (this.guardHeld || this._hit) return; }
-    if (g.jump && this.lid(me.x, Math.sign(g.jump.xt - me.x), feet)) {      // it would only hit its head: that way counts as bad for a while, and it looks for another
+    if (g.jump && this.lid(me.x, Math.sign(g.jump.xt - me.x), feet, Math.max(feet - g.jump.to.y + 10, Math.abs(g.jump.xt - me.x) > 60 ? 50 : 6))) {      // it would only hit its head: that way counts as bad for a while, and it looks for another
       const k = g.jump.from.id + '>' + g.jump.to.id; (p.navFail || (p.navFail = new Map())).set(k, 9); p.navR = null; if (this.clock - (this.lidT || -9) < 1) this.bored = 9; this.lidT = this.clock; return;
     }
     if (g.jump) { this._jump = true; this.hold = 0.42; this.jumpHeld = true; p.navAir = true; p.navLand = g.jump.xt; p.navJ = { from: g.jump.from, to: g.jump.to }; this.leap = g.jump.to; this.fromY = Math.max(feet, g.jump.to.y); this.moveX = Math.sign(g.jump.xt - me.x); return; }
@@ -44,8 +44,8 @@ export class SkyBrain extends DummyBrain {
     if (this._jump && mine && (me.x < mine.x0 + 26 || me.x > mine.x1 - 26)) { this._jump = false; this.jumpHeld = false; }
     this.keepOn(me, mine, on, null);
   }
-  /** something solid right above the jump that starts at x and goes toward d? */
-  lid(x, d, feet) { const x0 = Math.min(x, x + d * 34) - 7, x1 = Math.max(x, x + d * 34) + 7; return this.sf.works.solids(null).some((r) => r.x < x1 && r.x + r.w > x0 && r.y + r.h > feet - 108 && r.y < feet - 40); }
+  /** (a wall that stands on the floor does not count: it jumps over that)  something solid in the way of a jump `up` px high that starts at x and goes toward d? */
+  lid(x, d, feet, up) { const x0 = Math.min(x, x + d * 34) - 7, x1 = Math.max(x, x + d * 34) + 7; return this.sf.works.solids(null).some((r) => r.x < x1 && r.x + r.w > x0 && r.y + r.h > feet - 47 - up && r.y + r.h < feet - 2 && r.y < feet - 40); }
   /** who (or where) it goes for: the foe; the highest floor when the void is coming; and when it has got nowhere for a while, some other floor, to try another way round */
   aim(me, foe, dt, nav, feet, on) {
     const near = !foe || foe.dead || (Math.abs(foe.x - me.x) < 80 && Math.abs(foe.y - me.y) < 56), all = nav.nodes(), v = this.sf.voidY; this.bored = near ? 0 : (this.bored || 0) + dt; this.spotT = (this.spotT || 0) - dt;

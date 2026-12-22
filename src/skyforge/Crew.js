@@ -25,7 +25,7 @@ export class Crew {
       },
       onKill(en) { const x = Math.round(en.x), y = Math.round(en.y - en.h / 2); s.sfx.play('enemyDie', { x }); s.spark(x, y, [[255, 255, 255], [255, 226, 96], [200, 80, 60]], 10); },
     };
-    const over = { horde, nav: this.sf.nav, gates: null, big: false };
+    const over = { horde, nav: this.sf.nav, gates: null, big: true };
     const v = new Proxy(s, { get: (t, k) => { if (k in over) return over[k]; const x = t[k]; if (typeof x !== 'function' || k === 'constructor') return x; if (!bound.has(x)) bound.set(x, x.bind(t)); return bound.get(x); }, set: (t, k, x) => { t[k] = x; return true; } });
     horde.s = v; return (this.views[slot] = v);
   }

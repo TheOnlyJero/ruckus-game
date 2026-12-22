@@ -18,13 +18,18 @@ export class SkyNav extends Nav {
   }
   /** the ends of floor a from which a step off lands on floor b */
   sides(a, b) { const l = []; if (b.x0 <= a.x0 - 24 && b.x1 >= a.x0 - 3) l.push(-1); if (b.x1 >= a.x1 + 24 && b.x0 <= a.x1 + 3) l.push(1); return l; }
+  /** a leap across a gap to a floor that is lower (the Horde would just walk off there) */
+  over(e, a, b) {
+    const d = b.x0 >= a.x1 ? 1 : b.x1 <= a.x0 ? -1 : Math.sign(b.x0 + b.x1 - a.x0 - a.x1) || 1, x = d > 0 ? a.x1 - 6 : a.x0 + 6, xt = d > 0 ? Math.max(b.x0 + 12, a.x1 + 12) : Math.min(b.x1 - 12, a.x0 - 12); if (Math.abs(e.x - x) > 5) return { x, proxy: true, jump: null };
+    const v = e.d.jump ?? JUMP, T = (v + Math.sqrt(v * v - 2 * G * (a.y - b.y))) / G, X = Math.max(e.speed * 2.2, 140); return { x, proxy: true, jump: { vy: v, vx: clamp((xt - e.x) / T, -X, X), xt, T, from: a, to: b } };
+  }
   goal(e, t) {
     const r = super.goal(e, t); if (!t || !e.onGround || r.jump) return r;
     const me = this.surf(e.x, e.y), to = this.tsurf(t); if (!me) return r;
     const lim = (x) => clamp(x, me.x0 + 8, me.x1 - 8);
     if (me === to) { const x = lim(t.x); return { x, proxy: Math.abs(x - t.x) > 26, jump: null, same: true }; }
     const ed = e.navR && e.navR.from === me ? e.navR.edge : null; if (!ed) return { x: lim(t.x), proxy: true, jump: null, lost: true };
-    if (ed.a.y - ed.b.y < -3) { const s = this.sides(ed.a, ed.b); if (s.length) { const d = s.includes(Math.sign(r.x - (me.x0 + me.x1) / 2)) ? Math.sign(r.x - (me.x0 + me.x1) / 2) : s[0]; return { x: d < 0 ? me.x0 - 14 : me.x1 + 14, proxy: true, jump: null, drop: true, land: clamp((d < 0 ? me.x0 : me.x1) + d * 16, ed.b.x0 + 9, ed.b.x1 - 9), to: ed.b }; } }
+    if (ed.a.y - ed.b.y < -3) { const s = this.sides(ed.a, ed.b); if (s.length) { const d = s.includes(Math.sign(r.x - (me.x0 + me.x1) / 2)) ? Math.sign(r.x - (me.x0 + me.x1) / 2) : s[0]; return { x: d < 0 ? me.x0 - 14 : me.x1 + 14, proxy: true, jump: null, drop: true, land: clamp((d < 0 ? me.x0 : me.x1) + d * 16, ed.b.x0 + 9, ed.b.x1 - 9), to: ed.b }; } return this.over(e, ed.a, ed.b); }
     return { ...r, x: lim(r.x) };
   }
 }

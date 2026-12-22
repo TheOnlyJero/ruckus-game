@@ -12,5 +12,5 @@ export const STAGES = {
   scorched: { walls: false, look: 'painted', art: 'scorched', floorFrac: 0.12, clouds: true, cloudTint: 0xffa070 },   // pillars, lava and animated fire under a glowing sky. cloudTint: colour the drifting clouds are multiplied by (omit for white)
 };
 // (not in the lobby's map list: only SKYFORGE uses it. floorFrac keeps the islands above the touch buttons)
-STAGES.skyforge = { walls: false, look: 'skyforge', floorFrac: 0.31 };
+STAGES.skyforge = { walls: false, look: 'skyforge', floorFrac: 0.31, big: true };      // (big: the camera follows. How wide it is comes from the map: skyforge/rules.js)
 export const DEFAULT_STAGE = 'chamber';

@@ -27,7 +27,7 @@ export class Works {
     if (p.solid) { o.solid = s.addSolid(r.x, r.y, r.w, r.h); if (p.solid === 'oneway') { const c = o.solid.body.checkCollision; c.down = c.left = c.right = false; } }
     this.list.push(o); if (!quiet) this.changed(); return o;
   }
-  changed() { this.sf.nav.set(surfaces(this.sf.isles, this.list.filter((o) => o.p.solid && !o.broken).map((o) => o.r))); }
+  changed() { this.sf.nav.set(surfaces(this.sf.land.concat(this.list.filter((o) => o.p.solid && !o.broken).map((o) => o.r)))); }
   /** the fight starts: the creatures step out of their pictures */
   start() { const c = this.list.filter((o) => o.p.kind === 'summon'); c.forEach((o) => { o.img.setVisible(false); o.pip.setVisible(false); }); this.sf.crew.enter(c.map((o) => o.r)); }
 
@@ -55,11 +55,11 @@ export class Works {
   warp(f, x, y) { const v = { ...f.body.velocity }; if (f.setPosition) { f.body.reset(x, y); f.setVelocity(v.x, v.y); } else { f.x = x; f.y = y; f.sync(); } }
   bomb(o, x, y) { this.s.addBomb({ owner: this.agent(o.r.owner), x, y, vx: 0, vy: 20, kind: 'throw', fuse: 1.9, facing: 1, item: itemById('bomb') }); this.s.sfx.play('bombSet', { x }); }
   /** how far a straight beam gets from (x, y) before something solid stops it */
-  ray(x, y, d, self) {
-    const W = this.s.arena.w; let end = d > 0 ? W + 40 : -40;
+  ray(x, y, d, self, max) {
+    let end = x + d * max;
     for (const r of this.solids(self)) if (y > r.y && y < r.y + r.h) { const e = d > 0 ? r.x : r.x + r.w; if ((e - x) * d >= 0 && (e - end) * d < 0) end = e; } return end;
   }
-  solids(self) { return this.sf.isles.concat(this.list.filter((o) => o !== self && o.p.solid === 'full' && !o.broken).map((o) => o.r)); }
+  solids(self) { return this.sf.land.concat(this.list.filter((o) => o !== self && o.p.solid === 'full' && !o.broken).map((o) => o.r)); }
   shoot(o, q) { this.shots.push({ o, t: 0, g: 0, ...q, img: this.s.add.image(q.x, q.y, key(q.art)).setDepth(6).setFlipX(q.vx < 0) }); }
 
   // ---------------------------------------------------------------- every frame of the fight
@@ -68,9 +68,9 @@ export class Works {
     for (const o of this.list) { if (o.broken) continue; o.t += dt; const k = KINDS[o.p.kind]; if (k && this.now > 1.2) k.run(o, dt, this); }
     for (const q of this.shots) {
       q.t += dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.img.setPosition(Math.round(q.x), Math.round(q.y));
-      if (q.x < -60 || q.x > s.arena.w + 60 || q.y > s.arena.h + 60 || q.t > 5) { q.dead = true; continue; }
+      if (q.x < -60 || q.x > s.arena.w + 60 || q.y > s.arena.h + 60 || q.t > 2.2) { q.dead = true; continue; }
       const at = { x: q.x - 4, y: q.y - 3, w: 8, h: 6 }, foe = this.bodies(q.o).find((f) => this.isFoe(q.o, f) && f.body.right > at.x && f.body.left < at.x + 8 && f.body.bottom > at.y && f.body.top < at.y + 6);
-      const wall = !foe && (this.sf.isles.some((r) => overlap(at, r)) ? {} : this.list.find((w) => w !== q.o && !w.broken && (w.p.solid === 'full' || (w.hp > 0 && w.r.owner !== q.o.r.owner)) && overlap(at, w.r)));
+      const wall = !foe && (this.sf.land.some((r) => overlap(at, r)) ? {} : this.list.find((w) => w !== q.o && !w.broken && (w.p.solid === 'full' || (w.hp > 0 && w.r.owner !== q.o.r.owner)) && overlap(at, w.r)));
       if (!foe && !wall) continue; q.dead = true;
       if (q.boom) { s.explode({ x: Math.round(q.x), y: Math.round(q.y), owner: this.agent(q.o.r.owner), kind: 'blast', dmg: q.boom, radius: 32 }); s.cameras.main.shake(140, 0.006); }
       else if (foe) this.hurt(q.o, foe, { dmg: q.dmg, mul: q.mul, angle: 0.4, dir: Math.sign(q.vx) || 1 });

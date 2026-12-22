@@ -64,18 +64,27 @@ def stone(a):
 def barricade(a):
     for y in (0, 12, 24): a.block(1, y, 10, 12, WOOD, 9)
     for y in (6, 27): a.rect(0, y, 12, 4, INK); a.rect(1, y + 1, 10, 1, IRON[0]); a.rect(1, y + 2, 10, 1, IRON[2]); a.rect(3, y + 1, 1, 1, WHITE); a.rect(8, y + 1, 1, 1, WHITE)
-def island(w):
+def floater(a):
+    """a stone slab carried by glowing crystals"""
+    a.block(0, 0, 48, 12, STONE, 26)
+    for x in (12, 35): a.rect(x, 2, 1, 8, STONE[4])
+    a.rect(1, 1, 46, 1, BLUE[0]); a.rect(1, 6, 46, 1, STONE[4])
+    for x, h in ((7, 7), (15, 11), (24, 12), (33, 11), (41, 7)): a.poly([(x - 3, 11), (x + 3, 11), (x, 11 + h)], BLUE[2]); a.line([(x - 1, 12), (x - 1, 10 + h // 2)], BLUE[0]); a.line([(x + 1, 12), (x, 9 + h)], BLUE[3])
+def island(w, h=36, home=True):
     def draw(a):
         tile = Image.open(os.path.join(ASSETS, 'world', 'ruins', 'ground.png')).convert('RGBA')
-        depth = lambda x: 11 + int(24 * (1 - (2 * abs(x - w / 2) / w) ** 1.7)) - (x * 7 % 5 > 2) - (x // 6 % 3)
+        depth = lambda x: (11 if h == 36 else 9) + int((h - 12) * (1 - (2 * abs(x - w / 2) / w) ** 1.7)) - (x * 7 % 5 > 2) - (x // 6 % 3)
         for x in range(w):
-            dp = max(9, min(36, depth(x)))
+            dp = max(9, min(h, depth(x)))
             for y in range(dp):
                 r, g, b, al = tile.getpixel((x + 60, min(128, y + 3)))
                 k = 1.5 - 0.5 * y / 36
                 if r + g + b < 40: r, g, b = 26, 10, 34
-                edge = x == 0 or x == w - 1 or y >= dp - 1 or y >= max(9, min(36, depth(max(0, x - 1)))) - 0 or y >= max(9, min(36, depth(min(w - 1, x + 1)))) - 0
+                edge = x == 0 or x == w - 1 or y >= dp - 1 or y >= max(9, min(h, depth(max(0, x - 1)))) or y >= max(9, min(h, depth(min(w - 1, x + 1))))
                 a.im.putpixel((x, y), INK if edge else (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b * k)), 255))
+        if not home:      # a neutral rock: a pale, worn stone top instead of moss
+            for x in range(1, w - 1): a.rect(x, 0, 1, 1, INK); a.rect(x, 1, 1, 1, STONE[0] if x % 11 else STONE[2]); a.rect(x, 2, 1, 2, STONE[1] if x % 11 else STONE[3]); a.rect(x, 4, 1, 1, STONE[3])
+            return
         for x in range(w):      # moss on top, like the golem's shoulders
             drip = 3 + a.r.choice((0, 0, 1, 1, 2, 3)) if x % 2 == 0 else a.last
             a.last = drip
@@ -127,14 +136,14 @@ def bomb_dispenser(a):
     for x in (5, 29): a.rect(x, 9, 1, 1, GOLD[1]); a.rect(x, 24, 1, 1, GOLD[1])
 
 PARTS = {
-    'platforms/wood': (48, 12, wood), 'platforms/stone': (48, 12, stone), 'platforms/barricade': (12, 36, barricade), 'platforms/island': (96, 36, island(96)), 'platforms/island_small': (72, 36, island(72)),
+    'platforms/wood': (48, 12, wood), 'platforms/stone': (48, 12, stone), 'platforms/barricade': (12, 36, barricade), 'platforms/island': (96, 36, island(96)), 'platforms/rock_96': (96, 36, island(96, 36, False)), 'platforms/rock_72': (72, 36, island(72, 36, False)), 'platforms/rock_48': (48, 24, island(48, 24, False)), 'platforms/floater': (48, 24, floater),
     'traps/spring': (24, 12, spring), 'traps/spikes': (24, 12, spikes), 'traps/bumper': (24, 24, bumper),
     'turrets/dart': (24, 24, dart), 'turrets/cannon': (48, 36, cannon), 'turrets/laser': (24, 36, laser), 'turrets/dart_shot': (13, 5, dart_shot), 'turrets/cannon_ball': (11, 11, cannon_ball),
     'portals/portal_in': (24, 48, portal(BLUE)), 'portals/portal_out': (24, 48, portal(FIRE)),
     'gadgets/fan': (24, 24, fan), 'gadgets/vortex': (48, 48, vortex), 'gadgets/bomb_dispenser': (36, 36, bomb_dispenser),
 }
 SUMMON_ICONS = {'airplane': ('plane', 40, 31), 'spider': ('spider_s', 62, 54), 'goblin': ('goblin', 32, 32), 'guardian': ('golem', 173, 152)}
-ICON_OF = {'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
+ICON_OF = {'floater': 'platforms/floater', 'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
            'portal': 'portals/portal_in', 'portal_out': 'portals/portal_out', 'fan': 'gadgets/fan', 'vortex': 'gadgets/vortex', 'bombs': 'gadgets/bomb_dispenser'}
 
 # --- UI (the lobby's violet panels) ---
@@ -161,6 +170,9 @@ def cross(a):
     for w, col in ((6, INK), (3, WHITE)): a.line([(9, 8), (22, 21)], col, w); a.line([(22, 8), (9, 21)], col, w)
 def turn(a): a.d.arc([7, 6, 24, 23], 300, 220, fill=WHITE, width=3); a.d.polygon([(17, 2), (26, 8), (17, 13)], fill=WHITE)
 def arrow(a): a.d.polygon([(11, 6), (22, 15), (11, 24)], fill=WHITE)
+def lens(a):
+    for wd, col in ((7, INK), (3, WHITE)): a.line([(18, 17), (24, 23)], col, wd)
+    a.d.ellipse([6, 5, 21, 20], fill=INK); a.d.ellipse([7, 6, 20, 19], fill=WHITE); a.d.ellipse([10, 9, 17, 16], fill=BLUE[2])
 def bet(plus):
     def draw(a):
         a.rect(0, 0, 30, 24, INK); T = MOSS if plus else RED; a.rect(1, 1, 28, 20, T[2]); a.rect(1, 1, 28, 1, T[0]); a.rect(1, 21, 28, 2, T[3]); a.rect(9, 10, 12, 3, WHITE)
@@ -172,7 +184,7 @@ def slot(on):
     return draw
 UI = {}
 for n, T in RARITIES.items(): UI[f'ui/rarity_{n}'] = (9, 9, gem(T)); UI[f'ui/card_{n}'] = (64, 80, card(T))
-UI.update({'ui/preview_ok': (12, 12, ghost(MOSS)), 'ui/preview_bad': (12, 12, ghost(RED)), 'ui/confirm': (32, 32, button(MOSS, tick)), 'ui/invalid': (32, 32, button(RED, cross)), 'ui/rotate': (32, 32, button(BLUE, turn)), 'ui/more': (32, 32, button(PURP, arrow)),
+UI.update({'ui/preview_ok': (12, 12, ghost(MOSS)), 'ui/preview_bad': (12, 12, ghost(RED)), 'ui/confirm': (32, 32, button(MOSS, tick)), 'ui/invalid': (32, 32, button(RED, cross)), 'ui/rotate': (32, 32, button(BLUE, turn)), 'ui/more': (32, 32, button(PURP, arrow)), 'ui/map': (32, 32, button(PURP, lens)),
            'ui/slot': (32, 32, slot(False)), 'ui/slot_selected': (32, 32, slot(True)), 'ui/bet_plus': (30, 24, bet(True)), 'ui/bet_minus': (30, 24, bet(False)), 'ui/bet_chip': (11, 11, chip)})
 
 def mode_big(a):
@@ -231,7 +243,7 @@ for folder in FOLDERS:
     for n, i in enumerate(ims): sheet.paste(i, ((n % cols) * cw + (cw - i.width) // 2, (n // cols) * ch + ch - i.height))
     sheet.save(os.path.join(ROOT, 'sheets', folder + '.png'))
     for f, i in zip(files, ims):
-        s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'floating island' if s.startswith('island') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
+        s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'a player\'s island' if s.startswith('island') else 'neutral rock' if s.startswith('rock_') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
         rows.append(f'| `{folder}/{f}` | {i.width}x{i.height} | {use} |')
 open(os.path.join(ROOT, 'README.md'), 'w').write(
     '# SKYFORGE art (placeholders to draw over)\n\nDraw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.\n\n'

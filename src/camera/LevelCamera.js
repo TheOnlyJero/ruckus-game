@@ -24,6 +24,8 @@ export class LevelCamera {
     this.s = scene; this.mode = mode; this.cam = scene.cameras.main; this.view = scene.view; this.world = scene.arena;
     this.floor = floorOnScreen(this.view, this.world);
     this.z = 1; this.cx = this.world.w / 2; this.cy = this.world.h - this.view.h / 2; this.lead = 0; this.anchor = null; this.punch = null; this.first = true;
+    this.minZoom = CAM.minZoom; this.group = null;      // (a mode may let 'group' zoom out further, and say who it looks at: a function that returns fighters)
+    this.direct = null;      // a mode takes the camera: { all: true } = the whole level, { x } = this place
   }
   /** what is on screen now, in world pixels */
   get rect() { const w = this.view.w / this.z, h = this.view.h / this.z; return { x: this.cx - w / 2, y: this.cy - h / 2, w, h }; }
@@ -38,7 +40,8 @@ export class LevelCamera {
     return all.filter((f) => f.stocks > 0 && !f.dead).sort((a, b) => Math.abs(a.x - this.cx) - Math.abs(b.x - this.cx))[0] || me;
   }
   want(dt) {
-    const V = this.view, W = this.world.w;
+    const V = this.view, W = this.world.w, D = this.direct;
+    if (D) return D.all ? { x: W / 2, z: Math.min(1, V.w / W) } : { x: D.x, z: 1 };
     if (this.mode === 'follow') {
       const f = this.subject(); if (!f || f.dead) return { x: this.cx, z: 1 };                    // (knocked out: it waits there until he is back)
       const vx = f.puppet ? f.vx : f.body.velocity.x;
@@ -46,18 +49,19 @@ export class LevelCamera {
       return { x: f.x + this.lead, z: 1 };
     }
     if (this.mode === 'group') {
-      const l = this.s.fighters.filter((f) => !f.dead); if (!l.length) return { x: this.cx, z: this.z };
-      const a = Math.min(...l.map((f) => f.x)), b = Math.max(...l.map((f) => f.x)), need = b - a + 2 * CAM.groupPad, max = V.w / CAM.minZoom;
+      const l = (this.group ? this.group() : this.s.fighters).filter((f) => !f.dead); if (!l.length) return { x: this.cx, z: this.z };
+      const a = Math.min(...l.map((f) => f.x)), b = Math.max(...l.map((f) => f.x)), need = b - a + 2 * CAM.groupPad, max = V.w / this.minZoom;
       if (need <= max) { this.anchor = null; return { x: (a + b) / 2, z: Math.min(1, V.w / need) }; }
       if (!this.anchor || this.anchor.dead) this.anchor = l.slice().sort((p, q) => Math.abs(p.body.velocity.x) - Math.abs(q.body.velocity.x))[0];      // too far apart: stay with the one who is not running off
       const dir = this.anchor.x > (a + b) / 2 ? -1 : 1;                                           // (he stands near the far edge, so the view reaches toward the other one)
-      return { x: this.anchor.x + dir * (max / 2 - CAM.groupPad), z: CAM.minZoom };
+      return { x: this.anchor.x + dir * (max / 2 - CAM.groupPad), z: this.minZoom };
     }
     return { x: W / 2, z: 1 };
   }
   update(dt) {
     const V = this.view, W = this.world.w, H = this.world.h, t = this.want(dt); let y = null, k = CAM.follow, kz = CAM.zoomSpeed;
     if (this.punch) { const p = this.punch; p.t -= dt; if (p.t <= 0) this.punch = null; else { t.x = p.x; y = p.y; t.z = CAM.punchZoom; k = 11; kz = 11; } }
+    if (this.direct && this.direct.all) { k = kz = 8; }
     if (this.first) { this.first = false; k = kz = 1e9; }
     this.z += (t.z - this.z) * Math.min(1, dt * kz); if (Math.abs(this.z - t.z) < 0.002) this.z = t.z;
     const hw = V.w / this.z / 2, hh = V.h / this.z / 2;

@@ -16,7 +16,7 @@ import { Horde } from '../horde/Horde.js';
 import { Skyforge } from '../skyforge/Skyforge.js';
 import { preloadSkyforge, buildSky } from '../skyforge/stage.js';
 import { matchState, makeFighters } from '../skyforge/state.js';
-import { islands } from '../skyforge/rules.js';
+import { placeMap } from '../skyforge/rules.js';
 import { HordeView } from '../horde/HordeNet.js';
 import { AnimFx, preloadAnimFx } from '../fx/AnimFx.js';
 import { ENEMY_SHEETS, EYE_FX } from '../horde/enemies.js';
@@ -89,7 +89,7 @@ export class GameScene extends Phaser.Scene {
     this.skyforge = null;
     const hzBot = !this.netSession && /^horde/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : sky ? 'skyforge' : hzBot ? 'ruins' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
     this.view = { w: this.scale.width, h: this.scale.height }; this.big = !!st.big; setupLayers(this);
-    const { w: W, h: H } = this.big ? worldSize(this.view, !!this.netSession) : this.view;
+    const skyMap = sky ? matchState(this.game, this.view).map : null, { w: W, h: H } = sky ? { w: skyMap.w, h: this.view.h } : this.big ? worldSize(this.view, !!this.netSession) : this.view;
     const gy = H - (st.floorH || (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H));    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
     this.sfx = this.game.sfx || (this.game.sfx = new Sfx()); this.sfx.width = W; this.sfx.ear = null; this.events.once('shutdown', () => { this.sfx.ear = null; });      // sound, made once and kept across rebuilds (like the touch controls)
@@ -102,7 +102,7 @@ export class GameScene extends Phaser.Scene {
 
     let isles = null;
     if (st.look === 'skyforge') {
-      isles = islands(W, H, gy, matchState(this.game, this.view).n); buildSky(this, W, H, gy, isles);
+      isles = placeMap(skyMap, gy); buildSky(this, W, H, gy, isles);
     } else if (st.look === 'painted') {
       // the whole stage is drawn by code at exactly the screen's size: no mirroring, nothing extra to see. The ground is part
       // of the picture (no ground line); the floor itself is just an invisible solid.
@@ -160,7 +160,7 @@ export class GameScene extends Phaser.Scene {
     this.brain = sky || this.two || this.isHorde || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
     this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
-    if (sky) { this.botRoll = null; this.fighters = makeFighters(this, this.game.sf, isles, this.standY, gy); }
+    if (sky) { this.botRoll = null; this.fighters = makeFighters(this, this.game.sf, isles.isles, this.standY, gy); }
     else if (lo) {
       const n = lo.players.length;
       this.fighters = lo.players.map((pl, i) => { const x = Math.round(this.big ? W / 2 + (i - (n - 1) / 2) * 96 : W * (i + 1) / (n + 1)); return new Fighter(this, x, this.standY, { name: 'P' + (i + 1), colors: SKINS[pl.skin], facing: x < W / 2 ? 1 : -1, character: pl.character, hat: hatById(pl.hat), item: itemById(pl.item), traits: cleanTraits(pl.traits) }); });
@@ -191,7 +191,7 @@ export class GameScene extends Phaser.Scene {
     }
     for (const [k, e] of Object.entries(EXPLOSIONS)) if (!this.anims.exists('boom_' + k)) this.anims.create({ key: 'boom_' + k, frames: this.anims.generateFrameNumbers('boom_' + k, { start: 0, end: e.frames - 1 }), frameRate: e.fps, repeat: 0 });
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
-    this.gates = this.big ? new Gates(this) : null; this.meIx = this.netSession ? Math.max(0, this.netSession.me || 0) : 0;
+    this.gates = this.big && !sky ? new Gates(this) : null; this.meIx = this.netSession ? Math.max(0, this.netSession.me || 0) : 0;
     this.camera = new LevelCamera(this, !this.big ? 'fixed' : this.two ? 'group' : 'follow'); this.camera.update(1 / 60);
     this.match = new Match(this, this.fighters, { client: this.guest });
     this.afx = new AnimFx(this);                                          // the sprite-sheet effects (parry ring, daze stars, glints, warnings...)
@@ -313,6 +313,7 @@ export class GameScene extends Phaser.Scene {
    * Used for hits that send someone flying and for every K.O. (src/net/NetSession.js sends it to the guests too). `kind` picks the style (see IMPACT_KINDS):
    *   heavy = black + white lines (a launch)   crit = INVERTED white + black lines (diamond sword crit)   mega = a huge launch: 2 frames + shock rings
    *   ko = a K.O.: burst + ring at the blast point   final = the K.O. that ends the match: black, then inverted, then red with shattered cracks
+   * It is drawn on the HUD layer, in SCREEN pixels (under the numbers), so it always covers the whole screen, however far the camera has zoomed out or moved.
    * Respects the FLASHES setting: off = none, low = shorter, no white (inverted) frames.
    */
   impactFrame(x, y, dir = 1, kind = 'heavy') {
@@ -324,17 +325,18 @@ export class GameScene extends Phaser.Scene {
     let stages = K.stages; if (lv < 1) stages = stages.filter((s) => s.bg !== 0xffffff).map((s) => ({ ...s, ms: s.ms * 0.7 }));
     if (!stages.length) stages = IMPACT_KINDS.heavy.stages;
     this.impactOn = true; let objs = [], timer = 0;
-    const Q = this.camera.rect, W = Q.w + 200, H = Q.h + 200, X0 = Q.x - 100, Y0 = Q.y - 100, R = Math.hypot(W, H), rnd = (a, b) => a + Math.random() * (b - a);
+    const Q = this.camera.rect, Z = this.camera.z, W = this.scale.width + 40, H = this.scale.height + 40, X0 = -20, Y0 = -20, R = Math.hypot(W, H), rnd = (a, b) => a + Math.random() * (b - a);
+    x = Math.round((x - Q.x) * Z); y = Math.round((y - Q.y) * Z);                // from here on: screen pixels
     const clear = () => { objs.forEach((o) => o.destroy()); objs = []; };
     this.impactKill = () => { clearTimeout(timer); clear(); this.impactOn = false; };
     const draw = (S) => {
       const add = (o) => { objs.push(o); return o; }, ink = S.fg;
-      add(this.add.rectangle(X0, Y0, W, H, S.bg, 1).setOrigin(0, 0).setDepth(150));
-      for (const f of this.fighters) { if (f.dead || !f.visible) continue; add(this.add.image(f.x, f.y, f.texKey).setFlipX(f.flipX).setDepth(155).setTintFill(S.sil)); }
-      const g = add(this.add.graphics().setDepth(160)); g.fillStyle(ink, 1);
+      add(this.uiAdd.rectangle(X0, Y0, W, H, S.bg, 1).setOrigin(0, 0).setDepth(40));
+      for (const f of this.fighters) { if (f.dead || !f.visible) continue; add(this.uiAdd.image((f.x - Q.x) * Z, (f.y - Q.y) * Z, f.texKey).setScale(Z).setFlipX(f.flipX).setDepth(45).setTintFill(S.sil)); }
+      const g = add(this.uiAdd.graphics().setDepth(50)); g.fillStyle(ink, 1);
       const spike = (a, r0, r1, w) => { const c = Math.cos(a), s = Math.sin(a); g.fillTriangle(x + c * r0 - s * w, y + s * r0 + c * w, x + c * r0 + s * w, y + s * r0 - c * w, x + c * r1, y + s * r1); };
       const base = dir > 0 ? 0 : Math.PI;
-      for (let i = 0; i < S.lines; i++) { const along = Math.random() < S.along; const a = along ? base + rnd(-0.5, 0.5) : rnd(0, Math.PI * 2); spike(a, rnd(14, 60), rnd(R * 0.25, R * (along ? 0.9 : 0.5)), rnd(1, along ? 5 : 3)); }
+      for (let i = 0; i < S.lines; i++) { const along = Math.random() < S.along; const a = along ? base + rnd(-0.5, 0.5) : rnd(0, Math.PI * 2); spike(a, rnd(14, 60), rnd(R * 0.35, R * (along ? 1.1 : 1)), rnd(1, along ? 5 : 3)); }
       for (let i = 0; i < 26; i++) spike(rnd(0, Math.PI * 2), rnd(6, 20), rnd(40, 120), rnd(1, 3));
       if (S.cross) { g.fillRect(X0, Math.round(y) - 1, W, 3); g.fillRect(Math.round(x) - 1, Y0, 3, H); }
       g.fillCircle(x, y, S.core); for (let i = 0; i < 14; i++) spike(rnd(0, Math.PI * 2), 18, rnd(36, 70), rnd(2, 5));

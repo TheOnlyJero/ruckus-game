@@ -1,24 +1,41 @@
-/** SKYFORGE: islands, the build grid and placement. Pure (no Phaser): tools/skyforge/check_rules.mjs tests it, and an online host can re-check a guest's placement with it. */
-import { CELL } from './parts.js';
+/** SKYFORGE: the map, the build grid and placement. Pure (no Phaser): tools/skyforge/check_rules.mjs tests it, and an online host can re-check a guest's placement with it. */
+import { CELL, partById } from './parts.js';
 
-export const TIME = { draft: 25, reveal: 4.5, grab: 5, build: 60, buildTwo: 45, clash: 40, score: 4.5 };      // seconds. clash = until the void starts to rise
+export const TIME = { show: 2.6, draft: 25, reveal: 4.5, grab: 5, build: 60, buildTwo: 45, clash: 45, outro: 2.6, score: 4.5 };      // seconds. show / outro = the whole map at the start and the end of a round; clash = until the void starts to rise
 export const TARGET = 5;           // points that win the match
-const ISLAND_H = 36, SPAWN_W = 24, SPAWN_H = 60, SPAN = 440;
+export const HOME_W = 96, GAP = 504, MARGIN = 192;      // an island, the open air between two of them, and outside the last ones
+const ISLAND_H = 36, SPAWN_W = 24, SPAWN_H = 60;
 
-/** the floating islands for 2 to 4 players, in player order. gy = the top of the two low ones. There is open air on both outer sides; every gap is a whole number of cells */
-export function islands(w, h, gy, n) {
-  const iw = n > 2 ? 72 : 96, x0 = Math.round((w - Math.min(SPAN + (n > 2 ? 40 : 0), w - 24)) / 2), at = (x, y) => ({ x, y, w: iw, h: ISLAND_H });
-  const gap = Math.floor((w - 2 * x0 - 2 * iw) / CELL) * CELL, left = at(x0, gy), right = at(x0 + iw + gap, gy), cell = (v) => x0 + iw + Math.round((v - x0 - iw) / CELL) * CELL, mid = x0 + iw + gap / 2;
-  if (n === 2) return [left, right];
-  if (n === 3) return [left, right, at(cell(mid - iw / 2), gy - 72)];
-  return [left, right, at(cell(mid - 24 - iw), gy - 72), at(cell(mid + 24), gy - 72)];
-}
+/**
+ * What floats between two neighbours: neutral rocks nobody owns. [distance from the left island, height (negative = higher), width]. Every pattern is its own mirror image, so both sides have the same way to go.
+ * A new pattern = a new line. Widths: 48, 72 or 96 (the rock pictures), everything in whole cells.
+ */
+export const PATTERNS = [
+  (d) => [[216, d, 72]],
+  (d) => [[204, Math.abs(d), 96]],
+  (d) => [[156, d, 48], [300, d, 48]],
+  () => [[216, 24, 72], [144, -48, 48], [312, -48, 48]],
+  () => [[168, 0, 48], [228, -60, 48], [288, 0, 48]],
+  () => [[156, 24, 48], [216, -36, 72], [300, 24, 48]],
+];
+const pick = (l, rng) => l[Math.floor(rng() * l.length)];
 
-/** the build grid: CELL px squares lined up with the islands (so a plank can touch one with no gap) */
-export function grid(w, h, gy, isles) {
-  const ox = (isles[0].x + isles[0].w) % CELL, oy = gy % CELL;
-  return { ox, oy, x1: ox + Math.floor((w - ox) / CELL) * CELL, y0: oy + Math.ceil((36 - oy) / CELL) * CELL, y1: gy + 36 };
+/** a new map for n players: { w, isles, rocks }, isles in player order. All islands are the same size and height with the same gap; who gets which one is random (`pair` = players 1 and 2 are neighbours, for two on one screen). y is relative to the floor line */
+export function makeMap(n, pair = false, rng = Math.random) {
+  const step = HOME_W + GAP, seats = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [seats[i], seats[j]] = [seats[j], seats[i]]; }
+  if (pair && Math.abs(seats[0] - seats[1]) > 1) { const want = seats[0] > 0 ? seats[0] - 1 : 1, k = seats.indexOf(want); [seats[1], seats[k]] = [seats[k], seats[1]]; }
+  const gaps = Array(n - 1).fill(null).map(() => pick(PATTERNS, rng)(pick([-24, -12, 0, 12, 24], rng))); gaps.forEach((_, i) => { gaps[i] = gaps[Math.min(i, n - 2 - i)]; });      // (the whole map is its own mirror image too)
+  return {
+    w: 2 * MARGIN + n * HOME_W + (n - 1) * GAP, isles: seats.map((s) => ({ x: MARGIN + s * step, y: 0, w: HOME_W, h: ISLAND_H })),
+    rocks: gaps.flatMap((g, i) => g.map(([d, y, w]) => ({ x: MARGIN + HOME_W + i * step + d, y, w, h: w > 48 ? 36 : 24 }))),
+  };
 }
+/** the map of a match at its floor line */
+export const placeMap = (m, gy) => ({ isles: m.isles.map((i) => ({ ...i, y: i.y + gy })), rocks: m.rocks.map((i) => ({ ...i, y: i.y + gy })) });
+
+/** the build grid: CELL px squares lined up with the islands (every x of the map is a whole number of cells) */
+export const grid = (w, gy) => { const oy = gy % CELL; return { ox: 0, oy, x1: w, y0: oy + Math.ceil((36 - oy) / CELL) * CELL, y1: gy + 48 }; };
 
 export const sizeOf = (p, rot = 0) => { const [a, b] = p.cells; return p.turn === 'turn' && rot % 2 ? { w: b * CELL, h: a * CELL } : { w: a * CELL, h: b * CELL }; };
 /** the next rotation of a part (d = +1 / -1) */
@@ -27,13 +44,19 @@ export const turned = (p, rot, d) => (p.turn === 'turn' ? (rot + d + 4) % 4 : p.
 export const pointing = (p, rot) => (p.turn === 'flip' ? [rot ? -1 : 1, 0] : [[0, -1], [1, 0], [0, 1], [-1, 0]][rot % 4]);
 
 /** everything one can stand on: { id, x0, x1, y }. Tops at the same height that touch are one surface. solids = [{ x, y, w }] */
-export function surfaces(isles, solids) {
-  const l = isles.concat(solids).map((r) => ({ x0: r.x, x1: r.x + r.w, y: r.y })).sort((a, b) => a.y - b.y || a.x0 - b.x0), out = [];
+export function surfaces(solids) {
+  const l = solids.map((r) => ({ x0: r.x, x1: r.x + r.w, y: r.y })).sort((a, b) => a.y - b.y || a.x0 - b.x0), out = [];
   for (const s of l) { const p = out[out.length - 1]; if (p && p.y === s.y && s.x0 <= p.x1 + 1) p.x1 = Math.max(p.x1, s.x1); else out.push({ ...s }); }
   return out.map((s, id) => ({ id, ...s }));
 }
 
-/** the rect of a part whose middle is nearest to (x, y). A part that needs a floor drops onto the nearest one below the point */
+/** W = { isles, rocks, placed }: what is on the map. What belongs to a player (his island and his solid parts), and what belongs to the others */
+const solid = (q) => !!partById(q.id).solid;
+export const mine = (W, who) => [W.isles[who], ...W.placed.filter((q) => q.owner === who && solid(q))];
+export const theirs = (W, who) => [...W.isles.filter((_, i) => i !== who), ...W.placed.filter((q) => q.owner !== who && solid(q))];
+export const myFloors = (W, who) => surfaces(mine(W, who));
+
+/** the rect of a part whose middle is nearest to (x, y). A part that needs a floor drops onto the nearest of the given floors below the point */
 export function snap(g, p, x, y, rot = 0, floors = []) {
   const s = sizeOf(p, rot), to = (v, o, lo, hi) => Math.max(lo, Math.min(hi, o + Math.round((v - o) / CELL) * CELL));
   const r = { x: to(x - s.w / 2, g.ox, g.ox, g.x1 - s.w), y: to(y - s.h / 2, g.oy, g.y0, g.y1 - s.h), w: s.w, h: s.h };
@@ -45,14 +68,27 @@ export function snap(g, p, x, y, rot = 0, floors = []) {
 }
 
 export const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** they share a piece of an edge (a corner is not enough). The ragged underside of an island does not count: its side is as high as two cells */
+export function touching(a, b) {
+  const bh = b.h === ISLAND_H && !b.id ? 24 : b.h, side = (a.x + a.w === b.x || b.x + b.w === a.x) && a.y < b.y + bh && a.y + a.h > b.y, stack = (a.y + a.h === b.y || (b.id && b.y + bh === a.y)) && a.x < b.x + b.w && a.x + a.w > b.x;
+  return side || stack;
+}
 /** the room over an island's middle where its owner appears */
 export const spawnBox = (i) => ({ x: i.x + i.w / 2 - SPAWN_W / 2, y: i.y - SPAWN_H, w: SPAWN_W, h: SPAWN_H });
 
-/** may part p be built at r? Inside the area, not in an island or another part, not on a spawn (creatures walk off, so they may), and on a floor if it needs one */
-export function canPlace(g, p, r, isles, placed, floors = []) {
-  if (r.x < g.ox || r.x + r.w > g.x1 || r.y < Math.min(g.y0, p.floor ? 12 : 1e9) || r.y + r.h > g.y1) return false;
-  if (isles.some((i) => overlap(r, i) || (p.kind !== 'summon' && overlap(r, spawnBox(i))))) return false;
-  if (placed.some((q) => overlap(r, q))) return false;
-  const c = r.x + r.w / 2;
-  return !p.floor || floors.some((f) => f.y === r.y + r.h && c > f.x0 + 3 && c < f.x1 - 3);
+/**
+ * Why player `who` may not build p at r: a short text for the screen, or null = he may.
+ * The main rule: everything must be ATTACHED to what is his: it touches his own island or one of his own solid parts, and creatures stand on his own floor. Only a `free` part (the floating platform) can hang in the air.
+ * Nothing goes on the others' islands or parts; only a solid part may meet them, so a bridge can arrive.
+ */
+export function whyNot(g, p, r, W, who) {
+  if (r.x < g.ox || r.x + r.w > g.x1 || r.y < Math.min(g.y0, p.floor ? 12 : 1e9) || r.y + r.h > g.y1) return 'TOO FAR OUT';
+  if ([...W.isles, ...W.rocks, ...W.placed].some((i) => overlap(r, i))) return 'SOMETHING IS IN THE WAY';
+  if (p.kind !== 'summon' && W.isles.some((i) => overlap(r, spawnBox(i)))) return 'KEEP THE START FREE';
+  if (p.floor) { const c = r.x + r.w / 2; return mine(W, who).some((m) => m.y === r.y + r.h && c > m.x + 3 && c < m.x + m.w - 3) ? null : 'PUT IT ON YOUR OWN FLOOR'; }
+  const foe = theirs(W, who).some((m) => touching(r, m));
+  if (p.free) return foe ? 'TOO CLOSE TO A RIVAL' : null;
+  if (!mine(W, who).some((m) => touching(r, m))) return 'ATTACH IT TO YOUR OWN PARTS';
+  return foe && !p.solid ? 'NOT ON A RIVAL' : null;
 }
+export const canPlace = (g, p, r, W, who) => whyNot(g, p, r, W, who) === null;

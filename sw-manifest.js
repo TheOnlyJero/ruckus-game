@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "5a9213008d",
+ "version": "86b8d85693",
  "files": [
   "index.html",
   "style.css",
@@ -204,6 +204,7 @@ self.PRECACHE = {
   "assets/skyforge/icons/cannon.png",
   "assets/skyforge/icons/dart.png",
   "assets/skyforge/icons/fan.png",
+  "assets/skyforge/icons/floater.png",
   "assets/skyforge/icons/goblin.png",
   "assets/skyforge/icons/guardian.png",
   "assets/skyforge/icons/laser.png",
@@ -216,8 +217,11 @@ self.PRECACHE = {
   "assets/skyforge/icons/vortex.png",
   "assets/skyforge/icons/wood.png",
   "assets/skyforge/platforms/barricade.png",
+  "assets/skyforge/platforms/floater.png",
   "assets/skyforge/platforms/island.png",
-  "assets/skyforge/platforms/island_small.png",
+  "assets/skyforge/platforms/rock_48.png",
+  "assets/skyforge/platforms/rock_72.png",
+  "assets/skyforge/platforms/rock_96.png",
   "assets/skyforge/platforms/stone.png",
   "assets/skyforge/platforms/wood.png",
   "assets/skyforge/portals/portal_in.png",
@@ -247,6 +251,7 @@ self.PRECACHE = {
   "assets/skyforge/ui/card_uncommon.png",
   "assets/skyforge/ui/confirm.png",
   "assets/skyforge/ui/invalid.png",
+  "assets/skyforge/ui/map.png",
   "assets/skyforge/ui/more.png",
   "assets/skyforge/ui/preview_bad.png",
   "assets/skyforge/ui/preview_ok.png",

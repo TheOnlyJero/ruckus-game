@@ -2,19 +2,31 @@
 import { PARTS, RARITY, iconOf } from './parts.js';
 
 export const key = (a) => 'sf_' + a;
-const UI = ['slot', 'slot_selected', 'confirm', 'invalid', 'rotate', 'more', 'preview_ok', 'preview_bad', 'bet_plus', 'bet_minus', 'bet_chip', ...Object.keys(RARITY).flatMap((r) => ['rarity_' + r, 'card_' + r])];
+const UI = ['slot', 'slot_selected', 'confirm', 'invalid', 'rotate', 'more', 'map', 'preview_ok', 'preview_bad', 'bet_plus', 'bet_minus', 'bet_chip', ...Object.keys(RARITY).flatMap((r) => ['rarity_' + r, 'card_' + r])];
 
 export function preloadSkyforge(scene) {
   const load = (a) => { if (!scene.textures.exists(key(a))) scene.load.image(key(a), `assets/skyforge/${a}.png`); };
   for (const p of PARTS) { if (p.art) load(p.art); load(iconOf(p)); }
-  ['platforms/island', 'platforms/island_small', 'turrets/dart_shot', 'turrets/cannon_ball'].forEach(load); UI.forEach((n) => load('ui/' + n));
+  ['platforms/island', 'platforms/rock_48', 'platforms/rock_72', 'platforms/rock_96', 'turrets/dart_shot', 'turrets/cannon_ball'].forEach(load); UI.forEach((n) => load('ui/' + n));
 }
 
-const SKY_H = 189, HAZE = [0x84507a, 0x70436d, 0x5b355f, 0x462850, 0x321c40, 0x201230];      // under the clouds the haze gets darker and darker: the void
-export function buildSky(scene, W, H, gy, isles) {
-  const E = 900, top = Math.min(20, gy - 170), add = (o, d) => o.setOrigin(0, 0).setDepth(d);
-  add(scene.add.rectangle(-E, top - 900, W + 2 * E, 900, 0x1c1131), -30); add(scene.add.tileSprite(-E, top, W + 2 * E, SKY_H, 'rn_sky'), -29); scene.add.image(Math.round(W * 0.5), top + 46, 'rn_moon').setDepth(-28);
-  const y0 = top + SKY_H, step = Math.max(8, Math.ceil((H + 20 - y0) / HAZE.length));
-  HAZE.forEach((c, i) => add(scene.add.rectangle(-E, y0 + i * step, W + 2 * E, i === HAZE.length - 1 ? 900 : step, c), -27));
-  for (const i of isles) { scene.add.image(i.x, i.y, key(i.w > 72 ? 'platforms/island' : 'platforms/island_small')).setOrigin(0, 0).setDepth(-5); scene.addSolid(i.x, i.y, i.w, 22); }
+const SKY_H = 189, E = 1600, DEEP = 0x935884;      // DEEP: the colour the sky picture ends on. It simply goes on, all the way down
+/** faint wisps in tones the clouds already have, so the haze under the clouds is not one flat sheet. Thinner and thinner further down */
+function wisps(scene) {
+  const k = 'sf_wisps', W = 672, H = 240; if (scene.textures.exists(k)) return k;
+  const t = scene.textures.createCanvas(k, W, H), c = t.getContext(); let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = '#935884'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 46; i++) {
+    const y = Math.floor(6 + (H - 30) * r() ** 1.5), x = Math.floor(r() * W), w = 30 + Math.floor(r() * 80), rows = 2 + Math.floor(r() * 4); c.fillStyle = r() < 0.55 ? '#9b608b' : '#8b517d';
+    for (let q = 0; q < rows; q++) { const a = Math.floor(w * (0.1 + 0.16 * Math.abs(q - rows / 2) + 0.12 * r())), l = w - 2 * a; for (const o of [0, -W]) c.fillRect(x + a + o, y + q, l, 1); }
+  }
+  t.refresh(); return k;
+}
+/** the sky, the islands and the neutral rocks. The sky moves less than the ground when the camera scrolls (like the Ruins) */
+export function buildSky(scene, W, H, gy, map) {
+  const top = Math.min(20, gy - 170), far = (o, d, f) => o.setOrigin(0, 0).setDepth(d).setScrollFactor(f, 1);
+  far(scene.add.rectangle(-E, top - 2400, W + 2 * E, 2400, 0x1c1131), -30, 1); far(scene.add.rectangle(-E, top + SKY_H - 1, W + 2 * E, 3000, DEEP), -30, 1);
+  far(scene.add.tileSprite(-E, top, W + 2 * E, SKY_H, 'rn_sky'), -29, 0.12); far(scene.add.tileSprite(-E, top + SKY_H, W + 2 * E, 240, wisps(scene)), -29, 0.3); scene.add.image(Math.round(scene.view.w / 2), top + 46, 'rn_moon').setDepth(-28).setScrollFactor(0.03, 1);
+  const land = (l, art) => l.forEach((i) => { scene.add.image(i.x, i.y, key(art(i))).setOrigin(0, 0).setDepth(-5); scene.addSolid(i.x, i.y, i.w, i.h > 24 ? 22 : 14); });
+  land(map.isles, () => 'platforms/island'); land(map.rocks, (i) => 'platforms/rock_' + i.w);
 }
