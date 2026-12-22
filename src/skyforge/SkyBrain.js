@@ -3,6 +3,7 @@ import { DummyBrain, BotBrain, InsaneBrain } from '../ai/Brain.js';
 import { SKILL, prey, danger } from './senses.js';
 
 const LEVEL = { easy: 0.2, normal: 0.5, hard: 0.85 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const GIVE_UP = 14, ANYBODY = { speed: 75, d: { jump: 430 }, maxGap: SKILL.insane.gap, stretch: 1.35 };      // seconds (plus up to 5) without a way to anybody; the best jumper there is
 
 /** A bot that knows about the void: the usual fighting brain when somebody is in reach, the path finder (SkyNav) to get to him, and a way back when it has been knocked off. */
 export class SkyBrain extends DummyBrain {
@@ -17,6 +18,7 @@ export class SkyBrain extends DummyBrain {
     p.x = me.x; p.y = feet; p.t = this.clock; p.onGround = on; if (me.locked || me.dead) return;
     if (me.stun > 0) { p.navAir = false; this.core.think(me, foe, dt, { ...a, gy: 1e5 }); this.guardHeld = this.core.guardHeld; this.core._jump = this.core._hit = this.core._special = false; return; }
     if (this.seen.size > 60) this.seen.clear();
+    if (this.hopeless(me, dt, nav, feet, on)) { this.jumpOff(me, nav, feet, on); return; }
     const bad = danger(me, this.sf, this.skill, this.seen, this.clock); if (bad && this.dodge(me, bad, on, nav, feet)) return;
     const tired = this.tired || (this.tired = new Map()); for (const [k, t] of tired) if (t < this.clock) tired.delete(k);
     const hunt = prey(me, foe, this.sf, this.skill, tired), th = hunt && hunt.thing; if (th !== this.thing) { this.thing = th; this.thingT = 0; this.thingHp = th && th.hp; } else if (th) { if (th.hp < this.thingHp) { this.thingHp = th.hp; this.thingT = 0; } if ((this.thingT += dt) > 2.5) tired.set(th, this.clock + 12); }      // (it cannot reach it: it stops trying for a while)
@@ -44,6 +46,26 @@ export class SkyBrain extends DummyBrain {
     // a wall in the way: break it (or hop over)
     this.stuck = on && Math.abs(this.moveX) > 0.25 && Math.abs(b.velocity.x) < 8 ? this.stuck + dt : 0; if (this.stuck > 0.25) { this._hit = true; if (this.stuck > 1.6) { this._jump = true; this.hold = 0.4; this.stuck = 0; } }
     this.keepOn(me, mine, on, g);
+  }
+  /**
+   * Nothing left to do this round: for GIVE_UP seconds there has been no way to anybody and no way for anybody to it, and nobody has hurt anybody near it (or it has been stuck on one spot for a lot longer).
+   * Looked at twice a second. A way that opens up, or a blow, gives it hope again.
+   */
+  hopeless(me, dt, nav, feet, on) {
+    const sf = this.sf, now = sf.works.now; if (this.patience === undefined) this.patience = GIVE_UP + Math.random() * 5;
+    if (Math.abs(me.x - (this.spotX ?? 1e9)) > 40) { this.spotX = me.x; this.stillT = now; } if ((sf.hitT[me.slot] || 0) > (this.calmT || 0)) { this.calmT = this.stillT = sf.hitT[me.slot]; this.alone = false; }
+    if (on && (this.lookT = (this.lookT || 0) - dt) <= 0) {
+      this.lookT = 0.5; const my = nav.surf(me.x, feet), W = sf.works, at = (o) => nav.surf(o.cx, o.r.y + o.r.h - 4), pairs = W.list.filter((o) => o.r.id === 'portal').map((o) => [o, W.partner(o)]).filter((q) => q[1]).map(([a, b]) => [at(a), at(b)]).filter((q) => q[0] && q[1]);
+      const way = sf.s.fighters.some((f) => { if (f === me || f.dead) return false; const t = nav.tsurf(f); return nav.linked(my, t, this.p, pairs) || nav.linked(t, my, ANYBODY, pairs); });
+      if (way) { this.calmT = now; this.alone = false; } else this.alone = true;
+    }
+    return (this.givenUp = (this.alone && now - (this.calmT || 0) > this.patience) || now - (this.stillT || 0) > this.patience + 14);
+  }
+  /** off the nearest edge with nothing under it, and no saving itself */
+  jumpOff(me, nav, feet, on) {
+    this.p.navAir = false; if (!on) { this.moveX = nav.floor(me.x, feet) > 1e8 ? 0 : this.offD || 0; return; } const q = nav.surf(me.x, feet); if (!q) return;
+    const open = (d) => nav.floor(d < 0 ? q.x0 - 14 : q.x1 + 14, feet) > 1e8, far = (d) => (d < 0 ? me.x - q.x0 : q.x1 - me.x) + (open(d) ? 0 : 400); this.offD = far(-1) < far(1) ? -1 : 1; this.moveX = this.offD * 0.8;
+    this.offT = Math.abs(me.body.velocity.x) < 8 ? (this.offT || 0) + 1 : 0; if (this.offT > 25) { this._hit = true; this._jump = true; this.hold = 0.4; this.jumpHeld = true; this.offT = 0; }      // (a wall in the way)
   }
   /** out of the way: guard toward it, jump over it, or walk away from it (never off an edge). false = it cannot */
   dodge(me, d, on, nav, feet) {

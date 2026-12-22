@@ -30,9 +30,9 @@ export class Skyforge {
     const s = this.s = scene, a = s.arena; this.isles = map.isles; this.land = map.isles; this.state = s.game.sf; this.g = grid(a.w, a.gy);
     this.W = { isles: map.isles, placed: this.state.placed }; this.held = new Set();
     this.keys = this.mouse = !!isPC(); this.button = 0; this.down = false; this.ledger = new Ledger(this.state.n); this.kos = []; this.endT = null; this.started = false; this.voidY = null; this.view = null;
-    this.nav = new SkyNav(s); this.crew = new Crew(this); this.works = new Works(this); this.tricks = new Tricks(this); this.lowT = 0; this.feed = []; this.voidG = s.add.graphics().setDepth(60);
+    this.nav = new SkyNav(s); this.crew = new Crew(this); this.works = new Works(this); this.tricks = new Tricks(this); this.lowT = 0; this.hitT = []; this.feed = []; this.voidG = s.add.graphics().setDepth(60);
     this.brains = s.fighters.map((f, i) => (this.human(i) ? null : new SkyBrain(this, this.state.diff)));
-    for (const f of s.fighters) { f.locked = true; f.skyJumps = 1; const take = f.receive.bind(f); f.receive = (h) => { const was = f.percent, r = take(this.bend(f, h)); if (r === 'hit' && h.src && h.src.slot != null) this.ledger.hit(f.slot, h.src.slot, f.percent - was, h.src.build, this.works.now); return r; }; }      // every blow in the game goes through receive: the one place to write down who did it
+    for (const f of s.fighters) { f.locked = true; f.skyJumps = 1; const take = f.receive.bind(f); f.receive = (h) => { const was = f.percent, r = take(this.bend(f, h)); if (r !== 'none' && this.works) { this.hitT[f.slot] = this.works.now; if (h.src && h.src.slot != null) this.hitT[h.src.slot] = this.works.now; } if (r === 'hit' && h.src && h.src.slot != null) this.ledger.hit(f.slot, h.src.slot, f.percent - was, h.src.build, this.works.now); return r; }; }      // every blow in the game goes through receive: the one place to write down who did it
     this.hud(); this.listen(); const slow = () => this.slowDown(); s.events.on('postupdate', slow); s.events.once('shutdown', () => s.events.off('postupdate', slow));
     if (!this.state.pool) this.state.pool = makePool();
     const cam = s.camera; cam.minZoom = 0.35; cam.group = () => s.fighters.filter((f, i) => this.human(i)); cam.direct = { all: true };      // (two on one screen: only the humans count)
@@ -178,7 +178,7 @@ export class Skyforge {
   /** Match.knockOut tells us */
   onKo(f) {
     const by = this.ledger.credit(f.slot, this.works.now); this.kos.push({ victim: f.slot, by }); const s = this.s; s.match.slow(0.35, 0.55); s.hitStop(0.12);
-    if (by) { this.state.kos[by.slot]++; s.match.banner(by.build ? `${this.name(by.slot)} TRAPPED ${this.name(f.slot)}` : `${this.name(by.slot)} GOT ${this.name(f.slot)}`, this.tint(by.slot), 3, 0.9, 0.3); } else s.match.banner(`${this.name(f.slot)} FELL`, RED, 3, 0.9, 0.3);
+    if (by) { this.state.kos[by.slot]++; s.match.banner(by.build ? `${this.name(by.slot)} TRAPPED ${this.name(f.slot)}` : `${this.name(by.slot)} GOT ${this.name(f.slot)}`, this.tint(by.slot), 3, 0.9, 0.3); } else s.match.banner(`${this.name(f.slot)} ${this.brains[f.slot] && this.brains[f.slot].givenUp ? 'GAVE UP' : 'FELL'}`, RED, 3, 0.9, 0.3);
   }
   finish() {
     const s = this.s, st = this.state, alive = s.fighters.filter((f) => !f.dead).map((f) => f.slot), gain = this.gain = scoreRound(st.n, { alive, kos: this.kos, doubled: st.doubled }); gain.forEach((g, i) => { const was = st.scores[i]; st.scores[i] = Math.max(0, was + g.points); g.lost = g.why.includes('NOTHING'); g.points = st.scores[i] - was; });

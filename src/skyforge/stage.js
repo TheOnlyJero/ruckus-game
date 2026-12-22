@@ -22,10 +22,17 @@ function wisps(scene) {
   }
   t.refresh(); return k;
 }
+/** only the clouds of the sky picture (they are redder than the night behind them), to lie in front of the moon */
+export function cloudsOf(scene) {
+  const k = 'rn_clouds'; if (scene.textures.exists(k)) return k; const src = scene.textures.get('rn_sky').getSourceImage(), w = src.width, h = src.height, t = scene.textures.createCanvas(k, w, h), c = t.getContext();
+  c.drawImage(src, 0, 0); const im = c.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) if (i / 4 / w < 66 || d[i] < d[i + 2]) d[i + 3] = 0;
+  c.putImageData(im, 0, 0); t.refresh(); return k;
+}
 /** the sky, the islands. The sky moves less than the ground when the camera scrolls (like the Ruins) */
 export function buildSky(scene, W, H, gy, map) {
   const top = Math.min(20, gy - 170), far = (o, d, f) => o.setOrigin(0, 0).setDepth(d).setScrollFactor(f, 1);
   far(scene.add.rectangle(-E, top - 2400, W + 2 * E, 2400, 0x1c1131), -30, 1); far(scene.add.rectangle(-E, top + SKY_H - 1, W + 2 * E, 3000, DEEP), -30, 1);
-  far(scene.add.tileSprite(-E, top, W + 2 * E, SKY_H, 'rn_sky'), -29, 0.12); far(scene.add.tileSprite(-E, top + SKY_H, W + 2 * E, 240, wisps(scene)), -29, 0.3); scene.add.image(Math.round(scene.view.w / 2), top + 46, 'rn_moon').setDepth(-28).setScrollFactor(0.03, 1);
+  far(scene.add.tileSprite(-E, top, W + 2 * E, SKY_H, 'rn_sky'), -29, 0.12); far(scene.add.tileSprite(-E, top + SKY_H, W + 2 * E, 240, wisps(scene)), -29, 0.3); scene.add.image(Math.round(scene.view.w / 2), top + 72, 'rn_moon').setDepth(-28).setScrollFactor(0.03, 1);
+  far(scene.add.tileSprite(-E, top, W + 2 * E, SKY_H, cloudsOf(scene)), -27, 0.12);      // the moon stands behind the clouds
   for (const i of map.isles) { scene.add.image(i.x, i.y, key('platforms/island')).setOrigin(0, 0).setDepth(-5); scene.addSolid(i.x, i.y, i.w, 22); }
 }

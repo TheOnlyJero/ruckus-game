@@ -16,6 +16,11 @@ export class SkyNav extends Nav {
     const q = v * v - 2 * G * Math.max(-60, rise); if (rise > (v * v) / (2 * G) - 8 || q < 0) return -1;
     return gap + 10 <= Math.min(e.maxGap || 70, X * ((v + Math.sqrt(q)) / G) * 0.85 * (e.stretch || 1)) ? dist * 0.5 + 36 + 40 * ((e.navFail && e.navFail.get(a.id + '>' + b.id)) || 0) : -1;
   }
+  /** is there any way at all from floor a to floor b for this walker? (portals count: pairs = [[floor, floor], ...]) */
+  linked(a, b, e, pairs = []) {
+    if (!a || !b) return false; const seen = new Set([a]), todo = [a], all = this.nodes(); while (todo.length) { const q = todo.pop(); if (q === b) return true; for (const n of all) if (!seen.has(n) && (this.edge(q, n, e) >= 0 || pairs.some(([x, y]) => (x === q && y === n) || (x === n && y === q)))) { seen.add(n); todo.push(n); } }
+    return false;
+  }
   /** the ends of floor a from which a step off lands on floor b */
   sides(a, b) { const l = []; if (b.x0 <= a.x0 - 24 && b.x1 >= a.x0 - 3) l.push(-1); if (b.x1 >= a.x1 + 24 && b.x0 <= a.x1 + 3) l.push(1); return l; }
   /** a leap across a gap to a floor that is lower (the Horde would just walk off there) */

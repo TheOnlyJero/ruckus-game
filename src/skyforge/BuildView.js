@@ -1,4 +1,4 @@
-import { Layer, WHITE, GOLD, RED, LAV } from './Layer.js';
+import { Layer, WHITE, GOLD, RED, LAV, DARK } from './Layer.js';
 import { RARITY, CELL, partById, iconOf } from './parts.js';
 import { nearest, whyNot, turned, mine } from './rules.js';
 import { Works } from './Works.js';
@@ -91,11 +91,16 @@ export class BuildView extends Layer {
       const q = partById(id), on = id === this.sel; this.img(x, y, key(on ? 'ui/slot_selected' : 'ui/slot')); this.img(x + 16, y + 15, key(iconOf(q)), 0.5, 0.5, 67); this.img(x + 1, y + 1, key('ui/rarity_' + q.rarity), 0, 0, 68); this.text(x + SLOT - 3, y + SLOT - 8, q.kind === 'card' ? 'CARD' : 'x' + this.kit[id], q.kind === 'card' ? GOLD : WHITE, 1, 1); this.zone(x - 2, y - 3, SLOT + GAP, SLOT + 8, () => this.pick(id)); x += SLOT + GAP;
     });
     if (p) { this.rect(8, y - 21, Math.max(p.name.length * 4 + 40, p.text.length * 4) + 6, 19, 0x120a30, 0.85, 65); this.text(11, y - 19, p.kind === 'summon' ? p.name + '  ONE USE' : p.kind === 'card' ? p.name + '  CARD' : p.name, RARITY[p.rarity].col, 1); this.text(11, y - 10, p.text, LAV, 1); }
-    const rx = W - 8 - 76; this.button(rx, y, 76, 27, 'READY', () => this.done()); let bx = rx - 8 - SLOT;
+    const rx = W - 4 - 96; this.readyButton(rx, y - 2, 96, 36, () => this.done()); let bx = rx - 8 - SLOT;
     if (this.card()) { const l = this.sf.aims(this.who, this.sel), no = this.sf.whyCard(this.who, this.sel); if (l && !l.includes(this.mark)) this.mark = l[0] || null; this.button(rx - 84, y, 76, 27, 'USE', () => this.use(), no ? 2 : 1); bx -= 84; if (l && l.length > 1) { this.button(rx - 84, y - 33, 76, 24, 'NEXT', () => { this.step(1); this.s.sfx.play('color'); this.draw(); }, 1); } }
     const ic = (n, fn) => { this.img(bx, y, key('ui/' + n)); this.zone(bx - 2, y - 3, SLOT + 4, SLOT + 8, fn); bx -= SLOT + GAP; };
     if (!this.sf.mouse && this.at) ic(this.ok() ? 'confirm' : 'invalid', () => this.put()); if (p && p.turn) { const lx = bx; ic('rotate', () => this.turn(1)); this.text(lx + SLOT / 2, y - 9, p.turn === 'flip' ? 'FLIP' : 'ROTATE', WHITE, 1, 0.5); } ic('map', () => this.toggleMap()); if (pages > 1) ic('more', () => { this.page = (this.page + 1) % pages; this.sel = ids[this.page * this.per]; this.rot = 0; this.at = null; this.draw(); this.paint(); });
     if (this.card() && this.mark && !this.map) this.text(W / 2, H * 0.24, 'TAP THE PART OR USE', WHITE, 2, 0.5); if (this.map) this.text(W / 2, H * 0.24, 'TAP WHERE YOU WANT TO GO', WHITE, 2, 0.5); else if (this.left > this.full - 9 && !this.card() && this.sf.feed.length < 2) this.text(W / 2, H * 0.42, this.sf.keys ? 'A AND D MOVE THE VIEW   Q AND E ROTATE' : 'DRAG TO MOVE THE VIEW', WHITE, 2, 0.5);
+  }
+  /** the lobby's READY button in its dark frame, with the yellow line on the right side */
+  readyButton(x, y, w, h, fn) {
+    this.rect(x, y, w, h, 0x120a30, 1, 64); this.rect(x + w - 3, y, 3, h, 0xffe45a, 1, 65); const bx = x + 4, bw = w - 11; this.rect(bx, y + 7, bw, 24, 0xa88a00, 1, 66); this.rect(bx, y + 4, bw, 24, 0xffec28, 1, 67);
+    this.text(bx + bw / 2, y + 6, 'READY', DARK, 4, 0.5, 68); this.zone(x, y, w, h + 2, fn);
   }
   destroy() { super.destroy(); this.tiles.forEach((t) => t.destroy()); this.ghost.destroy(); this.own.destroy(); if (this.note) this.note.destroy(); }
 }
