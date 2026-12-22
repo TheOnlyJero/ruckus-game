@@ -17,7 +17,8 @@ export function matchState(game, view) {
   const looks = Array.from({ length: n }, (_, i) => (i === 0 || (two && i === 1)
     ? { human: true, skin: take(savedSkin(i + 1)), character: savedCharacter(i + 1), hat: (savedHat(i + 1) || {}).id || null, item: (savedItem(i + 1) || {}).id || null, traits: savedTraits(i + 1) }
     : { human: false, skin: take(pick(free)), character: pick(CHARACTER_LIST).id, hat: Math.random() < 0.7 ? pick(HATS).id : null, item: pick(ITEMS).id, traits: null }));
-  return (game.sf = { n, two, diff, h: view.h, map: makeMap(n, two), round: 1, scores: Array(n).fill(0), kos: Array(n).fill(0), kits: looks.map(() => ({ ...STARTER_KIT })), placed: [], pool: null, drafted: false, pairs: 0, looks, over: false });
+  return (game.sf = { n, two, diff, h: view.h, map: makeMap(n, two), round: 1, scores: Array(n).fill(0), kos: Array(n).fill(0), kits: looks.map(() => ({ ...STARTER_KIT })), placed: [], pool: null, drafted: false, pairs: 0, looks, over: false,
+    tax: [], insured: Array(n).fill(false), doubled: Array(n).fill(false), news: [] });
 }
 export function makeFighters(scene, st, isles, standY, gy) {
   return st.looks.map((l, i) => { const o = isles[i], x = Math.round(o.x + o.w / 2), f = new Fighter(scene, x, standY + o.y - gy, { name: l.human || st.n > 2 ? 'P' + (i + 1) : 'BOT', colors: SKINS[l.skin], facing: x <= scene.arena.w / 2 ? 1 : -1, character: l.character, hat: l.hat && hatById(l.hat), item: l.item && itemById(l.item), traits: l.traits }); f.stocks = 1; return f; });

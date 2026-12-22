@@ -381,7 +381,7 @@ export class GameScene extends Phaser.Scene {
     this.match.pressed = rk || over && (this.touch.hitPressed || this.touch.jumpPressed || (this.touch.p2 && (this.touch.p2.hitPressed || this.touch.p2.jumpPressed)) || kb.some((k) => k.hitPressed || k.jumpPressed));
     this.match.lobbyKey = lk || over && kb.some((k) => k.guardPressed);
     if (this.brain) this.brain.think(p2, p1, dt, this.arena);
-    for (const b of this.bombs) b.update(dt);
+    for (const b of this.bombs) b.update(this.skyforge ? dt * this.skyforge.pace(b.x, b.y) : dt);      // (SKYFORGE's time bubble)
     this.bombs = this.bombs.filter((b) => { if (b.dead) b.destroy(); return !b.dead; });
     for (const p of this.patches) p.update(dt);
     this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });

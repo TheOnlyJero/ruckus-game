@@ -116,6 +116,54 @@ def portal(T):
         for x, y in ((8, 10), (15, 14), (7, 33), (14, 37), (6, 22)): a.rect(x, y, 1, 2, T[0])
         for y in (2, 45): a.rect(11, y - 1, 2, 2, T[0])
     return draw
+# --- sabotage ---
+def termites(a):
+    a.block(2, 14, 20, 10, WOOD, 20); a.ball(3, 2, 18, 17, WOOD); a.grain(5, 5, 13, 10, (WOOD[1], WOOD[3], WOOD[4]), 16)
+    for x, y in ((8, 8), (14, 12), (11, 17)): a.rect(x, y, 3, 3, INK)
+    for x, y in ((3, 21), (17, 20), (19, 9), (6, 4)): a.rect(x, y, 3, 2, RED[2]); a.rect(x + 2, y, 1, 1, WHITE)
+def decoy(a):
+    """only for the README: in the game it is a copy of its owner"""
+    a.ball(6, 0, 12, 12, WOOD); a.block(8, 11, 8, 18, WOOD, 10); a.block(2, 14, 20, 4, WOOD, 6); a.block(10, 28, 4, 17, WOOD, 4); a.block(4, 44, 16, 4, IRON); a.ring(8, 16, 8, 8, RED, 2)
+def fog(a):
+    a.block(3, 12, 18, 12, IRON, 10); a.block(7, 6, 10, 7, IRON); a.rect(9, 7, 6, 2, INK); a.rect(6, 16, 5, 4, PURP[1]); a.rect(6, 16, 5, 1, PURP[0]); a.ball(14, 15, 6, 6, RED)
+    for x, y, w in ((6, 1, 9), (11, 0, 8), (3, 3, 8)): a.d.ellipse([x, y, x + w, y + 5], fill=c('b8a0c8')); a.rect(x + 2, y + 1, w - 4, 1, c('e0d0ec'))
+def crate(a):
+    a.block(0, 0, 24, 24, WOOD, 26); a.block(3, 3, 18, 18, WOOD, 10)
+    for x, y in ((1, 1), (20, 1), (1, 20), (20, 20)): a.rect(x, y, 3, 3, GOLD[2]); a.rect(x, y, 3, 1, GOLD[0])
+    for dx, col in ((1, INK), (0, GOLD[1])):
+        for x, y, w, h in ((8, 6, 7, 2), (13, 7, 3, 5), (10, 11, 4, 2), (10, 12, 3, 3), (10, 16, 3, 3)): a.rect(x + dx, y + dx, w, h, col)
+def bell(a):
+    a.block(1, 30, 22, 6, STONE, 6); a.block(1, 4, 4, 28, WOOD, 8); a.block(19, 4, 4, 28, WOOD, 8); a.block(0, 1, 24, 5, WOOD, 8)
+    a.poly([(9, 8), (14, 8), (17, 14), (18, 22), (5, 22), (6, 14)], GOLD[2]); a.rect(8, 10, 2, 10, GOLD[1]); a.rect(8, 10, 1, 6, GOLD[0]); a.rect(14, 11, 2, 10, GOLD[3]); a.block(4, 21, 16, 3, GOLD); a.ball(9, 23, 6, 6, IRON); a.rect(10, 5, 4, 3, IRON[1])
+def bubble(a):
+    a.block(3, 0, 18, 4, GOLD); a.block(3, 20, 18, 4, GOLD); a.poly([(5, 4), (18, 4), (13, 12), (18, 19), (5, 19), (10, 12)], BLUE[3]); a.d.polygon([(8, 7), (15, 7), (12, 11), (11, 11)], fill=GOLD[1]); a.d.polygon([(7, 18), (16, 18), (12, 14), (11, 14)], fill=GOLD[1]); a.rect(11, 11, 2, 4, GOLD[0]); a.rect(7, 5, 1, 3, BLUE[0])
+def duck(a):
+    a.ball(1, 9, 20, 14, GOLD); a.ball(9, 0, 13, 13, GOLD); a.rect(16, 4, 2, 3, INK); a.rect(16, 4, 1, 1, WHITE); a.block(19, 6, 5, 4, FIRE); a.poly([(4, 13), (13, 12), (9, 18)], GOLD[3]); a.poly([(0, 9), (5, 11), (2, 14)], GOLD[2])
+# cards: 32x32 pictures only (they are played, never built)
+def paper(a, T):
+    a.rect(5, 1, 22, 30, INK); a.rect(4, 2, 24, 28, INK); a.rect(5, 2, 22, 28, T[2]); a.rect(5, 2, 22, 1, T[0]); a.rect(5, 28, 22, 2, T[3]); a.rect(7, 5, 18, 21, T[4])
+def c_tax(a):
+    paper(a, MOSS); a.ball(8, 10, 16, 15, WOOD); a.block(11, 7, 10, 5, WOOD); a.rect(12, 6, 8, 2, GOLD[1]); a.ball(12, 13, 9, 9, GOLD); a.rect(16, 15, 1, 5, GOLD[4])
+def c_thief(a):
+    paper(a, BLUE); a.rect(9, 7, 14, 1, BLUE[1]); a.rect(9, 7, 1, 11, BLUE[1]); a.rect(22, 7, 1, 11, BLUE[1]); a.rect(9, 17, 14, 1, BLUE[1]); a.rect(12, 10, 5, 4, BLUE[0]); a.rect(17, 11, 4, 2, BLUE[0]); a.block(8, 20, 16, 5, IRON); a.rect(11, 21, 3, 2, WHITE); a.rect(18, 21, 3, 2, WHITE)
+def c_repo(a):
+    paper(a, FIRE); a.rect(15, 5, 2, 6, IRON[0]); a.block(12, 10, 8, 4, IRON); a.line([(12, 14), (9, 18), (11, 22)], IRON[0], 2); a.line([(19, 14), (22, 18), (20, 22)], IRON[0], 2); a.block(11, 18, 10, 7, WOOD, 4)
+def c_paint(a):
+    paper(a, PURP); a.block(9, 12, 13, 13, IRON); a.rect(10, 13, 11, 4, MOSS[1]); a.rect(10, 13, 11, 1, MOSS[0]); a.rect(12, 17, 2, 5, MOSS[1]); a.rect(17, 17, 2, 3, MOSS[1]); a.d.arc([9, 5, 21, 18], 180, 360, fill=IRON[0]); a.rect(22, 7, 2, 2, MOSS[0]); a.rect(8, 8, 1, 2, MOSS[0])
+def c_insurance(a):
+    paper(a, RED); a.d.pieslice([7, 7, 25, 25], 180, 360, fill=INK); a.d.pieslice([8, 8, 24, 24], 180, 360, fill=WHITE); a.d.pieslice([13, 8, 19, 24], 180, 360, fill=RED[1]); a.rect(15, 16, 2, 8, WOOD[1]); a.rect(12, 23, 4, 2, WOOD[1]); a.rect(12, 21, 1, 3, WOOD[1])
+def c_double(a):
+    paper(a, GOLD)
+    for x, y in ((7, 7), (15, 14)): a.block(x, y, 10, 10, STONE); a.rect(x + 1, y + 1, 8, 8, WHITE)
+    for x, y in ((9, 9), (13, 13), (17, 16), (21, 16), (17, 20), (21, 20), (19, 18)): a.rect(x, y, 2, 2, RED[2])
+    a.rect(19, 18, 2, 2, RED[2])
+def fogbank(a):
+    """what the fog machine makes: a thick bank in the tones of the clouds"""
+    r = random.Random(5); T = [c(x) for x in ('5b355f', '70436d', '84507a', '9b608b', 'b07a9e')]
+    for k, tone in enumerate(T):
+        for _ in range(46 - k * 7):
+            w = r.randrange(44, 92) - k * 9; h = int(w * 0.52); an = r.random() * 6.283; d = r.random() ** 0.6; import math
+            x = int(156 + math.cos(an) * d * (150 - w / 2) - w / 2); y = int(102 + math.sin(an) * d * (96 - h / 2) - h / 2) - k * 4; a.d.ellipse([x, y, x + w, y + h], fill=tone)
 def fan(a):
     a.block(2, 19, 20, 5, IRON)
     a.ring(1, 0, 22, 20, IRON, 2); a.d.ellipse([3, 2, 20, 17], fill=IRON[4])
@@ -142,10 +190,12 @@ PARTS = {
     'traps/spring': (24, 12, spring), 'traps/spikes': (24, 12, spikes), 'traps/bumper': (24, 24, bumper),
     'turrets/dart': (24, 24, dart), 'turrets/cannon': (48, 36, cannon), 'turrets/laser': (24, 36, laser), 'turrets/dart_shot': (13, 5, dart_shot), 'turrets/cannon_ball': (11, 11, cannon_ball),
     'portals/portal_in': (24, 48, portal(BLUE)), 'portals/portal_out': (24, 48, portal(FIRE)),
+    'sabotage/termites': (24, 24, termites), 'sabotage/decoy': (24, 48, decoy), 'sabotage/fog': (24, 24, fog), 'sabotage/crate': (24, 24, crate), 'sabotage/bell': (24, 36, bell), 'sabotage/bubble': (24, 24, bubble), 'sabotage/duck': (24, 24, duck), 'sabotage/fogbank': (312, 204, fogbank),
     'gadgets/fan': (24, 24, fan), 'gadgets/vortex': (48, 48, vortex), 'gadgets/bomb_dispenser': (36, 36, bomb_dispenser),
 }
 SUMMON_ICONS = {'airplane': ('plane', 40, 31), 'spider': ('spider_s', 62, 54), 'goblin': ('goblin', 32, 32), 'guardian': ('golem', 173, 152)}
-ICON_OF = {'beam': 'platforms/beam', 'floater': 'platforms/floater', 'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
+CARDS = {'tax': c_tax, 'thief': c_thief, 'repo': c_repo, 'paint': c_paint, 'insurance': c_insurance, 'double': c_double}
+ICON_OF = {**{k: 'sabotage/' + k for k in ('termites', 'decoy', 'fog', 'crate', 'bell', 'bubble', 'duck')}, 'beam': 'platforms/beam', 'floater': 'platforms/floater', 'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
            'portal': 'portals/portal_in', 'portal_out': 'portals/portal_out', 'fan': 'gadgets/fan', 'vortex': 'gadgets/vortex', 'bombs': 'gadgets/bomb_dispenser'}
 
 # --- UI (the lobby's violet panels) ---
@@ -206,6 +256,7 @@ def save(path, w, h, draw):
     if os.path.exists(path) and not FORCE: return
     os.makedirs(os.path.dirname(path), exist_ok=True); a = Art(w, h, sum(map(ord, os.path.basename(path)))); a.last = 3; draw(a); a.im.save(path)
 for name, spec in {**PARTS, **UI}.items(): save(os.path.join(ROOT, name + '.png'), *spec)
+for n, f in CARDS.items(): save(os.path.join(ROOT, 'icons', n + '.png'), 32, 32, f)
 save(os.path.join(LOBBY, 'mode_skyforge.png'), 64, 64, _int(mode_big))
 small = os.path.join(LOBBY, 'mode_skyforge_s.png')
 if FORCE or not os.path.exists(small): Image.open(os.path.join(LOBBY, 'mode_skyforge.png')).convert('RGBA').resize((21, 21), Image.NEAREST).crop((-1, -2, 23, 22)).save(small)
@@ -237,7 +288,7 @@ for short, (sheet, fw, fh) in SUMMON_ICONS.items():
         im = rim
     fit(im).save(p)
 
-FOLDERS = ('platforms', 'traps', 'turrets', 'portals', 'gadgets', 'ui', 'icons')
+FOLDERS = ('platforms', 'traps', 'turrets', 'portals', 'gadgets', 'sabotage', 'ui', 'icons')
 os.makedirs(os.path.join(ROOT, 'sheets'), exist_ok=True); rows = []
 for folder in FOLDERS:
     files = sorted(f for f in os.listdir(os.path.join(ROOT, folder)) if f.endswith('.png')); ims = [Image.open(os.path.join(ROOT, folder, f)).convert('RGBA') for f in files]
@@ -245,7 +296,7 @@ for folder in FOLDERS:
     for n, i in enumerate(ims): sheet.paste(i, ((n % cols) * cw + (cw - i.width) // 2, (n // cols) * ch + ch - i.height))
     sheet.save(os.path.join(ROOT, 'sheets', folder + '.png'))
     for f, i in zip(files, ims):
-        s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'a player\'s island' if s.startswith('island') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
+        s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'a player\'s island' if s.startswith('island') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'the cloud of the fog machine' if s == 'fogbank' else 'only a picture: in the game it is a copy of its owner' if s == 'decoy' and folder == 'sabotage' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
         rows.append(f'| `{folder}/{f}` | {i.width}x{i.height} | {use} |')
 open(os.path.join(ROOT, 'README.md'), 'w').write(
     '# SKYFORGE art (placeholders to draw over)\n\nDraw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.\n\n'

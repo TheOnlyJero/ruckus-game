@@ -67,6 +67,7 @@ export const spawnBox = (i) => ({ x: i.x + i.w / 2 - SPAWN_W / 2, y: i.y - SPAWN
  * Nothing goes on the others' islands or parts; only a solid part may meet them, so a bridge can arrive.
  */
 export function whyNot(g, p, r, W, who) {
+  if (p.kind === 'card') return 'A CARD IS NOT BUILT';
   if (r.x < g.ox || r.x + r.w > g.x1 || r.y < Math.min(g.y0, p.floor ? 12 : 1e9) || r.y + r.h > g.y1) return 'TOO FAR OUT';
   if ([...W.isles, ...W.placed].some((i) => overlap(r, i))) return 'SOMETHING IS IN THE WAY';
   if (p.kind !== 'summon' && W.isles.some((i) => overlap(r, spawnBox(i)))) return 'KEEP THE START FREE';

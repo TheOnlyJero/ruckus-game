@@ -16,7 +16,7 @@ export class Crew {
     if (this.views[slot]) return this.views[slot];
     const s = this.s, crew = this, H = Horde.prototype, bound = new Map();
     const horde = {
-      s: null, streak: 0, fx: this.fx, get humans() { return s.fighters.filter((f) => f.slot !== slot); }, get enemies() { return crew.list; },
+      s: null, streak: 0, fx: this.fx, get humans() { return s.fighters.filter((f) => f.slot !== slot).concat(crew.sf.tricks.decoys(slot)); }, get enemies() { return crew.list; },
       scale: () => 1, summon() {}, shot() {}, enemyTouch: H.enemyTouch, hurtPlayer: H.hurtPlayer, parryEnemy: H.parryEnemy, parryFx: H.parryFx,
       enemyStrike(en, def) {                       // like the Horde's, but the golem's shockwave runs along whatever floor he stands on
         const dir = en.facing, slam = def.slam, r = def.reach, x0 = slam ? en.x - r * 1.5 : dir > 0 ? en.x - 6 : en.x - r, x1 = slam ? en.x + r * 1.5 : dir > 0 ? en.x + r : en.x + 6;
@@ -40,7 +40,7 @@ export class Crew {
   update(dt, walls, bottom) {
     this.fx.clear(); const s = this.s;
     for (const e of this.list) {
-      const x = e.x, foes = s.fighters.filter((f) => f.slot !== e.slot); e.update(dt, foes);
+      const x = e.x, bait = this.sf.tricks.decoys(e.slot, e.x, e.y, 340), foes = bait.length ? bait : s.fighters.filter((f) => f.slot !== e.slot), d = dt * this.sf.pace(e.x, e.y - e.h / 2); e.update(d, foes);      // (a decoy in sight comes first)
       if (e.d.fly || e.dying || e.dead) { if (e.y > bottom) e.dead = true; continue; }
       for (const o of walls) {                      // a wall stops it: it hammers its way through (unless it is the owner's wall: then it just waits)
         const r = o.r; if (e.y <= r.y + 4 || e.y - Math.min(e.h, 26) >= r.y + r.h || e.body.right <= r.x || e.body.left >= r.x + r.w) continue;

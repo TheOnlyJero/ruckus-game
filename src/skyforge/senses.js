@@ -13,10 +13,10 @@ export const SKILL = {
 };
 
 const STILL = { velocity: { x: 0, y: 0 }, blocked: { down: true }, touching: { down: true } };
-const asFoe = (o) => ({ guarding: false, facing: 1, stocks: 1, percent: 0, stun: 0, dead: false, move: null, moveAt: 0, prey: true, ...o });
+export const asFoe = (o) => ({ guarding: false, facing: 1, stocks: 1, percent: 0, stun: 0, dead: false, move: null, moveAt: 0, prey: true, ...o });
 
 /** the nearest thing worth hitting that is closer than the rival fighter, dressed up as a fighter so the fighting brains can aim at it. null = go for the fighter */
-export function prey(me, foe, sf, skill) {
+export function prey(me, foe, sf, skill, tired = null) {
   const fd = foe && !foe.dead && Math.abs(foe.y - me.y) < 60 ? Math.abs(foe.x - me.x) : 1e9, feet = me.body.bottom; let best = null, bd = Math.min(fd - 6, skill.mobs);
   for (const e of sf.crew.list) {
     if (e.slot === me.slot || e.dying || e.dead) continue; const d = Math.abs(e.x - me.x), low = e.d.fly ? Math.abs(e.y - (me.y - 6)) : Math.abs(e.y - feet); if (d >= bd || low > 44) continue; bd = d;
@@ -25,7 +25,7 @@ export function prey(me, foe, sf, skill) {
   }
   if (best || !skill.smash || fd < 130) return best; bd = skill.smash;
   for (const o of sf.works.list) {
-    if (!(o.hp > 0) || o.broken || o.r.owner === me.slot) continue; const x = clamp(me.x, o.r.x, o.r.x + o.r.w), d = Math.abs(x - me.x); if (d >= bd || o.r.y > feet - 2 || o.r.y + o.r.h < me.body.top + 4) continue;
+    if (!(o.hp > 0 && o.r.owner !== me.slot) && !(o.p.kind === 'bell' && o.cd <= 0 && skill.smash > 60)) continue; if (o.broken || (tired && tired.has(o))) continue; const x = clamp(me.x, o.r.x, o.r.x + o.r.w), d = Math.abs(x - me.x); if (d >= (o.p.kind === 'bell' ? Math.min(bd, 60) : bd) || o.r.y > feet - 2 || o.r.y + o.r.h < me.body.top + 4) continue;
     bd = d; best = asFoe({ x: Math.abs(o.cx - me.x) < 8 ? me.x + 8 * (me.facing || 1) : x, y: me.y, body: { ...STILL, bottom: feet }, thing: o });
   }
   return best;

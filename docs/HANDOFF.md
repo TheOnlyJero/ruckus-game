@@ -42,7 +42,7 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 - A browser-zoom fix was tried, made things worse, and was removed at the owner's request.
 
 ## SKYFORGE (new mode, first local version, 22 Dec)
-Draft parts with secret bids, build on floating islands, fight with one life, first to 5 points. In the lobby; 1-2 humans on one device plus bots, no online yet. Wide random maps with a follow camera, everything must be attached to your own island or parts. Everything about it: `docs/SKYFORGE.md`. Art to draw over: `assets/skyforge/` (keep names and sizes). Checks: `node tools/skyforge/check_rules.mjs`.
+Draft parts with secret bids, build on floating islands, fight with one life, first to 5 points. In the lobby; 1-2 humans on one device plus bots, no online yet. 31 parts and cards. Wide random maps with a follow camera, everything must be attached to your own island or parts. Everything about it: `docs/SKYFORGE.md`. Art to draw over: `assets/skyforge/` (keep names and sizes). Checks: `node tools/skyforge/check_rules.mjs`.
 
 ## Where things are
 | Topic | Files | Doc |
@@ -65,3 +65,5 @@ Draft parts with secret bids, build on floating islands, fight with one life, fi
 - Ideas suggested, not built: quick start, loadouts, stats, gem shop, daily challenge, music.
 - `README.md`, `PROJECT_SUMMARY.md` and the Notion hub are out of date.
 - Online players must all reload after an update.
+
+The website and app icon is the owner's logo (22 Dec): `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.

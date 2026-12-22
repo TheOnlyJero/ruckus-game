@@ -131,6 +131,7 @@ export class Match {
         // (knocked hard enough to be hidden past the edge, but not yet past the blast zone, and never getting back)
         const off = x < -10 || x > this.A.w + 10 || y < -40 || y > this.A.h + 10;
         f.offT = off ? (f.offT || 0) + rdt : 0;
+        if (this.s.skyforge && this.s.skyforge.floats(f)) { f.offT = 0; continue; }      // (SKYFORGE's low gravity: a jump out of the top of the screen comes down again)
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < -BLAST || x > this.A.w + BLAST || y < -BLAST - 50 || y > this.A.h + BLAST || f.offT > 1.5) { f.offT = 0; this.knockOut(f); break; }
         if (this.s.big && !this.s.training && f.percent >= LEVEL.boomPct) { this.boomOut(f); break; }
       }

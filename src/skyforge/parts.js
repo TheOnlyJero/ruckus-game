@@ -4,10 +4,11 @@
  *   art     PNG under assets/skyforge/ (replace the file, keep the size); summons use `sheet`: the enemy sheet the Horde already has
  *   turn    'turn' = 4 quarter turns (drawn pointing up; a turned plank is a wall), 'aim' = 4 quarter turns (drawn pointing right), 'flip' = faces right or left, null = no rotation
  *   solid   'oneway' = stand on it, jump up through it; 'full' = blocks from every side; null = no body
+ *   short   a name that fits on a draft card (15 letters)
  *   floor   it must stand on something of yours   free  it can hang in the air (everything else must touch your own island or parts)
  *   hp  it can be broken (until the next round)
  *           (creatures, kind 'summon', are used up: they fight in one round and are gone)
- *   kind    what it does: a function in behaviors.js (structures) or 'summon' (Crew.js). The other numbers belong to that kind
+ *   kind    what it does: a function in behaviors.js (structures) 'summon' (Crew.js) or 'card' (cards.js: played, never built). The other numbers belong to that kind
  *   bot     where a bot likes to put it: path / own / foe / mid
  */
 export const CELL = 12;
@@ -48,11 +49,27 @@ export const PARTS = [
   part('bombs', 'BOMB DISPENSER', 'epic', 3, 3, 'DROPS A LIVE BOMB EVERY 4 SECONDS.', { art: 'gadgets/bomb_dispenser', kind: 'bombs', every: 3.8, hp: 60, bot: 'mid' }),
   part('guardian', 'GUARDIAN', 'legendary', 5, 7, 'A STONE GOLEM. SLOW AND TOUGH. HITS LIKE A TRUCK.', { sheet: 'golem', type: 'golem', turn: 'flip', floor: true, kind: 'summon', bot: 'own' }),
   part('vortex', 'GRAVITY VORTEX', 'legendary', 4, 4, 'DRAGS YOUR FOES IN AND HURTS THEM.', { art: 'gadgets/vortex', kind: 'vortex', dmg: 3, range: 88, force: 1050, on: 3, off: 2.6, bot: 'mid' }),
+
+  // sabotage and tricks (built like everything else)
+  part('termites', 'TERMITES', 'rare', 2, 2, 'EAT A RIVALS PLANK EVERY 5 SECONDS. NOT IF IT TOUCHES STONE.', { art: 'sabotage/termites', kind: 'termites', every: 5, hp: 25, bot: 'own' }),
+  part('decoy', 'DECOY DUMMY', 'uncommon', 2, 4, 'LOOKS LIKE YOU. CREATURES AND BOTS GO FOR IT FIRST.', { art: 'sabotage/decoy', floor: true, turn: 'flip', kind: 'decoy', hp: 45, bot: 'path' }),
+  part('fog', 'FOG MACHINE', 'uncommon', 2, 2, 'HIDES WHAT YOU BUILD NEAR IT UNTIL THE FIGHT.', { art: 'sabotage/fog', kind: 'fog', range: 150, bot: 'own' }),
+  part('crate', 'MYSTERY CRATE', 'uncommon', 2, 2, 'TURNS INTO ANY PART WHEN YOU PLACE IT.', { art: 'sabotage/crate', kind: 'crate', bot: 'path' }),
+  part('bell', 'LOW GRAVITY BELL', 'epic', 2, 3, 'HIT IT. EVERYONE FLOATS FOR 6 SECONDS.', { short: 'GRAVITY BELL', art: 'sabotage/bell', kind: 'bell', time: 6, every: 12, bot: 'path' }),
+  part('bubble', 'TIME BUBBLE', 'legendary', 2, 2, 'EVERYTHING INSIDE IT IS HALF AS FAST. YOU TOO.', { art: 'sabotage/bubble', kind: 'bubble', range: 78, bot: 'mid' }),
+  part('duck', 'RUBBER DUCK', 'common', 2, 2, 'QUACK.', { art: 'sabotage/duck', kind: 'duck', draft: false }),
+  // cards: played, never built (cards.js)
+  part('tax', 'TAX COLLECTOR', 'rare', 1, 1, 'NEXT DRAFT YOU HAVE 3 MORE POINTS PER RIVAL. THEY HAVE 3 LESS.', { kind: 'card' }),
+  part('thief', 'BLUEPRINT THIEF', 'epic', 1, 1, 'COPIES THE LAST PART A RIVAL BUILT.', { kind: 'card' }),
+  part('repo', 'REPO MAN', 'epic', 1, 1, 'TAKE ONE PART OFF A RIVAL. HE GETS 2 PLANKS.', { kind: 'card' }),
+  part('paint', 'GLOW PAINT', 'common', 1, 1, 'PAINT A RIVAL TRAP. IT GLOWS AND HURTS YOU HALF.', { kind: 'card', count: 2 }),
+  part('insurance', 'INSURANCE', 'common', 1, 1, 'FALL FIRST THIS ROUND AND GET 2 PARTS.', { kind: 'card' }),
+  part('double', 'DOUBLE OR NOTHING', 'legendary', 1, 1, 'WIN THIS ROUND FOR 2 POINTS. LOSE IT AND DROP 1.', { short: 'DOUBLE/NOTHING', kind: 'card' }),
 ];
 export const partById = (id) => PARTS.find((p) => p.id === id) || null;
 /** the inventory picture of a part (assets/skyforge/icons/<id>.png) */
 export const iconOf = (p) => 'icons/' + p.id;
 
 /** everybody can always build a little: the first round, and what is added every round after it */
-export const STARTER_KIT = { beam: 4, wood: 2, stone: 1 };
-export const ROUND_KIT = { beam: 2, wood: 1 };
+export const STARTER_KIT = { wood: 5, beam: 1, stone: 1 };
+export const ROUND_KIT = { wood: 3 };

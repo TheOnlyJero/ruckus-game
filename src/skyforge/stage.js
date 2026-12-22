@@ -7,7 +7,7 @@ const UI = ['slot', 'slot_selected', 'confirm', 'invalid', 'rotate', 'more', 'ma
 export function preloadSkyforge(scene) {
   const load = (a) => { if (!scene.textures.exists(key(a))) scene.load.image(key(a), `assets/skyforge/${a}.png`); };
   for (const p of PARTS) { if (p.art) load(p.art); load(iconOf(p)); }
-  ['platforms/island', 'turrets/dart_shot', 'turrets/cannon_ball'].forEach(load); UI.forEach((n) => load('ui/' + n));
+  ['platforms/island', 'turrets/dart_shot', 'turrets/cannon_ball', 'sabotage/fogbank'].forEach(load); UI.forEach((n) => load('ui/' + n));
 }
 
 const SKY_H = 189, E = 1600, DEEP = 0x935884;      // DEEP: the colour the sky picture ends on. It simply goes on, all the way down

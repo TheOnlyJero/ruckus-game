@@ -2,6 +2,7 @@ import { Layer, WHITE, GOLD, RED, GREY, LAV, GREEN } from './Layer.js';
 import { RARITY, partById, iconOf } from './parts.js';
 import { TIME } from './rules.js';
 import { POINTS, resolveBids, botBid } from './draft.js';
+import { budgets } from './cards.js';
 import { wrapText } from '../items/itemInfo.js';
 import { key } from './stage.js';
 
@@ -10,7 +11,7 @@ const CW = 64, CH = 80, KEYS = { KeyA: [0, -1, 0], KeyD: [0, 1, 0], KeyF: [0, 0,
 /** PHASE A. Secret bids (on one device: hand the phone over), the reveal, and the scramble for what nobody bid on. Calls sf.drafted([[part ids], ...]) when it is over */
 export class DraftView extends Layer {
   constructor(sf) {
-    super(sf); const st = sf.state; this.pool = st.pool; this.bids = Array.from({ length: st.n }, (_, i) => (sf.human(i) ? this.pool.map(() => 0) : botBid(this.pool, Math.random, st.diff))); this.won = this.bids.map(() => []);
+    super(sf); const st = sf.state; this.pool = st.pool; this.money = budgets(st); this.bids = Array.from({ length: st.n }, (_, i) => (sf.human(i) ? this.pool.map(() => 0) : botBid(this.pool, Math.random, st.diff, this.money[i]))); this.won = this.bids.map(() => []);
     this.gap = Math.min(12, Math.floor((this.W - 6 * CW - 12) / 5)); this.x0 = Math.round((this.W - 6 * CW - 5 * this.gap) / 2); this.y = 30; this.sel = 0; this.who = 0; this.sec = -1;
     if (st.two) this.pass(0); else this.bid(0);
   }
@@ -18,10 +19,10 @@ export class DraftView extends Layer {
   used() { return this.bids[this.who].reduce((a, v) => a + v, 0); }
   bid(who) { this.who = who; this.mode = 'bid'; this.t = TIME.draft; this.sel = 0; this.draw(); }
   pass(who) { this.who = who; this.mode = 'pass'; this.t = 1e9; this.draw(); }
-  change(i, d) { if (this.mode !== 'bid') return; const b = this.bids[this.who], v = Math.max(0, Math.min(b[i] + POINTS - this.used(), b[i] + d)); this.sel = i; if (v !== b[i]) { b[i] = v; this.s.sfx.play('color', { vol: 0.6 }); } this.draw(); }
+  change(i, d) { if (this.mode !== 'bid') return; const b = this.bids[this.who], v = Math.max(0, Math.min(b[i] + this.money[this.who] - this.used(), b[i] + d)); this.sel = i; if (v !== b[i]) { b[i] = v; this.s.sfx.play('color', { vol: 0.6 }); } this.draw(); }
   lock() {
     if (this.mode !== 'bid') return; this.s.sfx.play('select'); if (this.sf.state.two && this.who === 0) { this.pass(1); return; }
-    this.result = resolveBids(this.bids, this.sf.state.scores); this.result.forEach((r, i) => { if (r.winner >= 0) this.won[r.winner].push(this.pool[i]); }); this.mode = 'reveal'; this.t = TIME.reveal; this.draw(); this.s.sfx.play('fight', { vol: 0.6 });
+    this.result = resolveBids(this.bids, this.sf.state.scores, Math.random, this.money); this.result.forEach((r, i) => { if (r.winner >= 0) this.won[r.winner].push(this.pool[i]); }); this.mode = 'reveal'; this.t = TIME.reveal; this.draw(); this.s.sfx.play('fight', { vol: 0.6 });
   }
   scramble() {
     this.free = this.pool.map((id, i) => ({ id, i, by: -1 })).filter((c) => this.result[c.i].winner < 0); if (!this.free.length) { this.end(); return; }
@@ -51,8 +52,8 @@ export class DraftView extends Layer {
 
   card(x, y, id, on = false, dim = false) {
     const p = partById(id), R = RARITY[p.rarity]; if (on) this.rect(x - 2, y - 2, CW + 4, CH + 4, 0xffffff, 1, 65);
-    const a = [this.img(x, y, key('ui/card_' + p.rarity)), this.img(x + 32, y + 26, key(iconOf(p)), 0.5, 0.5, 67), this.img(x + 3, y + 3, key('ui/rarity_' + p.rarity), 0, 0, 68), this.text(x + 32, y + 52, p.name, WHITE, 1, 0.5), this.text(x + 32, y + 64, R.name, R.col, 1, 0.5)];
-    if (p.kind === 'summon') a.push(this.text(x + 9, y + 39, 'ONE USE', GOLD, 1)); if (p.count > 1) a.push(this.text(x + 55, y + 38, 'x' + p.count, WHITE, 1, 1)); if (dim) a.forEach((o) => o.setAlpha(0.3)); return p;
+    const a = [this.img(x, y, key('ui/card_' + p.rarity)), this.img(x + 32, y + 26, key(iconOf(p)), 0.5, 0.5, 67), this.img(x + 3, y + 3, key('ui/rarity_' + p.rarity), 0, 0, 68), this.text(x + 32, y + 52, p.short || p.name, WHITE, 1, 0.5), this.text(x + 32, y + 64, R.name, R.col, 1, 0.5)];
+    if (p.kind === 'summon' || p.kind === 'card') a.push(this.text(x + 9, y + 39, p.kind === 'card' ? 'CARD' : 'ONE USE', GOLD, 1)); if (p.count > 1) a.push(this.text(x + 55, y + 38, 'x' + p.count, WHITE, 1, 1)); if (dim) a.forEach((o) => o.setAlpha(0.3)); return p;
   }
   title(str, col = GOLD) { this.text(10, 8, str, col, 2); this.text(this.W - 10, 8, `ROUND ${this.sf.state.round}`, LAV, 2, 1); }
 
@@ -62,7 +63,7 @@ export class DraftView extends Layer {
       const n = `P${this.who + 1}`; this.text(W / 2, H * 0.3, `${n} BIDS IN SECRET`, this.sf.tint(this.who), 4, 0.5); this.text(W / 2, H * 0.3 + 34, `P${2 - this.who} LOOK AWAY`, GREY, 2, 0.5); this.button(W / 2 - 70, H * 0.62, 140, 30, `I AM ${n}`, () => { this.s.sfx.play('select'); this.bid(this.who); }); return;
     }
     if (this.mode === 'bid') {
-      const b = this.bids[this.who], left = POINTS - this.used(); this.title(two ? `P${this.who + 1} BID FOR PARTS` : 'BID FOR PARTS'); this.text(W / 2, 6, sec, sec <= 5 ? RED : WHITE, 3, 0.5);
+      const b = this.bids[this.who], all = this.money[this.who], left = all - this.used(); this.title(two ? `P${this.who + 1} BID FOR PARTS` : 'BID FOR PARTS'); this.text(W / 2, 6, sec, sec <= 5 ? RED : WHITE, 3, 0.5);
       this.pool.forEach((id, i) => {
         const x = this.cx(i); this.card(x, y, id, i === this.sel); this.zone(x, y, CW, CH, () => this.change(i, 1), true);
         this.img(x + 17, y + CH + 11, key('ui/bet_chip'), 0.5, 0.5); this.text(x + 27, y + CH + 6, b[i], b[i] ? GOLD : GREY, 2);
@@ -71,7 +72,8 @@ export class DraftView extends Layer {
       });
       const p = partById(this.pool[this.sel]), py = y + CH + 54, pw = this.cx(5) + CW - this.x0 - 122; this.panel(this.x0, py, pw, 40); this.text(this.x0 + 9, py + 6, p.name, RARITY[p.rarity].col, 2); wrapText(p.text, Math.floor((pw - 16) / 4)).slice(0, 2).forEach((l, i) => this.text(this.x0 + 9, py + 21 + i * 8, l, LAV));
       this.button(this.x0 + pw + 8, py, 114, 36, 'LOCK IN', () => this.lock());
-      this.text(this.x0, py + 50, 'POINTS LEFT', GREY, 2); for (let i = 0; i < POINTS; i++) this.img(this.x0 + 100 + i * 12, py + 49, key('ui/bet_chip')).setAlpha(i < left ? 1 : 0.18);
+      this.text(this.x0, py + 50, 'POINTS LEFT', GREY, 2); const step = Math.min(12, Math.floor((this.cx(5) + CW - this.x0 - 112) / Math.max(all, POINTS))); for (let i = 0; i < all; i++) this.img(this.x0 + 100 + i * step, py + 49, key('ui/bet_chip')).setAlpha(i < left ? 1 : 0.18);
+      if (all !== POINTS) this.text(W / 2, 22, all > POINTS ? `TAX DAY! YOU HAVE ${all} POINTS` : `TAX DAY! ONLY ${all} POINTS`, all > POINTS ? GREEN : RED, 1, 0.5);
       return;
     }
     if (this.mode === 'reveal') {

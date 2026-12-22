@@ -2,7 +2,7 @@
 // Run from the project folder:  node tools/make_pwa.js   (do it before each push that changes the game, so phones fetch the update)
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..');
-const TOP = ['index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const TOP = ['index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico'];
 const DIRS = ['vendor', 'src', 'assets'];
 const files = [...TOP];
 const walk = (dir) => { for (const n of fs.readdirSync(path.join(root, dir)).sort()) { const rel = dir + '/' + n, st = fs.statSync(path.join(root, rel)); if (st.isDirectory()) walk(rel); else if (!/\.(md|txt)$/i.test(n)) files.push(rel); } };

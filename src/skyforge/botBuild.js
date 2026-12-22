@@ -20,7 +20,7 @@ export function nextBuild({ kit, slot, W, grid: g, dir = 1, tries = 120, rng = M
     return null;
   }
   const order = (id) => (id === 'beam' ? -1 : id === 'wood' ? 0 : partById(id).free ? 1 : id === 'stone' ? 2 : 3);
-  for (const id of Object.keys(kit).filter((k) => kit[k] > 0).sort((a, b) => order(a) - order(b))) {
+  for (const id of Object.keys(kit).filter((k) => kit[k] > 0 && partById(k).kind !== 'card').sort((a, b) => order(a) - order(b))) {
     const p = partById(id);
     if (id === 'wood' || id === 'beam' || id === 'stone') { const r = bridge(p); if (r) return { id, r, rot: 0 }; if (id !== 'stone' && rng() < 0.6) continue; }      // (it keeps some planks for the next round)
     if (p.free) { const { end, goal } = way(d0); if (goal && gapOf(end, goal) > REACH) { const r = snap(g, p, d0 > 0 ? end.x + end.w + 96 : end.x - 96, (end.y + goal.y) / 2 + 12); if (canPlace(g, p, r, W, slot)) return { id, r, rot: 0 }; } }
@@ -33,7 +33,7 @@ export function nextBuild({ kit, slot, W, grid: g, dir = 1, tries = 120, rng = M
       if (p.kind === 'spring') v += (under && ny < 0 ? 30 : 0) + out * 0.05;
       if (p.kind === 'spikes') v += (nx === d0 || ny > 0 ? 25 : 0) - (under && ny < 0 ? 25 : 0) + out * 0.05;
       if (['dart', 'cannon', 'laser', 'fan', 'portal'].includes(p.kind) || id === 'barricade') v += (under ? 30 : 0) + (out > 0 ? 8 : 0);
-      if (p.kind === 'fan') v += nx === d0 ? 30 : ny > 0 ? -30 : 0; if (p.kind === 'summon') v += out * 0.1; if (p.bot === 'mid') v += out * 0.15; if (id === 'portal_out') v += out * 0.3;
+      if (p.kind === 'fan') v += nx === d0 ? 30 : ny > 0 ? -30 : 0; if (p.kind === 'summon') v += out * 0.1; if (p.bot === 'mid') v += out * 0.15; if (p.bot === 'own') v -= out * 0.12; if (p.kind === 'decoy') v += under ? 12 : 0; if (p.kind === 'bubble') v += r.y < home.y - 24 ? 8 : 0; if (id === 'portal_out') v += out * 0.3;
       if (v > top) { top = v; best = { id, r, rot }; }
     }
     if (best) return best;

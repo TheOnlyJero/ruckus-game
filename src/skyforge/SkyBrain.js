@@ -18,7 +18,9 @@ export class SkyBrain extends DummyBrain {
     if (me.stun > 0) { p.navAir = false; this.core.think(me, foe, dt, { ...a, gy: 1e5 }); this.guardHeld = this.core.guardHeld; this.core._jump = this.core._hit = this.core._special = false; return; }
     if (this.seen.size > 60) this.seen.clear();
     const bad = danger(me, this.sf, this.skill, this.seen, this.clock); if (bad && this.dodge(me, bad, on, nav, feet)) return;
-    const hunt = prey(me, foe, this.sf, this.skill); if (hunt) { this.bored = 0; foe = hunt; } else foe = this.aim(me, foe, dt, nav, feet, on);
+    const tired = this.tired || (this.tired = new Map()); for (const [k, t] of tired) if (t < this.clock) tired.delete(k);
+    const hunt = prey(me, foe, this.sf, this.skill, tired), th = hunt && hunt.thing; if (th !== this.thing) { this.thing = th; this.thingT = 0; this.thingHp = th && th.hp; } else if (th) { if (th.hp < this.thingHp) { this.thingHp = th.hp; this.thingT = 0; } if ((this.thingT += dt) > 2.5) tired.set(th, this.clock + 12); }      // (it cannot reach it: it stops trying for a while)
+    if (hunt) { this.bored = 0; foe = hunt; } else foe = this.aim(me, foe, dt, nav, feet, on);
     const alive = foe && !foe.dead, dx = alive ? foe.x - me.x : 0, dy = alive ? foe.y - me.y : 0, mine = on ? nav.surf(me.x, feet) : null, g = alive ? nav.goal(p, foe) : { x: me.x, proxy: true };
     if (!on) {
       if (p.navAir) {      // on a planned leap or drop: steer for the landing spot, with the second jump if the first one will not do

@@ -24,9 +24,10 @@ export class Ledger {
  */
 export const SCORING = [
   (r, add) => { const last = r.kos[r.kos.length - 1], me = r.alive[0]; if (r.alive.length === 1 && !(last && last.by && last.by.build && last.by.slot === me)) add(me, 1, 'LAST ONE STANDING'); },
+  (r, add) => { (r.doubled || []).forEach((on, slot) => { if (!on) return; if (r.alive.length === 1 && r.alive[0] === slot) { const last = r.kos[r.kos.length - 1]; add(slot, last && last.by && last.by.build && last.by.slot === slot ? 1.5 : 1, 'DOUBLE!'); } else add(slot, -1, 'NOTHING'); }); },      // (winning is worth 2 in all, however he won)
   (r, add) => { for (const k of r.kos) if (k.by && k.by.build) add(k.by.slot, 0.5, 'TRAP K.O.'); },
 ];
-/** [{ points, why: [labels] }] per player */
+/** [{ points, why: [labels] }] per player. r.doubled[slot] = he played DOUBLE OR NOTHING */
 export function scoreRound(n, r) {
   const out = Array.from({ length: n }, () => ({ points: 0, why: [] }));
   for (const rule of SCORING) rule(r, (slot, pts, label) => { out[slot].points += pts; out[slot].why.push(label); });
