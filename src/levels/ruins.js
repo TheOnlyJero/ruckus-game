@@ -189,7 +189,7 @@ export function buildRuins(scene, W, H, gy, opt = {}) {
       add(scene.add.tileSprite(s.x0, gy - 2, s.x1 - s.x0, 129, 'rn_ground').setOrigin(0, 0).setDepth(-5));
       solid(s.x0, gy, s.x1 - s.x0, H - gy + 40, false);
     }
-    add(scene.add.rectangle(-E, gy + 127, W + 2 * E, 900, 0x140a1b).setOrigin(0, 0).setDepth(-6));
+    add(scene.add.rectangle(-E, gy + 118, W + 2 * E, 900, 0x000000).setOrigin(0, 0).setDepth(-6));
     // the PILLAR GATES at both ends (bigLevel.js has the rule that stops players there)
     if (big) for (const p of gatePillars(W, gy)) add(scene.add.image(p.x, p.bottom, 'rn_pil_l').setOrigin(0, 1).setFlipX(p.flip).setDepth(p.depth));
     // platforms: only the top is solid

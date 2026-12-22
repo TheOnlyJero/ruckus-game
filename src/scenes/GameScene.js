@@ -85,7 +85,7 @@ export class GameScene extends Phaser.Scene {
     this.arena = { w: W, h: H, gy };
     this.sfx = this.game.sfx || (this.game.sfx = new Sfx()); this.sfx.width = W; this.sfx.ear = null; this.events.once('shutdown', () => { this.sfx.ear = null; });      // sound, made once and kept across rebuilds (like the touch controls)
     this.clouds = null; this.fire = null;
-    this.cameras.main.setScroll(0, 0);
+    this.cameras.main.setScroll(0, 0).setBackgroundColor('#000000');      // anything the stage does not cover is black, not the pale sky colour
 
     this.physics.world.setBounds(-1000, -1000, W + 2000, H + 2000);
     this.physics.world.setBoundsCollision(false, false, false, false);
