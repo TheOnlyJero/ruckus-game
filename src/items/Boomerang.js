@@ -37,8 +37,8 @@ export class Boomerang {
       this.vx += (dx / d * sp - this.vx) * Math.min(1, dt * 9); this.vy += (dy / d * sp - this.vy) * Math.min(1, dt * 9);
       if (d < CATCH) { this.end(true); return; }
     }
-    this.x += this.vx * dt; this.y += this.vy * dt;
-    if (this.y + R > a.gy) { this.y = a.gy - R; if (this.vy > 0) this.vy = 0; }      // it skims along the floor, never into it
+    const y0 = this.y + R; this.x += this.vx * dt; this.y += this.vy * dt; const gy = s.groundAt(this.x, y0);
+    if (this.y + R > gy) { this.y = gy - R; if (this.vy > 0) this.vy = 0; }      // it skims along the floor, never into it
     if (!s.open) {                                                          // a wall or the ceiling turns it back at once
       if ((this.x < R || this.x > a.w - R || this.y < R) && this.t < OUT) { this.x = Math.max(R, Math.min(a.w - R, this.x)); this.y = Math.max(R, this.y); this.t = OUT; this.pass = 0; }
     }

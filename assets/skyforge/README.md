@@ -1,9 +1,10 @@
-# SKYFORGE placeholder art
+# SKYFORGE art (placeholders to draw over)
 
-Draw over any PNG and keep its size and name: no code changes needed. Transparent background, hard edges, 1 px ink outline.
-A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.
+Draw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.
 
 `python3 tools/skyforge/make_art.py` only makes missing files and rebuilds `sheets/` (never edit the sheets). `--force` overwrites your drawings.
+
+Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies/` (plane, spider_s, goblin, golem). Only their icons are here. The lobby icons are `assets/ui/lobby/mode_skyforge.png` (64x64) and `mode_skyforge_s.png` (24x24).
 
 | File | Size | Used for |
 |---|---|---|
@@ -13,55 +14,54 @@ A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.
 | `platforms/stone.png` | 48x12 | the part in the arena |
 | `platforms/wood.png` | 48x12 | the part in the arena |
 | `traps/bumper.png` | 24x24 | the part in the arena |
-| `traps/spikes.png` | 24x12 | the part in the arena |
-| `traps/spring.png` | 24x12 | the part in the arena |
-| `turrets/cannon.png` | 48x36 | the part in the arena |
-| `turrets/dart.png` | 24x24 | the part in the arena |
-| `turrets/laser.png` | 24x36 | the part in the arena |
-| `portals/portal_in.png` | 24x36 | the part in the arena |
-| `portals/portal_out.png` | 24x36 | the part in the arena |
-| `summons/airplane.png` | 24x12 | the part in the arena |
-| `summons/goblin.png` | 24x24 | the part in the arena |
-| `summons/guardian.png` | 36x48 | the part in the arena |
-| `summons/spider.png` | 24x24 | the part in the arena |
+| `traps/spikes.png` | 24x12 | the part in the arena (points up) |
+| `traps/spring.png` | 24x12 | the part in the arena (points up) |
+| `turrets/cannon.png` | 48x36 | the part in the arena (faces right) |
+| `turrets/cannon_ball.png` | 11x11 | what it shoots (faces right) |
+| `turrets/dart.png` | 24x24 | the part in the arena (faces right) |
+| `turrets/dart_shot.png` | 13x5 | what it shoots (faces right) |
+| `turrets/laser.png` | 24x36 | the part in the arena (faces right) |
+| `portals/portal_in.png` | 24x48 | the part in the arena |
+| `portals/portal_out.png` | 24x48 | the part in the arena |
 | `gadgets/bomb_dispenser.png` | 36x36 | the part in the arena |
-| `gadgets/fan.png` | 24x24 | the part in the arena |
+| `gadgets/fan.png` | 24x24 | the part in the arena (points up) |
 | `gadgets/vortex.png` | 48x48 | the part in the arena |
 | `ui/bet_chip.png` | 11x11 | bidding |
-| `ui/bet_minus.png` | 13x13 | bidding |
-| `ui/bet_plus.png` | 13x13 | bidding |
-| `ui/card_common.png` | 64x80 | draft card frame |
-| `ui/card_epic.png` | 64x80 | draft card frame |
-| `ui/card_legendary.png` | 64x80 | draft card frame |
-| `ui/card_rare.png` | 64x80 | draft card frame |
-| `ui/card_uncommon.png` | 64x80 | draft card frame |
-| `ui/confirm.png` | 25x25 | build button |
-| `ui/invalid.png` | 25x25 | build button |
-| `ui/preview_bad.png` | 12x12 | build preview |
-| `ui/preview_ok.png` | 12x12 | build preview |
+| `ui/bet_minus.png` | 30x24 | bidding |
+| `ui/bet_plus.png` | 30x24 | bidding |
+| `ui/card_common.png` | 64x80 | draft card |
+| `ui/card_epic.png` | 64x80 | draft card |
+| `ui/card_legendary.png` | 64x80 | draft card |
+| `ui/card_rare.png` | 64x80 | draft card |
+| `ui/card_uncommon.png` | 64x80 | draft card |
+| `ui/confirm.png` | 32x32 | build button |
+| `ui/invalid.png` | 32x32 | build button |
+| `ui/more.png` | 32x32 | build button |
+| `ui/preview_bad.png` | 12x12 | one cell of the build preview |
+| `ui/preview_ok.png` | 12x12 | one cell of the build preview |
 | `ui/rarity_common.png` | 9x9 | rarity mark |
 | `ui/rarity_epic.png` | 9x9 | rarity mark |
 | `ui/rarity_legendary.png` | 9x9 | rarity mark |
 | `ui/rarity_rare.png` | 9x9 | rarity mark |
 | `ui/rarity_uncommon.png` | 9x9 | rarity mark |
-| `ui/rotate.png` | 25x25 | build button |
-| `ui/slot.png` | 32x32 | tray slot |
-| `ui/slot_selected.png` | 32x32 | tray slot |
-| `icons/airplane.png` | 32x32 | inventory tray icon |
-| `icons/barricade.png` | 32x32 | inventory tray icon |
-| `icons/bomb_dispenser.png` | 32x32 | inventory tray icon |
-| `icons/bumper.png` | 32x32 | inventory tray icon |
-| `icons/cannon.png` | 32x32 | inventory tray icon |
-| `icons/dart.png` | 32x32 | inventory tray icon |
-| `icons/fan.png` | 32x32 | inventory tray icon |
-| `icons/goblin.png` | 32x32 | inventory tray icon |
-| `icons/guardian.png` | 32x32 | inventory tray icon |
-| `icons/laser.png` | 32x32 | inventory tray icon |
-| `icons/portal_in.png` | 32x32 | inventory tray icon |
-| `icons/portal_out.png` | 32x32 | inventory tray icon |
-| `icons/spider.png` | 32x32 | inventory tray icon |
-| `icons/spikes.png` | 32x32 | inventory tray icon |
-| `icons/spring.png` | 32x32 | inventory tray icon |
-| `icons/stone.png` | 32x32 | inventory tray icon |
-| `icons/vortex.png` | 32x32 | inventory tray icon |
-| `icons/wood.png` | 32x32 | inventory tray icon |
+| `ui/rotate.png` | 32x32 | build button |
+| `ui/slot.png` | 32x32 | inventory slot |
+| `ui/slot_selected.png` | 32x32 | inventory slot |
+| `icons/airplane.png` | 32x32 | inventory and draft card picture |
+| `icons/barricade.png` | 32x32 | inventory and draft card picture |
+| `icons/bombs.png` | 32x32 | inventory and draft card picture |
+| `icons/bumper.png` | 32x32 | inventory and draft card picture |
+| `icons/cannon.png` | 32x32 | inventory and draft card picture |
+| `icons/dart.png` | 32x32 | inventory and draft card picture |
+| `icons/fan.png` | 32x32 | inventory and draft card picture |
+| `icons/goblin.png` | 32x32 | inventory and draft card picture |
+| `icons/guardian.png` | 32x32 | inventory and draft card picture |
+| `icons/laser.png` | 32x32 | inventory and draft card picture |
+| `icons/portal.png` | 32x32 | inventory and draft card picture |
+| `icons/portal_out.png` | 32x32 | inventory and draft card picture |
+| `icons/spider.png` | 32x32 | inventory and draft card picture |
+| `icons/spikes.png` | 32x32 | inventory and draft card picture |
+| `icons/spring.png` | 32x32 | inventory and draft card picture |
+| `icons/stone.png` | 32x32 | inventory and draft card picture |
+| `icons/vortex.png` | 32x32 | inventory and draft card picture |
+| `icons/wood.png` | 32x32 | inventory and draft card picture |

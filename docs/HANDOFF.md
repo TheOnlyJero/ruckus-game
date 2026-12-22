@@ -39,8 +39,8 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 9. Horde: art pack, eye laser effects, slower enemy unlocks, plane packs, Brood Mother boss, HUD fixes.
 - A browser-zoom fix was tried, made things worse, and was removed at the owner's request.
 
-## SKYFORGE (new, in progress, not in the lobby)
-Build-then-fight gamemode. Test address: `?skyforge`. Brief, plan, roadmap and what works: `docs/SKYFORGE.md`. Placeholder art (to be drawn over): `assets/skyforge/`.
+## SKYFORGE (new mode, first local version, 22 Dec)
+Draft parts with secret bids, build on floating islands, fight with one life, first to 5 points. In the lobby; 1-2 humans on one device plus bots, no online yet. Everything about it: `docs/SKYFORGE.md`. Art to draw over: `assets/skyforge/` (keep names and sizes). Checks: `node tools/skyforge/check_rules.mjs`.
 
 ## Where things are
 | Topic | Files | Doc |

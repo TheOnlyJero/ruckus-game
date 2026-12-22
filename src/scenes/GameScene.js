@@ -13,8 +13,10 @@ import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { extendPainted, extendChamber } from '../levels/extend.js';
 import { Horde } from '../horde/Horde.js';
-import { Skyforge, preloadSkyforge, buildSkyforgeStage } from '../skyforge/Skyforge.js';
-import { StandBrain } from '../skyforge/StandBrain.js';
+import { Skyforge } from '../skyforge/Skyforge.js';
+import { preloadSkyforge, buildSky } from '../skyforge/stage.js';
+import { matchState, makeFighters } from '../skyforge/state.js';
+import { islands } from '../skyforge/rules.js';
 import { HordeView } from '../horde/HordeNet.js';
 import { AnimFx, preloadAnimFx } from '../fx/AnimFx.js';
 import { ENEMY_SHEETS, EYE_FX } from '../horde/enemies.js';
@@ -39,6 +41,7 @@ import { RevDoor } from '../items/RevDoor.js';
 import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 import { prefs, buzz, strength } from '../menu/prefs.js';
+import { isTwo } from '../menu/settings.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
@@ -75,12 +78,14 @@ export class GameScene extends Phaser.Scene {
   /** the frame size of an enemy sheet (the hand-made JSONs next to the PNGs say it too; these numbers are checked against them when the Horde starts) */
   sheetFrame(k) { return { zombie: { frameWidth: 64, frameHeight: 64 }, goblin: { frameWidth: 32, frameHeight: 32 }, hornet: { frameWidth: 56, frameHeight: 56 }, plane: { frameWidth: 40, frameHeight: 31 }, eye: { frameWidth: 64, frameHeight: 65 }, eye_boss: { frameWidth: 112, frameHeight: 113 }, spider_s: { frameWidth: 62, frameHeight: 54 }, spider_l: { frameWidth: 96, frameHeight: 79 }, slime: { frameWidth: 60, frameHeight: 64 }, bomber: { frameWidth: 54, frameHeight: 74 }, golem: { frameWidth: 173, frameHeight: 152 }, ghost: { frameWidth: 80, frameHeight: 82 } }[k]; }
   /** everything a hit can land on: the fighters, and in the Horde the enemies too (bombs, boomerangs, the yo-yo... all go through this) */
-  get targets() { return this.horde ? this.fighters.concat(this.horde.enemies) : this.fighters; }
+  get targets() { return this.horde ? this.fighters.concat(this.horde.enemies) : this.skyforge ? this.fighters.concat(this.skyforge.crew.list) : this.fighters; }
+  /** the floor line under world x for something whose lowest point was at y: the arena's one floor, or in SKYFORGE whatever has been built there (far below the screen = nothing) */
+  groundAt(x, y) { return this.skyforge ? this.skyforge.nav.floor(x, y) : this.arena.gy; }
 
   create() {
     this.netSession = this.game.net || null;                           // online match (src/net/NetSession.js): the host runs the fight, the guest shows it
     this.guest = !!this.netSession && !this.netSession.host;
-    const sky = !this.netSession && !!this.game.settings.skyforge;      // SKYFORGE (test address ?skyforge): its own arena, a build phase, one life (src/skyforge/)
+    const sky = !this.netSession && /^sky/.test(this.game.settings.bot || '');      // SKYFORGE: floating islands, draft, build, one life (src/skyforge/)
     this.skyforge = null;
     const hzBot = !this.netSession && /^horde/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : sky ? 'skyforge' : hzBot ? 'ruins' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
     this.view = { w: this.scale.width, h: this.scale.height }; this.big = !!st.big; setupLayers(this);
@@ -97,7 +102,7 @@ export class GameScene extends Phaser.Scene {
 
     let isles = null;
     if (st.look === 'skyforge') {
-      isles = buildSkyforgeStage(this, W, H, gy, 2);
+      isles = islands(W, H, gy, matchState(this.game, this.view).n); buildSky(this, W, H, gy, isles);
     } else if (st.look === 'painted') {
       // the whole stage is drawn by code at exactly the screen's size: no mirroring, nothing extra to see. The ground is part
       // of the picture (no ground line); the floor itself is just an invisible solid.
@@ -151,11 +156,12 @@ export class GameScene extends Phaser.Scene {
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
     const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot === 'hordenet' ? 'horde' : this.game.settings.bot || 'normal';
     this.horde = null; this.isHorde = which === 'horde' || which === 'horde2' || (!!this.netSession && this.netSession.loadout.mode === 'horde');
-    this.two = which === 'p2' || which === 'horde2';                                          // local 2-player: a second human on the same keyboard, no brain
-    this.brain = this.two || this.isHorde || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    this.two = isTwo(which);                                          // local 2-player: a second human on the same keyboard, no brain
+    this.brain = sky || this.two || this.isHorde || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
     this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
-    if (lo) {
+    if (sky) { this.botRoll = null; this.fighters = makeFighters(this, this.game.sf, isles, this.standY, gy); }
+    else if (lo) {
       const n = lo.players.length;
       this.fighters = lo.players.map((pl, i) => { const x = Math.round(this.big ? W / 2 + (i - (n - 1) / 2) * 96 : W * (i + 1) / (n + 1)); return new Fighter(this, x, this.standY, { name: 'P' + (i + 1), colors: SKINS[pl.skin], facing: x < W / 2 ? 1 : -1, character: pl.character, hat: hatById(pl.hat), item: itemById(pl.item), traits: cleanTraits(pl.traits) }); });
     } else {
@@ -172,10 +178,6 @@ export class GameScene extends Phaser.Scene {
       if (this.isHorde && !this.two) p2.destroy();
     }
     this.player = this.fighters[0]; this.bot = this.fighters[1];
-    if (sky) {
-      if (!this.two) this.brain = new StandBrain();      // (the bots do not know about the void yet)
-      this.fighters.forEach((f, i) => { const o = isles[i]; f.setPosition(Math.round(o.x + o.w / 2), this.standY + o.y - gy); f.stocks = 1; f.item = null; });      // (items expect one solid floor: they come with the clash step)
-    }
     if (this.isHorde) this.fighters.forEach((f) => { f.hordePower = 1; });      // Horde: every human is on one team (team 0, set just below): no friendly fire
     this.fighters.forEach((f, i) => { f.slot = i; f.team = this.isHorde ? 0 : this.teams ? (i < 2 ? 0 : 1) : f.uid; });      // (alone, every fighter is his own team)
     if (this.fighters.length > 2 || this.isHorde) this.titleImg.setVisible(false);      // (the HUD of 3 or 4 fighters uses the whole top)
@@ -369,7 +371,7 @@ export class GameScene extends Phaser.Scene {
     const [p1, p2] = this.fighters;
     if (this.horde) this.horde.update(dt, rdt);
     this.dazeTick(dt); this.afx.frame();
-    if (this.skyforge && this.skyforge.building) { this.updateTags(); this.skyforge.update(rdt, dt); return; }
+    if (this.skyforge) { const hold = this.skyforge.update(rdt, dt); if (hold) { this.updateTags(); return; } }
     if (this.netSession) this.updateNetTag();
     this.updateTags();
     if (this.guest) { this.updateGuest(rdt, dt); return; }
@@ -390,7 +392,8 @@ export class GameScene extends Phaser.Scene {
         const br = this.slotBrains[i]; if (br) br.think(f, this.nearestFoe(f), dt, this.arena);
         f.step([br || this.netSession.pads[i]], dt);
       });
-    } else {
+    } else if (this.skyforge) this.skyforge.drive(dt);
+    else {
       p1.step([this.touch, this.keyboard], dt);
       if (p2) p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
     }
@@ -693,20 +696,20 @@ export class GameScene extends Phaser.Scene {
       if (res === 'hit') { if (owner) { owner.stats.hits++; owner.stats.dealt += 7; } this.spark(target.x, target.y - 8, [[255, 226, 96], [230, 104, 30]], 6); this.hitStop(0.06); this.cameras.main.shake(100, 0.004); }
       else if (res === 'blocked') this.fx('block', Math.round(target.x - dir * 4), Math.round(target.y - 6), dir);
     }
-    if (patch) this.addPatch(owner, x);
+    if (patch) this.addPatch(owner, x, y);
   }
   /** the look and sound of the bottle breaking only (the guest replays this from a host event) */
   shatterFx(x, y) {
-    const F = MOLOTOV_FX.fire, Gl = MOLOTOV_FX.glass, gy = this.arena.gy;
+    const F = MOLOTOV_FX.fire, Gl = MOLOTOV_FX.glass, gy = this.groundAt(x, y - 2);
     const fire = this.add.sprite(Math.round(x), Math.min(gy, Math.round(y) + 22), 'fx_burst', 0).setOrigin(F.anchor[0] / F.frameW, F.anchor[1] / F.frameH).setDepth(68);
     fire.play('fx_burst_play'); fire.once('animationcomplete', () => fire.destroy());
     const gl = this.add.sprite(Math.round(x), Math.round(y), 'fx_glass', 0).setOrigin(Gl.anchor[0] / Gl.frameW, Gl.anchor[1] / Gl.frameH).setDepth(69);
     gl.play('fx_glass_play'); gl.once('animationcomplete', () => gl.destroy());
     this.sfx.play('glassBreak', { x });
   }
-  addPatch(owner, x) {
-    const gy = this.arena.gy; x = Math.max(8, Math.min(this.arena.w - 8, x));
-    const p = new FirePatch(this, { id: ++this.bombId, owner, x }); this.patches.push(p);
+  addPatch(owner, x, y = this.arena.gy) {
+    const gy = this.groundAt(x, y - 6); if (gy > y + 40) return null; x = Math.max(8, Math.min(this.arena.w - 8, x));
+    const p = new FirePatch(this, { id: ++this.bombId, owner, x, y: gy }); this.patches.push(p);
     if (this.patches.length > 4) this.patches.shift().destroy();          // never more than 4 burning at once
     return p;
   }
@@ -752,6 +755,7 @@ export class GameScene extends Phaser.Scene {
       if (res === 'hit') { hurt++; if (owner) { owner.stats.hits++; owner.stats.dealt += D; } this.spark(v.x, v.y - 8, [[255, 226, 96], [230, 104, 30]], 6); this.fx('big', Math.round(v.x), Math.round(v.y - 6), dir); }
       else this.fx('block', Math.round(v.x - dir * 4), Math.round(v.y - 6), dir);
     }
+    if (this.skyforge) this.skyforge.works.blast(x, y, R, D, owner);
     if (hurt) this.hitStop(0.09);
     if (!dmg) { this.cameras.main.shake(190, hurt ? 0.01 : 0.005); if (hurt) this.match.flash(0.22, 0.1); }
   }
@@ -761,7 +765,7 @@ export class GameScene extends Phaser.Scene {
     this.fxAt = { x, t: this.time.now };
     const k = EXPLOSIONS[kind] ? kind : 'blast', e = EXPLOSIONS[k], small = k === 'blastS';
     // whole pixels at the sheet's own size (never scaled). A round blast is kept above the floor line: it is drawn no lower than the ground, so it never burns inside it.
-    let py = Math.round(y); if (k !== 'pillar') py = Math.min(py, this.arena.gy - (e.frameH - e.anchor[1]));
+    let py = Math.round(y); if (k !== 'pillar') py = Math.min(py, this.groundAt(x, y - 4) - (e.frameH - e.anchor[1]));
     const s = this.add.sprite(Math.round(x), py, 'boom_' + k, 0).setOrigin(e.anchor[0] / e.frameW, e.anchor[1] / e.frameH).setDepth(68);
     s.play('boom_' + k); s.once('animationcomplete', () => s.destroy());
     this.sfx.play('boom', { x, vol: small ? 0.6 : 1, rate: small ? 1.1 : 0.95 });

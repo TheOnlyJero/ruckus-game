@@ -5,7 +5,7 @@
 // The ICONS are plain PNG files in assets/ui/lobby/ : draw over them (same file name, same size) and the lobby shows your art. See ICON_FILES.
 import { pixelText } from '../ui/PixelText.js';
 import { wrapText } from '../items/itemInfo.js';
-import { MAPS, saveSettings, isNet } from './settings.js';
+import { MAPS, saveSettings, isNet, isTwo } from './settings.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], LAV = [205, 185, 255], GREY = [170, 176, 196], DARK = [24, 14, 52], DIM = [138, 132, 184], DIM2 = [106, 100, 144];
 const PANEL = 0x120a30, INK = 0x14121a, M = 10;
@@ -16,6 +16,7 @@ export const DIFFS = ['easy', 'normal', 'hard', 'insane'];
 export const ICON_FILES = {
   lb_mode_versus: 'mode_versus.png', lb_mode_versus_s: 'mode_versus_s.png',
   lb_mode_horde: 'mode_horde.png', lb_mode_horde_s: 'mode_horde_s.png',
+  lb_mode_skyforge: 'mode_skyforge.png', lb_mode_skyforge_s: 'mode_skyforge_s.png',
   lb_mode_training: 'mode_training.png', lb_mode_training_s: 'mode_training_s.png',
   lb_mode_locked: 'mode_locked.png', lb_mode_locked_s: 'mode_locked_s.png',
   lb_play_bot: 'play_bot.png', lb_play_two: 'play_two.png', lb_play_online: 'play_online.png', lb_play_solo: 'play_solo.png', lb_play_coop: 'play_coop.png',
@@ -36,11 +37,16 @@ export const GAME_MODES = [
       { id: 'solo', name: 'SOLO', sub: 'HOLD OUT ALONE', icon: 'lb_play_solo', col: 0x7a58d0, dk: 0x4a3490, bot: 'horde' },
       { id: 'coop', name: 'CO-OP', sub: 'TWO FIGHTERS ONE SCREEN', icon: 'lb_play_coop', col: 0xd0508c, dk: 0x8a2c5e, bot: 'horde2' },
       { id: 'online', name: 'ONLINE', sub: 'HOST OR JOIN 2-4 PLAYERS', icon: 'lb_play_online', col: 0x2a9a9a, dk: 0x1a6060, bot: 'hordenet' }] },
+  { id: 'skyforge', name: 'SKYFORGE', short: 'BUILD THEN FIGHT', sub: 'BUILD TRAPS THEN FIGHT', tag: '1-4 FIGHTERS', col: 0xd08a30, dk: 0x7a4420, icon: 'lb_mode_skyforge', sky: true, def: 'sky',
+    play: [
+      { id: 'solo', name: 'VS BOTS', sub: 'BUILD AGAINST THE COMPUTER', icon: 'lb_play_bot', col: 0xd08a30, dk: 0x7a4420, bot: 'sky' },
+      { id: 'two', name: '2 PLAYER', sub: 'SAME SCREEN SECRET BIDS', icon: 'lb_play_two', col: 0x7a58d0, dk: 0x4a3490, bot: 'sky2' },
+      { id: 'online', name: 'ONLINE', sub: 'COMING LATER', icon: 'lb_play_online', locked: true }] },
   { id: 'training', name: 'TRAINING', short: 'DUMMY PRACTICE', sub: 'PRACTISE ON A DUMMY', tag: 'SOLO', col: 0x2a9a9a, dk: 0x1a6060, icon: 'lb_mode_training', def: 'dummy', bot: 'dummy' },
   { id: 'soon', name: '? ? ?', short: 'COMING SOON', sub: 'MORE MODES COMING', tag: 'LOCKED', col: 0x4a4770, dk: 0x302e50, icon: 'lb_mode_locked', locked: true },
 ];
 /** which mode a saved `bot` setting belongs to */
-export const modeOfBot = (bot) => (bot === 'horde' || bot === 'horde2' || bot === 'hordenet' ? 'horde' : bot === 'dummy' ? 'training' : 'versus');
+export const modeOfBot = (bot) => (/^sky/.test(bot) ? 'skyforge' : bot === 'horde' || bot === 'horde2' || bot === 'hordenet' ? 'horde' : bot === 'dummy' ? 'training' : 'versus');
 export const modeById = (id) => GAME_MODES.find((m) => m.id === id) || GAME_MODES[0];
 /** the PLAY screen option that a `bot` setting means */
 const optionOf = (md, bot) => { if (!md.play) return 0; const i = md.play.findIndex((o) => (o.bot ? o.bot === bot : DIFFS.includes(bot))); return Math.max(0, i); };
@@ -90,7 +96,7 @@ export const lobbyMenuMethods = {
     this.ovText(M, 7, title, GOLD, 3, 2); this.ovButton(this.W - M - 60, 6, 60, 18, 'BACK', () => this.lbBack());
   },
   lbBack() {
-    const two = this.st.bot === 'p2' || this.st.bot === 'horde2', was = this.two; this.closeItems();
+    const two = isTwo(this.st.bot), was = this.two; this.closeItems();
     if (two !== was) this.scene.restart(); else this.refresh();      // one fighter or two: lay the lobby out again
   },
 
@@ -126,10 +132,10 @@ export const lobbyMenuMethods = {
   setMode(id) {
     const md = modeById(id); if (md.locked) return;
     const cur = modeOfBot(this.st.bot), was = this.two;
-    if (cur === 'versus') this.st.lastVs = this.st.bot; else if (cur === 'horde') this.st.lastHz = this.st.bot;
-    this.st.bot = md.id === 'versus' ? (this.st.lastVs || md.def) : md.id === 'horde' ? (this.st.lastHz || md.def) : md.def;
+    if (cur === 'versus') this.st.lastVs = this.st.bot; else if (cur === 'horde') this.st.lastHz = this.st.bot; else if (cur === 'skyforge') this.st.lastSky = this.st.bot;
+    this.st.bot = md.id === 'versus' ? (this.st.lastVs || md.def) : md.id === 'horde' ? (this.st.lastHz || md.def) : md.sky ? (this.st.lastSky || md.def) : md.def;
     saveSettings(this.st); this.sfx.play('color');
-    if ((this.st.bot === 'p2' || this.st.bot === 'horde2') !== was) this.scene.restart(); else this.refresh();
+    if (isTwo(this.st.bot) !== was) this.scene.restart(); else this.refresh();
   },
   stepMode(d) { const list = GAME_MODES.filter((m) => !m.locked), i = list.findIndex((m) => m.id === modeOfBot(this.st.bot)); this.setMode(list[(i + d + list.length) % list.length].id); },
 
@@ -170,6 +176,7 @@ export const lobbyMenuMethods = {
     md.play.forEach((p, i) => o.hits.push({ x: o.x0 + i * (cw + gap), y: o.y, w: cw, h: o.ch, fn: () => { this.playPick(i); if (isNet(this.st.bot)) this.playStart(); } }));      // (ONLINE goes straight on to the HOST / JOIN screen)
     const bx = o.x0 + n * cw + (n - 1) * gap - 158, by = Math.min(H - M - 30, o.by + 20);
     if (md.diffs) DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => { if (!isNet(this.st.bot)) this.playDiff(d); } }));
+    if (md.sky) { DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => this.skySet('skyDiff', d) })); [2, 3, 4].forEach((n, i) => o.hits.push({ x: o.x0 + 54 + i * 32, y: o.by + 19, w: 32, h: 24, fn: () => this.skySet('skyN', n) })); }
     if (md.maps) { o.hits.push({ x: o.x0 + 25, y: o.by + 21, w: 22, h: 22, fn: () => { if (isNet(this.st.bot)) return; this.setMap(-1); this.lbPlay(); } }); o.hits.push({ x: o.x0 + 123, y: o.by + 21, w: 22, h: 22, fn: () => { if (isNet(this.st.bot)) return; this.setMap(1); this.lbPlay(); } }); }
     this.ovButtonBig(bx, by, 158, 26, '', () => this.playStart()); o.go = { x: bx + 79, y: by + 14 };
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });
@@ -189,7 +196,10 @@ export const lobbyMenuMethods = {
       this.lbText(x0, by + 4, 'DIFFICULTY', GOLD, 1, 0);
       DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), vsBot && bot === d, !vsBot));
     }
-    if (net) { /* the host picks the map on the next screen */ } else if (md.maps) {
+    if (md.sky) {
+      const N = this.st.skyN || 2, D = this.st.skyDiff || 'normal', bots = N > (isTwo(bot) ? 2 : 1); this.lbText(x0, by + 4, 'BOT LEVEL', bots ? GOLD : GREY, 1, 0); DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), bots && d === D, !bots));
+      this.lbText(x0, by + 28, 'FIGHTERS', GOLD, 1, 0); [2, 3, 4].forEach((n, i) => this.lbChip(x0 + 56 + i * 32, by + 23, 28, 16, String(n), n === N));
+    } else if (net) { /* the host picks the map on the next screen */ } else if (md.maps) {
       const m = MAPS.find((q) => q.id === this.st.stage) || MAPS[0];
       this.lbText(x0, by + 28, 'MAP', GOLD, 1, 0);
       for (const [ax, ch] of [[x0 + 28, '<'], [x0 + 126, '>']]) { this.ovRect(ax, by + 24, 16, 16, 0x6a58b0, 1, 83, true); this.ovRect(ax, by + 22, 16, 16, 0xcdb9ff, 1, 84, true); this.lbText(ax + 8, by + 31, ch, DARK, 2, 0, 0.5, 0.5); }
@@ -207,9 +217,10 @@ export const lobbyMenuMethods = {
   playPick(i) {
     const o = this.ov, p = o.md.play[i]; if (p.locked) { this.sfx.play('hit'); return; }
     o.sel = i; this.st.bot = p.bot || (DIFFS.includes(this.st.lastVs) ? this.st.lastVs : 'normal');
-    if (o.md.id === 'versus') this.st.lastVs = this.st.bot; else if (o.md.id === 'horde') this.st.lastHz = this.st.bot;
+    if (o.md.id === 'versus') this.st.lastVs = this.st.bot; else if (o.md.id === 'horde') this.st.lastHz = this.st.bot; else if (o.md.sky) this.st.lastSky = this.st.bot;
     saveSettings(this.st); this.sfx.play('color'); this.lbPlay();
   },
+  skySet(k, v) { this.st[k] = v; saveSettings(this.st); this.sfx.play('color'); this.lbPlay(); },
   playDiff(d) { const o = this.ov; o.sel = 0; this.st.bot = d; this.st.lastVs = d; saveSettings(this.st); this.sfx.play('color'); this.lbPlay(); },
   playStart() { this.closeItems(); this.go(); },
   playKeys(J, k) {
@@ -220,6 +231,8 @@ export const lobbyMenuMethods = {
     if (C) { this.playStart(); return; }
     if (L || R) { const n = md.play.length; let i = o.sel; for (let s = 0; s < n; s++) { i = (i + (R ? 1 : -1) + n) % n; if (!md.play[i].locked) break; } this.playPick(i); }
     if ((U || D) && md.diffs && o.sel === 0) { const i = DIFFS.indexOf(this.st.bot); this.playDiff(DIFFS[Math.max(0, Math.min(DIFFS.length - 1, (i < 0 ? 1 : i) + (D ? 1 : -1)))]); }
+    if ((U || D) && md.sky) { const i = DIFFS.indexOf(this.st.skyDiff || 'normal'); this.skySet('skyDiff', DIFFS[Math.max(0, Math.min(DIFFS.length - 1, i + (D ? 1 : -1)))]); }
+    if (T && md.sky) this.skySet('skyN', 2 + (((this.st.skyN || 2) - 1) % 3));
     if (T && md.maps && !isNet(this.st.bot)) { this.setMap(1); this.lbPlay(); }
   },
 };

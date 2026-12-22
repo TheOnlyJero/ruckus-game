@@ -37,12 +37,13 @@ export class WaterStream {
   }
   step(dt, emitting, fighters) {
     if (emitting) { this.acc += RATE * dt; const n = Math.floor(this.acc); this.acc -= n; this.emit(n); }
-    const gy = this.scene.arena.gy, boxes = fighters.filter((f) => f !== this.who() && !f.dead).map((f) => [f, this.box(f)]);
+    const boxes = fighters.filter((f) => f !== this.who() && !f.dead).map((f) => [f, this.box(f)]);
     for (const p of this.drops) {
       const px = p.x, py = p.y;
       p.vy += GRAV * dt; p.vx *= 1 - 0.25 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += dt;
       if (p.a >= p.life) { p.dead = true; continue; }
       if (p.mist) continue;
+      const gy = this.scene.groundAt(p.x, py);
       if (p.y >= gy - 1) { p.dead = true; this.burst(p.x, gy - 2, p.vx * 0.3, 90, 2, 0.28); continue; }          // the floor: it splashes into a few small drops
       for (const [f, b] of boxes) {
         if (p.x > b.l && p.x < b.r && p.y > b.t && p.y < b.b + 4 && px <= b.r + 12) { p.dead = true; this.struck.add(f); this.burst(p.x, p.y, -p.vx * 0.4, 70, 2, 0.22); break; }      // a fighter stops it

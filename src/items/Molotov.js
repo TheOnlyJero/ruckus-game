@@ -44,14 +44,14 @@ export class Bottle {
   }
   update(dt) {
     const s = this.scene, a = s.arena, R = BOTTLE_R;
-    this.t += dt; this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
-    let hit = null, broke = false;
+    const y0 = this.y + R; this.t += dt; this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
+    const gy = s.groundAt(this.x, y0); let hit = null, broke = false;
     for (const f of s.targets) {
       if (f.dead || f === this.owner || this.t < 0.05) continue;
       const b = f.body;
       if (this.x > b.left - R && this.x < b.right + R && this.y > b.top - R && this.y < b.bottom + R) { hit = f; break; }
     }
-    if (this.y + R >= a.gy) { this.y = a.gy - R; broke = true; }
+    if (this.y + R >= gy) { this.y = gy - R; broke = true; }
     if (!s.open && (this.x < R || this.x > a.w - R || this.y < R)) { this.x = Math.max(R, Math.min(a.w - R, this.x)); this.y = Math.max(R, this.y); broke = true; }
     if (this.x < -120 || this.x > a.w + 120 || this.y > a.h + 160) { this.dead = true; return; }      // flew off the stage
     this.look();
@@ -67,9 +67,9 @@ export class Bottle {
 
 /** the flames on the floor: they burn for a few seconds and hurt (a little, over and over) whoever stands in them, except whoever threw it */
 export class FirePatch {
-  constructor(scene, { id, owner = null, x, sim = true }) {
-    this.scene = scene; this.id = id; this.owner = owner; this.x = Math.round(x); this.sim = sim; this.age = 0; this.dead = false; this.tick = PATCH_TICK * 0.5;
-    this.sprite = scene.add.sprite(this.x, scene.arena.gy, 'fx_patch', 0).setOrigin(25 / 51, 31 / 32).setDepth(5);
+  constructor(scene, { id, owner = null, x, y = scene.arena.gy, sim = true }) {
+    this.y = y; this.scene = scene; this.id = id; this.owner = owner; this.x = Math.round(x); this.sim = sim; this.age = 0; this.dead = false; this.tick = PATCH_TICK * 0.5;
+    this.sprite = scene.add.sprite(this.x, y, 'fx_patch', 0).setOrigin(25 / 51, 31 / 32).setDepth(5);
     this.sprite.play('fx_patch_loop');
     if (sim) scene.sfx.play('fireStart', { x: this.x, vol: 0.7 });      // (the guest hears it from the host's event)
   }
@@ -79,11 +79,11 @@ export class FirePatch {
     if (this.age >= PATCH_LIFE) { this.dead = true; return; }
     if (!this.sim || this.tick > 0) return;
     this.tick = PATCH_TICK;
-    const gy = this.scene.arena.gy;
+    const gy = this.y;
     for (const f of this.scene.targets) {
       if (f === this.owner || f.dead) continue;
       const b = f.body;
-      if (b.right > this.x - PATCH_HALF && b.left < this.x + PATCH_HALF && b.bottom > gy - 24) this.scene.burn(f, this);
+      if (b.right > this.x - PATCH_HALF && b.left < this.x + PATCH_HALF && b.bottom > gy - 24 && b.top < gy) this.scene.burn(f, this);
     }
   }
   destroy() { this.dead = true; this.sprite.destroy(); }

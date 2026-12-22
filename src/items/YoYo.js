@@ -51,10 +51,10 @@ export class YoYo {
   /** move by its own speed, kept inside the length of the string (a taut string takes the outward speed away: it swings round), and bounce a little on the floor */
   integrate(dt, hx, hy) {
     const a = this.scene.arena;
-    this.x += this.vx * dt; this.y += this.vy * dt;
+    const y0 = this.y + YO_R; this.x += this.vx * dt; this.y += this.vy * dt;
     const dx = this.x - hx, dy = this.y - hy, d = Math.hypot(dx, dy);
     if (d > STRING) { const nx = dx / d, ny = dy / d, out = this.vx * nx + this.vy * ny; this.x = hx + nx * STRING; this.y = hy + ny * STRING; if (out > 0) { this.vx -= nx * out; this.vy -= ny * out; } }
-    if (this.y > a.gy - YO_R) { this.y = a.gy - YO_R; if (this.vy > 0) this.vy = -this.vy * 0.35; this.vx *= 0.9; }
+    const gy = this.scene.groundAt(this.x, y0); if (this.y > gy - YO_R) { this.y = gy - YO_R; if (this.vy > 0) this.vy = -this.vy * 0.35; this.vx *= 0.9; }
     if (this.x < YO_R || this.x > a.w - YO_R) { this.x = Math.max(YO_R, Math.min(a.w - YO_R, this.x)); this.vx = -this.vx * 0.3; }
   }
   /** special pressed again while it sleeps: pull it back now */

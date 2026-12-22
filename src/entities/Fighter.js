@@ -143,11 +143,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
         this.buffered = 0; this.coyote = 0; this.jumpAge = 0;
         this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
       }
-      if (this.wings) {      // ANGEL: one extra jump in the air, with a flap of the wings
-        if (onGround) this.airJumps = this.character.airJumps || 1;
+      if (this.wings || this.skyJumps) {      // ANGEL: one extra jump in the air, with a flap of the wings (skyJumps: SKYFORGE gives everybody one more)
+        if (onGround) this.airJumps = (this.wings ? this.character.airJumps || 1 : 0) + (this.skyJumps || 0);
         else if (pressed && !jumpedNow && this.coyote <= 0 && this.airJumps > 0 && !this.move && !this.guarding) {
           this.airJumps--; this.flapT = 0.3; this.buffered = 0;
-          this.setVelocityY(-PLAYER.jumpSpeed * 1.02 * this.stat.jump); this.jumpAge = 0; if (this.scene.vfx) { this.scene.vfx('ring', Math.round(this.x), Math.round(this.y), 1, 26, 1); this.scene.vfx('feather', Math.round(this.x), Math.round(this.y - 10), 1, 8); }
+          this.setVelocityY(-PLAYER.jumpSpeed * 1.02 * this.stat.jump); this.jumpAge = 0; if (this.scene.vfx) { this.scene.vfx('ring', Math.round(this.x), Math.round(this.y), 1, 26, 1); if (this.wings) this.scene.vfx('feather', Math.round(this.x), Math.round(this.y - 10), 1, 8); }
           this.scene.sfx.play('jump', { x: this.x, vol: 0.8 });
           this.scene.spark(Math.round(this.x), Math.round(this.y + 6), [[255, 252, 244], [250, 243, 228], [238, 226, 205]], 7);
         }

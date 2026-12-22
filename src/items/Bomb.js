@@ -42,10 +42,10 @@ export class Bomb {
   update(dt) {
     const s = this.scene, a = s.arena, R = this.R;
     this.t += dt; this.fuse -= dt;
-    this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
-    this.grounded = false;
-    if (this.y + R >= a.gy) {                                                         // the floor: a small bounce, then it rolls to a stop
-      this.y = a.gy - R; this.grounded = true;
+    const y0 = this.y + R; this.vy += G * dt; this.x += this.vx * dt; this.y += this.vy * dt;
+    this.grounded = false; const gy = s.groundAt(this.x, y0);
+    if (this.y + R >= gy) {                                                         // the floor: a small bounce, then it rolls to a stop
+      this.y = gy - R; this.grounded = true;
       if (this.vy > 90 * UNITS) this.vy = -this.vy * 0.38; else this.vy = 0;
       this.vx *= Math.max(0, 1 - 7 * dt);
       if (this.kind === 'mine') this.vx = 0;
@@ -66,7 +66,7 @@ export class Bomb {
       else if (this.kind === 'mine' && this.t > 0.5 && Math.abs(f.x - this.x) < 22 && this.y > b.top - 10 && this.y < b.bottom + 8) boom = true;
     }
     this.look();
-    if (boom) { this.dead = true; if (this.grounded || this.y + R >= a.gy - 2) s.explode({ x: Math.round(this.x), y: a.gy, owner: this.owner, kind: 'pillar' });      // on the ground: the pillar burns up from the floor line itself
+    if (boom) { this.dead = true; if (this.grounded || this.y + R >= gy - 2) s.explode({ x: Math.round(this.x), y: gy, owner: this.owner, kind: 'pillar' });      // on the ground: the pillar burns up from the floor line itself
       else s.explode({ x: Math.round(this.x), y: Math.round(this.y), owner: this.owner, kind: 'blast' }); }
   }
 

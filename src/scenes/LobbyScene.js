@@ -15,7 +15,7 @@ import { vfx as playVfx, FX_COLORS, ARC_STYLES } from '../fx/Effects.js';
 import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../traits/traits.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
-import { MAPS, BOTS, saveSettings, isNet } from '../menu/settings.js';
+import { MAPS, BOTS, saveSettings, isNet, isTwo } from '../menu/settings.js';
 import { lobbyMenuMethods, preloadLobbyIcons } from '../menu/lobbyModes.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52];
@@ -36,8 +36,8 @@ export class LobbyScene extends Phaser.Scene {
   create() {
     const game = this.game;
     if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
-    delete game.settings.skyforge;      // back in the lobby: the SKYFORGE test is over
-    this.st = game.settings; this.two = this.st.bot === 'p2' || this.st.bot === 'horde2'; this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.traits = [savedTraits(1), savedTraits(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
+    game.sf = null;      // back in the lobby: a SKYFORGE match is over
+    this.st = game.settings; this.two = isTwo(this.st.bot); this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.traits = [savedTraits(1), savedTraits(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
@@ -248,7 +248,7 @@ export class LobbyScene extends Phaser.Scene {
   setBot(d) {
     const was = this.two, i = (BOTS.indexOf(this.st.bot) + d + BOTS.length) % BOTS.length;
     this.st.bot = BOTS[i]; saveSettings(this.st); this.sfx.play('color');
-    if ((this.st.bot === 'p2' || this.st.bot === 'horde2') !== was) this.scene.restart(); else this.refresh();      // one fighter or two: lay the lobby out again
+    if (isTwo(this.st.bot) !== was) this.scene.restart(); else this.refresh();      // one fighter or two: lay the lobby out again
   }
   pick(i) { if (!this.two || i === this.ed) return; this.ed = i; this.refresh(); this.sfx.play('color'); }
   setSkin(i) {

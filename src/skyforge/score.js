@@ -1,0 +1,33 @@
+/** SKYFORGE: who hurt whom, who gets the K.O., and the points of a round. Pure, tested by tools/skyforge/check_rules.mjs */
+const RECENT = 4;      // seconds: a fall this soon after a hit or a shove belongs to whoever did it
+
+export class Ledger {
+  constructor(n) { this.damageByAttacker = Array.from({ length: n }, () => Array.from({ length: n }, () => ({ own: 0, build: 0 }))); this.last = Array(n).fill(null); }
+  /** attacker hurt victim. build = with something he built or summoned, not with his own hands or item */
+  hit(victim, attacker, dmg, build, t) {
+    if (victim === attacker || attacker == null || attacker < 0) return;
+    this.damageByAttacker[victim][attacker][build ? 'build' : 'own'] += dmg; this.last[victim] = { slot: attacker, build: !!build, t };
+  }
+  /** a shove without damage (fan, spring, vortex): it only counts for a fall right after it */
+  touch(victim, attacker, t) { if (victim === attacker || attacker == null || attacker < 0) return; const l = this.last[victim]; if (!l || t - l.t > 0.6 || l.shove) this.last[victim] = { slot: attacker, build: true, t, shove: true }; }
+  /** who gets the K.O. of this victim: the last one to touch him, or, when that is too long ago, the one who did the most damage. null = nobody */
+  credit(victim, t) {
+    const l = this.last[victim]; if (l && t - l.t <= RECENT) return { slot: l.slot, build: l.build };
+    let best = null, top = 0; this.damageByAttacker[victim].forEach((d, slot) => { const s = d.own + d.build; if (s > top) { top = s; best = { slot, build: d.build > d.own }; } });
+    return best;
+  }
+}
+
+/** the scoring rules. A new bonus = a new entry: r = { alive: [slots], kos: [{ victim, by: { slot, build } | null }] } -> add(slot, points, label) */
+export const SCORING = [
+  (r, add) => { if (r.alive.length === 1) add(r.alive[0], 1, 'LAST ONE STANDING'); },
+  (r, add) => { for (const k of r.kos) if (k.by && k.by.build) add(k.by.slot, 0.5, 'TRAP K.O.'); },
+];
+/** [{ points, why: [labels] }] per player */
+export function scoreRound(n, r) {
+  const out = Array.from({ length: n }, () => ({ points: 0, why: [] }));
+  for (const rule of SCORING) rule(r, (slot, pts, label) => { out[slot].points += pts; out[slot].why.push(label); });
+  return out;
+}
+/** the winner's slot once somebody has `target` points and nobody else as many, or -1 */
+export function matchWinner(scores, target) { const top = Math.max(...scores); return top >= target && scores.filter((s) => s === top).length === 1 ? scores.indexOf(top) : -1; }

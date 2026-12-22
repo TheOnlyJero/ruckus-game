@@ -2,7 +2,8 @@
 
 A build-then-fight mode: every player starts on a floating island, gets parts, builds, then fights with one life. First to 5 points.
 
-Test it: `https://theonlyjero.github.io/ruckus-game/?skyforge` (not in the lobby yet).
+**State: the first local version is playable** (lobby > GAME MODES > SKYFORGE: 1 or 2 humans, 2 to 4 fighters, bots fill the rest). Online is not built.
+Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / normal / hard / insane), `?skyforge=2p` for two on one screen.
 
 ## The design (from the owner's brief)
 1. **Draft / bet** (15-25 s): 6 random parts, at least one Epic or better. Each player splits 20 points in secret; highest bid wins; unspent points are lost; fair tie-break; parts with no bid go to a 5 s free grab.
@@ -12,53 +13,37 @@ Test it: `https://theonlyjero.github.io/ruckus-game/?skyforge` (not in the lobby
 - **Rarity**: common (white), uncommon (green), rare (blue), epic (purple), legendary (gold).
 - **Later parts**: jelly / ice / disappearing / conveyor / cloud platforms, seesaws, drawbridges, bunkers; boxing gloves, banana peels, bear traps, quicksand, electric fences; bubble / freeze / boomerang turrets; drop hatches, grapple anchors; slime, golem, ghost, knight, dragon, bomb imp; shields, totems, beacons, magnets, gravity pads, mystery boxes, decoys.
 
-## What the existing game gives us
-| Need | Reuse | Note |
-|---|---|---|
-| Movement, combat, knockback, guard, traits, characters | `entities/Fighter.js`, `combat/`, `traits/` | used as they are |
-| Damage attribution | `Fighter.receive(hit)` | every hit passes through it with `hit.src`: one place to record damage |
-| Solid and jump-through platforms | `scene.addSolid` (+ `checkCollision`, as `levels/ruins.js`) | used for islands and planks |
-| Start, K.O., winner, win screen, rematch | `match/Match.js` | one life = `stocks = 1` |
-| A mode controller beside the scene | like `horde/Horde.js` | `skyforge/Skyforge.js` |
-| Online | `net/NetSession.js` (the host runs the game, guests send input) | needs new messages, see below |
-| UI text, sounds, sparks | `ui/PixelText.js`, `audio/`, `scene.spark / vfx` | |
-
-## What does not exist yet, or does not fit
-- **No rounds or points.** `Match` is a single match. A small layer above it has to keep score, kits and placed parts across scene restarts.
-- **Items assume one solid floor** (`arena.gy`): molotov fire, water stream, blast height. They are switched off in SKYFORGE until fixed.
-- **Horde enemies also walk on `arena.gy`** (`horde/Enemy.js`), so summons need their own "what is under me" movement. Their sprites and attack ideas can be reused.
-- **Bots know nothing about the void.** The test opponent stands still.
-- **Online**: placements go guest to host, the host checks them with `skyforge/rules.js` (pure, written for this) and sends the list. Secret bids stay on the host until the reveal. The hosted relay has a daily message allowance, so send events, not every frame.
+## How it works now
+- **Rounds:** every round is a fresh start of GameScene; `state.js` (on `game.sf`) keeps points, kits, built parts and looks. `Skyforge.js` runs draft > build > clash > score. The fight itself is the normal `Match` with one life.
+- **Draft:** 25 s. Ties go to the player with fewer points, then to who won less in this draft, then a coin toss. Two humans on one device: bid in turns ("P2 look away"); in the scramble each has his own half of the screen.
+- **Build:** 60 s (45 s each for two humans, one after the other). Everybody also gets planks: 3 wood + 1 stone at the start, 2 wood more every round, so nobody is ever stuck.
+- **Clash:** parts wake up after 1.2 s. After 40 s the void rises until somebody is left. Everybody has one extra air jump in this mode (the Angel has two).
+- **Who can be hurt:** spikes, spring, bumper, fan and portal work on everybody, the owner too. Turrets, bombs, the vortex and creatures only go for the owner's foes. Broken parts are back next round.
+- **Creatures** are the Horde's enemies: same class, AI, sheets and numbers (plane, spider_s, goblin, golem). `Crew.js` gives every owner a view of the scene in which "the humans" are his opponents; `SkyNav.js` is their path finder over built floors. At most 10 at once.
+- **Points:** `score.js`. Every blow goes through `Fighter.receive`, wrapped once in `Skyforge.js`, so the ledger sees everything. Shoves without damage (fan, spring, vortex) count for a fall right after them.
+- **Items** now ask `scene.groundAt(x, y)` for the floor (in every other mode that is still the one floor line).
 
 ## Files
-```
-src/skyforge/parts.js       the part registry (data) and rarities       done
-src/skyforge/rules.js       islands, grid, placement rules (pure)       done
-src/skyforge/Skyforge.js    build phase: ghost, tray, placing           done
-src/skyforge/StandBrain.js  test opponent                               done
-src/skyforge/Rounds.js      phases, points, what carries over           to do
-src/skyforge/Draft.js       cards and bids                              to do
-src/skyforge/score.js       damage records and scoring rules (pure)     to do
-src/skyforge/behaviors/     one file per trap / turret kind             to do
-src/skyforge/Summon.js      shared creature movement and targeting      to do
-assets/skyforge/            placeholder art (see its README.md)         done
-tools/skyforge/             make_art.py, check_rules.mjs                done
-```
-Adding a part: an entry in `parts.js`, its PNG, and (when it does something) a behaviour file named by the entry.
+| File in `src/skyforge/` | What |
+|---|---|
+| `parts.js` | the parts as data: rarity, size, numbers. A new part starts here |
+| `behaviors.js` | what each kind of part does, one entry per kind |
+| `Works.js` | built parts in the world: pictures, solid boxes, health, shots |
+| `Crew.js`, `SkyNav.js` | creatures, path finding |
+| `rules.js`, `draft.js`, `score.js` | islands + grid + placement, bidding, points. Pure, tested by `node tools/skyforge/check_rules.mjs` |
+| `Skyforge.js`, `state.js`, `stage.js` | the round, what lasts between rounds, sky and islands |
+| `Layer.js`, `DraftView.js`, `BuildView.js`, `ScoreView.js` | the screens |
+| `SkyBrain.js`, `botBuild.js` | how bots fight and build |
 
-## Roadmap
-1. [x] Inspect and plan.
-2. [x] Arena and islands, test address.
-3. [x] Build phase: grid, ghost, rotate, place, timer, READY; wood (jump-through) and stone (solid).
-4. [x] Placeholder art for the starting roster and the UI.
-5. [ ] Traps: spikes, spring, bumper, barricade (with health). Damage records.
-6. [ ] Rounds and scoring, first to 5, parts carried over.
-7. [ ] Draft, bids and free grab.
-8. [ ] Items on a floorless arena; a second builder on one screen; 3-4 players.
-9. [ ] Turrets and launchers, then summons (with a cap for phone speed).
-10. [ ] Online.
-11. [ ] Lobby entry, polish, phone testing.
+**Adding a part:** an entry in `parts.js` + its PNG in `assets/skyforge/` + `icons/<id>.png`; a new kind of behaviour is one entry in `behaviors.js`. A creature is an entry with the `type` of an enemy from `horde/enemies.js`. Run the check.
 
-## Open questions for the owner
-- Online first, or playable on one device first? (Secret bids need online, or a pass-the-phone screen.)
-- One-screen arena (as now) or a bigger scrolling one for 4 players?
+## Known limits
+- Bots sometimes find no way across and wait for the void.
+- Creatures cannot climb walls; the spider runs and jumps like in the Horde.
+- Balance numbers are a first guess: only bots have played full matches.
+- Not tested on a real phone.
+
+## Next
+1. Play it, tune numbers.
+2. Online: placements go guest > host, checked with `rules.js`; bids stay on the host until the reveal; send events, not every frame (the relay has a daily allowance).
+3. More parts from the list above, the owner's own art, sounds of its own.
