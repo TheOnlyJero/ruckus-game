@@ -23,25 +23,28 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 - **Build:** 60 s (45 s each for two humans, one after the other). Everybody also gets planks: 5 short + 1 long plank + 1 stone at the start, 3 short more every round. On purpose too few to cross at once: the owner wants the first rounds to be about building. A round in which the void takes everybody at the same moment is a draw.
 - **Clash:** parts wake up after 1.2 s. After 50 s the void rises until somebody is left. Everybody has one extra air jump in this mode (the Angel has two).
 - **Who can be hurt:** spikes, spring, bumper, fan and portal work on everybody, the owner too. Turrets, bombs, the vortex and creatures only go for the owner's foes. Broken parts are back next round.
-- **Creatures** are the Horde's enemies: same class, AI, sheets and numbers (plane, spider_s, goblin, golem). `Crew.js` gives every owner a view of the scene in which "the humans" are his opponents; `SkyNav.js` is their path finder over built floors. At most 10 at once. They are used up: a creature fights in one round and is gone.
+- **Creatures** are the Horde's enemies: same class, AI, sheets and numbers (every non-boss enemy: plane, spider_s, goblin, golem, hornet, zombie, slime, eye, bomber, ghost, spider_l). The eyes' lasers and the webs are the Horde's own shot code; a wall or floor stops them; a slime splits; the bomber's fuse waits until a foe is within 220 px. `Crew.js` gives every owner a view of the scene in which "the humans" are his opponents; `SkyNav.js` is their path finder over built floors. At most 10 at once. They are used up: a creature fights in one round and is gone.
 - **Points:** `score.js`. Last one standing 1; a K.O. by your trap or creature 0.5. If that K.O. is the one that wins the round, it is only the 0.5. Every blow goes through `Fighter.receive`, wrapped once in `Skyforge.js`, so the ledger sees everything. Shoves without damage (fan, spring, vortex) count for a fall right after them.
 - **Bots give up:** a bot with no way to anybody (and nobody to it) and no blows for 14 to 19 s jumps into the void (`SkyBrain.hopeless`), so stranded early rounds end quickly. A round in which nobody was hit or shoved gives no points to anybody (and Double or Nothing costs nothing).
 - **Cards** (`cards.js`, kind `card`) are won like parts but played, not built: they lie in the tray with a USE button, and unused ones stay for later rounds. Repo Man and Glow Paint need a target: NEXT goes round the rivals' parts (the camera goes there), a tap on the marked part or USE plays the card. Everybody reads who played what (`Skyforge.say`).
 - **Tax Collector:** next draft each rival bids with 3 fewer points and you with 3 more per rival (`budgets`). Not for the leader.
 - **Double or Nothing:** last one standing is worth 2 in all, anything else is -1 (never below 0).
 - **Fog Machine:** hides its owner's parts around it (`Tricks.hidden`) from everybody else until FIGHT, also from cards and bots. On one shared screen nobody sees through any fog except the one who is building.
-- **Glow Paint:** a painted trap shines through fog and hurts the painter half as much (our addition: without a fog machine there is nothing to reveal). There are no trapdoors yet.
+- **Glow Paint:** a painted trap shines through fog and hurts the painter half as much (our addition: without a fog machine there is nothing to reveal).
 - **Termites** eat the rival plank nearest to the last one they ate, every 5 s, for this round. A plank that touches a stone slab of the same owner is safe. The nest can be broken.
 - **Mystery Crate:** opens where you put it; what does not fit there, and cards, go to the tray. One in ten: the rubber duck.
 - **Decoy:** a still copy of its owner. Rival creatures within 340 px go for it, turrets hit it, bots fall for it by level (`FOOLED`).
 - **Bell / bubble:** half gravity and 1.4x knockback for everybody for 6 s / half speed inside. The bubble works through `Skyforge.pace(x, y)`; fighters are slowed for the physics engine only (`slowDown` / `fullSpeed`).
 - **Items** now ask `scene.groundAt(x, y)` for the floor (in every other mode that is still the one floor line).
+- **Platforms, bridges and movement gear** (`gear.js`, all 20 from the ideas list): parts that move or switch off make their own solid boxes (`W.box` / `W.shape`, `custom: true` in `parts.js`). The item button is offered to built parts first (`Skyforge.use`: trapdoor, swap totem). The island seed grows at the end of each round (`Skyforge.next`); broken while growing, it is gone for good.
+- **Choices made where the idea did not say:** trapdoor opens for 2 s; the domino row only falls when hit from the back end (or by a blast) and then lies as a bridge; the drawbridge stays up until its owner comes near; skates last until a wall, a rival or 5 s; the swap totem gives one swap, used with the item button; the umbrella opens while you hold jump.
 
 ## Files
 | File in `src/skyforge/` | What |
 |---|---|
 | `parts.js` | the parts as data: rarity, size, numbers. A new part starts here |
 | `behaviors.js` | what each kind of part does, one entry per kind |
+| `gear.js` | the same for platforms, bridges and movement gear |
 | `Works.js` | built parts in the world: pictures, solid boxes, health, shots |
 | `cards.js` | what the cards do, crate contents, which card a bot plays. Pure |
 | `Tricks.js` | fog, paint, the decoy's disguise |
@@ -57,6 +60,7 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 
 ## Known limits
 - With 3 or 4 fighters the outer islands have one neighbour and the inner ones two; that is why seats are random.
+- Bots use bridges, nets, posts and gear when they run into them, but do not plan routes with ziplines, grapple posts or gliders.
 - Creatures cannot climb walls; the spider runs and jumps like in the Horde.
 - Balance numbers are a first guess: only bots have played full matches.
 - Not tested on a real phone.
@@ -64,4 +68,4 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 ## Next
 1. Play it, tune numbers.
 2. Online: placements go guest > host, checked with `rules.js`; bids stay on the host until the reveal; send events, not every frame (the relay has a daily allowance).
-3. More parts from the list above (the section Sabotage, tricks and bidding cards is built; 54 more ideas: https://claude.ai/artifact/6dFN5ktsMsZYz61knoUK14), the owner's own art, sounds of its own.
+3. More parts from the list above (the section Sabotage, tricks and bidding cards is built; more ideas: https://claude.ai/artifact/6dFN5ktsMsZYz61knoUK14), the owner's own art, sounds of its own.

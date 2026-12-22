@@ -1,9 +1,11 @@
 import { partById } from './parts.js';
 import { pointing, solidity, surfaces, overlap } from './rules.js';
-import { KINDS } from './behaviors.js';
+import { KINDS as BASE } from './behaviors.js';
+import { GEAR, track, grounded } from './gear.js';
 import { ENEMY_TYPES } from '../horde/enemies.js';
 import { itemById } from '../items/items.js';
 import { key } from './stage.js';
+const KINDS = { ...BASE, ...GEAR };
 // (nothing built works in the first 1.2 seconds of a fight, so nobody is thrown off before he can move)
 
 /** Everything that has been built: its pictures, its solid boxes, its health, and (in the clash) what it does. The list itself (sf.state.placed) is plain data: { id, x, y, w, h, rot, owner, pair } */
@@ -20,18 +22,34 @@ export class Works {
     return img.setTexture(key(p.art)).setOrigin(0.5, 0.5).setPosition(r.x + r.w / 2, r.y + r.h / 2).setAngle(p.turn === 'turn' ? rot * 90 : p.turn === 'aim' && rot % 2 ? (rot === 1 ? 90 : -90) : 0).setFlipX((p.turn === 'flip' && !!rot) || (p.turn === 'aim' && rot === 2));
   }
   add(r, quiet = false) {
-    const s = this.s, p = partById(r.id), o = { r, p, cx: r.x + r.w / 2, cy: r.y + r.h / 2, dir: pointing(p, r.rot), solidity: solidity(p, r.rot), t: 0, cd: (p.every || 0) * (0.35 + Math.random() * 0.3), seen: {}, hp: p.hp, img: s.add.sprite(0, 0, '__DEFAULT').setDepth(p.solid ? -4 : p.kind === 'summon' ? -0.5 : -3), solid: null };
+    const s = this.s, p = partById(r.id), rec = r; r = { ...rec };      // (what moves in the fight moves a copy: the record in state.placed stays where it was built)
+    const o = { rec, boxes: [], r, p, cx: r.x + r.w / 2, cy: r.y + r.h / 2, dir: pointing(p, r.rot), solidity: solidity(p, r.rot), t: 0, cd: (p.every || 0) * (0.35 + Math.random() * 0.3), seen: {}, hp: p.hp, img: s.add.sprite(0, 0, '__DEFAULT').setDepth(p.solid ? -4 : p.kind === 'summon' ? -0.5 : -3), solid: null };
     o.depth = o.img.depth; Works.picture(s, p, o.img, r, r.rot); const sf = this.sf;
     o.blink = (on) => { if (on && Math.floor(s.time.now / 60) % 2) o.img.setTintFill(0xffe27a); else o.img.clearTint(); };
     o.pip = s.add.rectangle(r.x + 2, r.y + r.h - 5, 4, 4, sf.color(r.owner)).setOrigin(0, 0).setDepth(-2.9).setStrokeStyle(1, 0x0a060e).setVisible(p.kind !== 'decoy');      // whose it is
-    if (p.solid) { o.solid = s.addSolid(r.x, r.y, r.w, r.h); if (o.solidity === 'oneway') { const c = o.solid.body.checkCollision; c.down = c.left = c.right = false; } }
-    this.list.push(o); if (!quiet) this.changed(); return o;
+    if (p.solid && !p.custom) { o.solid = s.addSolid(r.x, r.y, r.w, r.h); if (o.solidity === 'oneway') { const c = o.solid.body.checkCollision; c.down = c.left = c.right = false; } }
+    this.list.push(o); const k = KINDS[p.kind]; if (k && k.make) k.make(o, this); if (!quiet) this.changed(); return o;
   }
   /** taken away for good (a card) */
-  remove(r) { const o = this.list.find((q) => q.r === r); if (!o) return; this.list.splice(this.list.indexOf(o), 1); this.s.spark(Math.round(o.cx), Math.round(o.cy), [[255, 255, 255], [180, 106, 52]], 12); for (const k of ['img', 'pip', 'solid', 'tag']) if (o[k]) o[k].destroy(); this.changed(); }
-  changed() { this.sf.nav.set(surfaces(this.sf.land.concat(this.list.filter((o) => o.p.solid && !o.broken).map((o) => o.r)))); }
+  remove(r) { const o = this.list.find((q) => q.rec === r); if (!o) return; o.boxes.forEach((b) => b.zone.destroy()); this.list.splice(this.list.indexOf(o), 1); this.s.spark(Math.round(o.cx), Math.round(o.cy), [[255, 255, 255], [180, 106, 52]], 12); for (const k of ['img', 'pip', 'solid', 'tag']) if (o[k]) o[k].destroy(); this.changed(); }
+  changed() { this.sf.nav.set(surfaces(this.sf.land.concat(this.list.filter((o) => o.p.solid && !o.p.custom && !o.broken).map((o) => o.r), this.boxes().map((b) => b.r)))); }
+  /** the solid boxes a kind made for itself (they can move, change shape or be switched off) */
+  boxes() { const l = []; for (const o of this.list) if (!o.broken) for (const b of o.boxes) if (b.on) l.push(b); return l; }
+  box(o, r, full = false) { const zone = this.s.addSolid(r.x, r.y, r.w, r.h), b = { zone, on: true, full: null, r: { ...r } }; o.boxes.push(b); this.shape(b, r, full, true); return b; }
+  /** move / resize box b to rect r (null = switched off) */
+  shape(b, r, full = false, quiet = false) {
+    const z = b.zone, q = z.body;
+    if (!r) { if (!b.on) return; b.on = q.enable = false; } else {
+      b.on = q.enable = true; b.full = full; b.r = { ...r }; z.setPosition(r.x, r.y).setSize(r.w, r.h); q.updateFromGameObject(); const c = q.checkCollision; c.down = c.left = c.right = full;
+    }
+    if (!quiet) this.changed();
+  }
+  /** shift a whole part (the elevator and what stands on it) */
+  carry(o, dx, dy) { o.r.x += dx; o.r.y += dy; o.cx += dx; o.cy += dy; for (const k of ['img', 'pip', 'tag']) if (o[k]) { o[k].x += dx; o[k].y += dy; } if (o.solid) { o.solid.x += dx; o.solid.y += dy; o.solid.body.updateFromGameObject(); } for (const b of o.boxes) if (b.on) this.shape(b, { ...b.r, x: b.r.x + dx, y: b.r.y + dy }, b.full, true); }
+  /** the item button of fighter f: does anything built answer it? */
+  use(f) { if (f.dead || f.stun > 0) return false; for (const o of this.list) { const k = KINDS[o.p.kind]; if (!o.broken && k && k.use && k.use(o, f, this)) return true; } return false; }
   /** the fight starts: the creatures step out of their pictures */
-  start() { const c = this.list.filter((o) => o.p.kind === 'summon'); c.forEach((o) => { o.img.setVisible(false); o.pip.setVisible(false); }); this.sf.crew.enter(c.map((o) => o.r)); }
+  start() { for (const o of this.list) { const k = KINDS[o.p.kind]; if (k && k.begin) k.begin(o, this); } const c = this.list.filter((o) => o.p.kind === 'summon'); c.forEach((o) => { o.img.setVisible(false); o.pip.setVisible(false); }); this.sf.crew.enter(c.map((o) => o.r)); }
 
   // ---------------------------------------------------------------- what the behaviours use
   /** who can be touched. Given a part: only the creatures that are not on its owner's side (every fighter always counts) */
@@ -55,7 +73,7 @@ export class Works {
   every(o, dt) { o.cd -= dt; if (o.cd > 0) return false; o.cd = o.p.every; return true; }
   /** a little jolt of the picture */
   kick(o, back = 0) { const x = o.r.x + o.r.w / 2, y = o.r.y + o.r.h / 2, [dx, dy] = o.dir; o.img.setPosition(x - dx * back, y + (back ? -dy * back : 2)); this.s.time.delayedCall(80, () => o.img.active && o.img.setPosition(x, y)); }
-  partner(o) { return o.r.pair == null ? null : this.list.find((q) => q !== o && q.p.kind === 'portal' && q.r.pair === o.r.pair && q.r.owner === o.r.owner) || null; }
+  partner(o) { return o.r.pair == null ? null : this.list.find((q) => q !== o && q.p.kind === o.p.kind && q.r.pair === o.r.pair && q.r.owner === o.r.owner) || null; }
   warp(f, x, y) { const v = { ...f.body.velocity }; if (f.setPosition) { f.body.reset(x, y); f.setVelocity(v.x, v.y); } else { f.x = x; f.y = y; f.sync(); } }
   bomb(o, x, y) { this.s.addBomb({ owner: this.agent(o.r.owner, false, o.r.painted), x, y, vx: 0, vy: 20, kind: 'throw', fuse: 1.9, facing: 1, item: itemById('bomb') }); this.s.sfx.play('bombSet', { x }); }
   /** how far a straight beam gets from (x, y) before something solid stops it */
@@ -64,15 +82,16 @@ export class Works {
       if (dx ? y > r.y && y < r.y + r.h : x > r.x && x < r.x + r.w) { const e = dx ? ((dx > 0 ? r.x : r.x + r.w) - x) * dx : ((dy > 0 ? r.y : r.y + r.h) - y) * dy; if (e >= 0 && e < len) len = e; }
     } return len;
   }
-  solids(self) { return this.sf.land.concat(this.list.filter((o) => o !== self && o.solidity === 'full' && !o.broken).map((o) => o.r)); }
+  solids(self) { return this.sf.land.concat(this.list.filter((o) => o !== self && o.solidity === 'full' && !o.p.custom && !o.broken).map((o) => o.r), this.boxes().filter((b) => b.full).map((b) => b.r)); }
   shoot(o, q) { this.shots.push({ o, t: 0, g: 0, ...q, img: this.s.add.image(q.x, q.y, key(q.art)).setDepth(6).setRotation(q.spin ? 0 : Math.atan2(q.vy, q.vx)) }); }
   /** a point of a turret's picture (from its middle, drawn facing right) after it has been turned */
   spot(o, x, y) { const [dx, dy] = o.dir; return dx ? [o.cx + dx * x, o.cy + y] : [o.cx - dy * y, o.cy + dy * x]; }
 
   // ---------------------------------------------------------------- every frame of the fight
   update(dt) {
-    this.now += dt; this.g.clear(); const s = this.s;
+    this.now += dt; this.g.clear(); const s = this.s, all = this.bodies(); track(all);
     for (const o of this.list) { if (o.broken) continue; o.t += dt; const k = KINDS[o.p.kind]; if (k && this.now > 1.2) k.run(o, k.pace ? dt : dt * this.sf.pace(o.cx, o.cy), this); }
+    for (const f of all) if (f.body && grounded(f)) f.fell = 0;
     for (const q of this.shots) {
       const d = dt * this.sf.pace(q.x, q.y); q.t += d; q.vy += q.g * d; q.x += q.vx * d; q.y += q.vy * d; q.img.setPosition(Math.round(q.x), Math.round(q.y));
       if (q.x < -60 || q.x > s.arena.w + 60 || q.y > s.arena.h + 60 || q.t > 2.2) { q.dead = true; continue; }
@@ -94,7 +113,7 @@ export class Works {
     }
   }
   /** an explosion (GameScene.explode calls this) */
-  blast(x, y, R, dmg, owner) { for (const o of this.list) { const r = o.r; if (!(o.hp > 0) || o.broken || (owner && owner.slot === r.owner)) continue; const dx = Math.max(r.x, Math.min(x, r.x + r.w)) - x, dy = Math.max(r.y, Math.min(y, r.y + r.h)) - y; if (Math.hypot(dx, dy) < R) this.damage(o, dmg * 1.6); } }
+  blast(x, y, R, dmg, owner) { for (const o of this.list) { const r = o.r; const k = KINDS[o.p.kind]; if (o.broken) continue; if (!o.p.burns && !(k && k.boom) && (!(o.hp > 0) || (owner && owner.slot === r.owner))) continue; const dx = Math.max(r.x, Math.min(x, r.x + r.w)) - x, dy = Math.max(r.y, Math.min(y, r.y + r.h)) - y; if (Math.hypot(dx, dy) >= R) continue; if (o.p.burns) this.breakPart(o); else if (k && k.boom) k.boom(o, this); else this.damage(o, dmg * 1.6); } }
   damage(o, dmg) {
     if (!(o.hp > 0) || o.broken) return; o.hp -= dmg; o.hurtT = this.now + 0.08;
     if (o.hp <= 0) this.breakPart(o);
@@ -102,12 +121,12 @@ export class Works {
   /** it is gone until the next round */
   breakPart(o) {
     if (o.broken) return; o.broken = true; const s = this.s, x = Math.round(o.cx), y = Math.round(o.cy);
-    s.spark(x, y, [[255, 210, 70], [180, 106, 52], [120, 120, 140], [255, 255, 255]], 16); s.sfx.play('glassBreak', { x, rate: 0.7 }); s.cameras.main.shake(120, 0.005); o.img.setVisible(false); o.pip.setVisible(false); if (o.tag) o.tag.setVisible(false); if (o.solid) { o.solid.destroy(); this.changed(); }
+    s.spark(x, y, [[255, 210, 70], [180, 106, 52], [120, 120, 140], [255, 255, 255]], 16); s.sfx.play('glassBreak', { x, rate: 0.7 }); s.cameras.main.shake(120, 0.005); o.img.setVisible(false); o.pip.setVisible(false); if (o.tag) o.tag.setVisible(false); if (o.solid) o.solid.destroy(); o.boxes.forEach((b) => b.zone.destroy()); if (o.solid || o.boxes.length) this.changed(); if (o.p.id === 'seed') { const i = this.sf.state.placed.indexOf(o.rec); if (i >= 0) this.sf.state.placed.splice(i, 1); }
   }
   drawBars() {
     const g = this.bars; g.clear();
     for (const o of this.list) { if (!(o.hp > 0) || o.broken) continue; if (o.hurtT > this.now) o.img.setTintFill(0xffffff); else if (o.hurtT) { o.img.clearTint(); o.hurtT = 0; } if (o.hp >= o.p.hp) continue; const x = Math.round(o.cx) - 11, y = o.r.y - 7; g.fillStyle(0x0a060e, 1).fillRect(x, y, 22, 4); g.fillStyle(0xffc040, 1).fillRect(x + 1, y + 1, Math.max(1, Math.round(20 * o.hp / o.p.hp)), 2); }
   }
   /** what a creature cannot walk through */
-  walls() { return this.list.filter((o) => o.solidity === 'full' && !o.broken && o.r.h >= 24); }
+  walls() { return this.list.filter((o) => o.solidity === 'full' && !o.p.custom && !o.broken && o.r.h >= 24).concat(this.boxes().filter((b) => b.full && b.r.h >= 24).map((b) => ({ r: { ...b.r, owner: -1 } }))); }
 }

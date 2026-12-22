@@ -62,7 +62,7 @@ export const KINDS = {
         const L = Math.round(W.ray(x0, y0, o.dir, o, 430)), x = Math.min(x0, x0 + dx * L), y = Math.min(y0, y0 + dy * L), bar = (c, a, t) => { W.g.fillStyle(c, a); if (dx) W.g.fillRect(x, y0 - (t >> 1), L, t); else W.g.fillRect(x0 - (t >> 1), y, t, L); };
         if (o.beamT > 0) {
           bar(0x8444c8, 0.8, 9); bar(0xf0d0ff, 1, 5); bar(0xffffff, 1, 3);
-          for (const q of W.list) if (q.p.kind === 'decoy' && !q.broken && q.r.owner !== o.r.owner && !o.hit.has(q) && q.r.x < x + (dx ? L : 0) + 5 && q.r.x + q.r.w > x - 5 && q.r.y < y + (dx ? 0 : L) + 5 && q.r.y + q.r.h > y - 5) { o.hit.add(q); W.damage(q, o.p.dmg); }
+          for (const q of W.list) if ((q.p.burns || (q.p.kind === 'decoy' && q.r.owner !== o.r.owner)) && !q.broken && !o.hit.has(q) && q.r.x < x + (dx ? L : 0) + 5 && q.r.x + q.r.w > x - 5 && q.r.y < y + (dx ? 0 : L) + 5 && q.r.y + q.r.h > y - 5) { o.hit.add(q); W.damage(q, o.p.dmg); }
           for (const f of W.bodies(o)) if (W.isFoe(o, f) && !o.hit.has(f) && (dx ? box(f.body, x, y0 - 4, L, 9) : box(f.body, x0 - 4, y, 9, L))) { o.hit.add(f); W.hurt(o, f, { dmg: o.p.dmg, mul: o.p.knock, angle: dx ? 0.45 : dy < 0 ? 1.2 : -0.6, dir: dx || Math.sign(f.x - x0) || 1 }); }
         } else if (Math.floor(o.t * 16) % 2) bar(0xff5a5a, 0.8, 1);
         o.blink(o.beamT <= 0);

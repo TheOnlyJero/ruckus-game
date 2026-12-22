@@ -50,8 +50,8 @@ export class Skyforge {
   // ---------------------------------------------------------------- what bends the rules of the fight: paint, the bell, the time bubble
   /** a blow on its way to fighter f */
   bend(f, h) {
-    const wet = h.src && h.src.painted && h.src.painted.includes(f.slot); if (!wet && !(this.lowT > 0)) return h;
-    return { ...h, dmg: h.dmg * (wet ? 0.5 : 1), knock: h.knock && { ...h.knock, mul: h.knock.mul * (wet ? 0.6 : 1) * (this.lowT > 0 ? 1.4 : 1) } };
+    const wet = h.src && h.src.painted && h.src.painted.includes(f.slot), ice = f.iceT > 0; if (!wet && !ice && !(this.lowT > 0)) return h;
+    return { ...h, dmg: h.dmg * (wet ? 0.5 : 1), knock: h.knock && { ...h.knock, mul: h.knock.mul * (wet ? 0.6 : 1) * (this.lowT > 0 ? 1.4 : 1) * (ice ? 1.45 : 1) } };
   }
   /** he is only above the screen because everybody jumps twice as high right now: that is not a way out (a hard hit still is) */
   floats(f) { if (this.lowT > 0) this.lowEnd = this.works.now + 2.5; return this.works.now < (this.lowEnd || 0) && f.stun <= 0 && Number.isFinite(f.x) && f.y < 0 && f.y > -420 && f.x > 0 && f.x < this.s.arena.w; }
@@ -132,9 +132,17 @@ export class Skyforge {
   place(slot, id, r, rot) {
     const st = this.state, kit = st.kits[slot], p = partById(id), s = this.s; if (!p || !(kit[id] > 0) || !canPlace(this.g, p, r, this.W, slot)) return false; if (p.kind === 'crate') { kit[id]--; return this.open(slot, r); }
     const rec = { id, x: r.x, y: r.y, w: r.w, h: r.h, rot, owner: slot, pair: null }; kit[id]--;
-    if (id === 'portal') { rec.pair = ++st.pairs; kit.portal_out = (kit.portal_out || 0) + 1; }
-    if (id === 'portal_out') { const a = st.placed.find((q) => q.id === 'portal' && q.owner === slot && !st.placed.some((z) => z.id === 'portal_out' && z.pair === q.pair)); rec.pair = a ? a.pair : null; }
+    if (p.pair) { rec.pair = ++st.pairs; kit[p.pair] = (kit[p.pair] || 0) + 1; }
+    if (p.pairOf) { const a = st.placed.find((q) => q.id === p.pairOf && q.owner === slot && !st.placed.some((z) => z.id === id && z.pair === q.pair)); rec.pair = a ? a.pair : null; }
     st.placed.push(rec); this.works.add(rec); s.spark(r.x + r.w / 2, r.y + r.h / 2, [[255, 255, 255], [255, 210, 70], [180, 106, 52]], 9); s.sfx.play('land', { x: r.x, vol: 0.9 }); return true;
+  }
+
+  /** the item button of fighter f, asked first by what has been built (a trapdoor, a swap totem). true = used up */
+  use(f) { return this.phase === 'clash' && this.started && this.works.use(f); }
+  /** he is falling out: a checkpoint flag may bring him back */
+  save(f) {
+    const o = f.check; if (!o || o.spent || o.broken) return false; o.spent = true; f.check = null; f.body.reset(o.cx, o.r.y + o.r.h - 30); f.setVelocity(0, 0); f.invuln = Math.max(f.invuln, 1.5); f.stun = 0; f.skate = f.ride = f.swing = f.zip = null;
+    this.s.spark(Math.round(f.x), Math.round(f.y), [[255, 214, 70], [255, 255, 255]], 18); this.s.sfx.play('ready', { x: f.x, rate: 1.4 }); this.say(f.slot, 'BACK AT THE FLAG'); return true;
   }
 
   /** once a frame. true = the fight is on hold, the scene does nothing else */
@@ -206,6 +214,7 @@ export class Skyforge {
       this.setView(null); s.touch.onTap = null; this.phase = 'done'; st.over = true; m.winner = s.fighters[this.champ]; m.loser = null; m.statLines = [`POINTS ${st.scores[this.champ]}`, `KOS ${st.kos[this.champ]}`, `ROUNDS ${st.round}`]; m.state = 'finish'; m.koT = 1.6; s.kc = true; return;
     }
     st.placed = st.placed.filter((r) => partById(r.id).kind !== 'summon');      // creatures are used up after one fight
+    for (const r of st.placed) if (r.id === 'seed' && (r.age = (r.age || 0) + 1) === 2) { r.x -= 36; r.y += 24; r.w = 96; r.h = 36; }      // an island seed is a whole island after two rounds
     st.round++; st.pool = null; st.drafted = false; st.doubled.fill(false); st.kits.forEach((k) => { for (const [id, n] of Object.entries(ROUND_KIT)) k[id] = (k[id] || 0) + n; });
     if (m.restarting) return; m.restarting = true; m.leave(); s.setSlow(1); s.scene.restart();
   }

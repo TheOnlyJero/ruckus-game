@@ -63,6 +63,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     if (this.stun > 0 && (this.chain || 0) >= 5 && guardH) this.breakFree();                           // comboed 5+ times: holding guard breaks out of it
     const hurt = this.stun > 0;
     if (this.locked || hurt) { moveX = 0; moveY = 0; held = false; pressed = false; hitP = false; hitH = false; guardH = false; specialP = false; specialH = false; }
+    this.pad = { moveY, held, pressed }; this.iceT = Math.max(0, (this.iceT || 0) - dt);      // (SKYFORGE's gear reads these)
+    if (specialP && this.scene.skyforge && this.scene.skyforge.use(this)) specialP = false;      // (something built answers the button first)
     this.specialHeld = specialH;                                   // (the water gun's stream reads this)
     if (specialP && this.tether && this.tether.recall) { this.tether.recall(); specialP = false; }      // the yo-yo: pressing again pulls it back
     if (hurt) { this.move = null; this.moveAt = 0; this.hitBuf = 0; this.buffered = 0; }
@@ -115,7 +117,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
     if (hurt) {
       // knocked back: no control, just sliding (a little friction on the ground)
-      if (onGround) { const k = Math.min(Math.abs(b.velocity.x), PLAYER.brake * 0.5 * dt); this.setVelocityX(b.velocity.x - Math.sign(b.velocity.x) * k); }
+      if (onGround) { const k = Math.min(Math.abs(b.velocity.x), PLAYER.brake * 0.5 * dt * (this.iceT > 0 ? 0.08 : 1)); this.setVelocityX(b.velocity.x - Math.sign(b.velocity.x) * k); }
     } else {
       // --- horizontal: eased toward the target speed, never snapped ---
       const busy = this.move && onGround ? 0.3 : this.guarding && onGround ? COMBAT.guardMove : 1;
@@ -128,7 +130,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
         this.setVelocityX(-this.runV * 0.9); this.carryV = -this.runV * 0.9; this.carryT = 0.35; this.runT = 0; this.runV = 0; this.scene.spark(Math.round(this.x), Math.round(this.body.bottom - 1), [[214, 196, 164], [255, 255, 255]], 4);
       }
       const braking = Math.abs(target) < Math.abs(b.velocity.x) || Math.sign(target) !== Math.sign(b.velocity.x);
-      const rate = onGround ? (braking ? PLAYER.brake : PLAYER.accel) : PLAYER.airAccel;
+      const rate = (onGround ? (braking ? PLAYER.brake : PLAYER.accel) : PLAYER.airAccel) * (onGround && this.iceT > 0 ? (braking ? 0.05 : 0.3) : 1);      // (ice: slow to start, very slow to stop)
       this.setVelocityX(b.velocity.x + clamp(target - b.velocity.x, -rate * dt, rate * dt));
       if (this.rollT > 0) this.setVelocityX(this.rollDir * 235 * UNITS);      // (the roll)
       // --- jump: coyote time + buffer, and a faster run = a higher jump ---

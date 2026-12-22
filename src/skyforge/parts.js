@@ -22,7 +22,7 @@ export const RARITY = {
 };
 export const isEpic = (p) => p.rarity === 'epic' || p.rarity === 'legendary';
 
-const part = (id, name, rarity, w, h, text, o) => ({ id, name, rarity, cells: [w, h], text, count: 1, turn: null, solid: null, floor: false, free: false, hp: 0, kind: null, bot: 'path', draft: true, art: null, sheet: null, ...o });
+const part = (id, name, rarity, w, h, text, o) => ({ id, name, rarity, cells: [w, h], text, count: 1, turn: null, solid: null, floor: false, free: false, hp: 0, kind: null, bot: 'path', draft: true, custom: false, span: false, burns: false, pair: null, pairOf: null, art: null, sheet: null, ...o });
 
 export const PARTS = [
   // common
@@ -39,10 +39,44 @@ export const PARTS = [
   part('spider', 'SPIDER', 'uncommon', 3, 2, 'FAST. RUNS AT YOUR FOES AND BITES.', { sheet: 'spider_s', type: 'spider_s', turn: 'flip', floor: true, kind: 'summon', count: 2, bot: 'own' }),
   // rare
   part('floater', 'FLOATING PLATFORM', 'rare', 4, 2, 'THE ONLY PART THAT CAN HANG IN THE AIR. BUILD ON FROM IT.', { art: 'platforms/floater', solid: 'oneway', free: true, count: 2 }),
-  part('portal', 'PORTAL PAIR', 'rare', 2, 4, 'PLACE TWO. GO IN ONE AND COME OUT THE OTHER.', { art: 'portals/portal_in', kind: 'portal', bot: 'own' }),
-  part('portal_out', 'PORTAL EXIT', 'rare', 2, 4, 'THE OTHER END OF YOUR PORTAL.', { art: 'portals/portal_out', kind: 'portal', bot: 'foe', draft: false }),
+  part('portal', 'PORTAL PAIR', 'rare', 2, 4, 'PLACE TWO. GO IN ONE AND COME OUT THE OTHER.', { art: 'portals/portal_in', kind: 'portal', bot: 'own', pair: 'portal_out' }),
+  part('portal_out', 'PORTAL EXIT', 'rare', 2, 4, 'THE OTHER END OF YOUR PORTAL.', { art: 'portals/portal_out', kind: 'portal', bot: 'foe', draft: false, pairOf: 'portal' }),
   part('goblin', 'GOBLIN', 'rare', 2, 3, 'A SCRAPPY ALLY. HE FIGHTS FOR YOU.', { sheet: 'goblin', type: 'goblin', turn: 'flip', floor: true, kind: 'summon', bot: 'own' }),
   part('fan', 'WIND FAN', 'rare', 2, 2, 'BLOWS EVERYONE THE WAY IT POINTS.', { art: 'gadgets/fan', turn: 'turn', kind: 'fan', force: 900, lift: 1750, reach: 9, bot: 'own' }),
+  // the other Horde enemies, as allies
+  part('hornet', 'HORNET', 'common', 3, 3, 'TWO FLYING STINGERS. FAST AND FRAIL.', { sheet: 'hornet', type: 'hornet', turn: 'flip', kind: 'summon', count: 2, bot: 'own' }),
+  part('zombie', 'ZOMBIE', 'uncommon', 3, 4, 'SLOW. TOUGH. HITS HARD.', { sheet: 'zombie', type: 'zombie', turn: 'flip', floor: true, kind: 'summon', bot: 'own' }),
+  part('slime', 'SLIME', 'uncommon', 3, 3, 'HOPS AT YOUR FOES. SPLITS IN TWO WHEN IT DIES.', { sheet: 'slime', type: 'slime', turn: 'flip', floor: true, kind: 'summon', bot: 'own' }),
+  part('eye', 'EYEBALL', 'rare', 3, 3, 'FLOATS AWAY FROM FOES AND SHOOTS A LASER.', { sheet: 'eye', type: 'eye', turn: 'flip', kind: 'summon', bot: 'own' }),
+  part('bomber', 'BOMBER', 'rare', 3, 4, 'RUNS AT YOUR FOES WITH A LIVE BOMB.', { sheet: 'bomber', type: 'bomber', turn: 'flip', floor: true, kind: 'summon', bot: 'own' }),
+  part('ghost', 'GHOST', 'epic', 3, 3, 'GOES THROUGH WALLS AND SWIPES.', { sheet: 'ghost', type: 'ghost', turn: 'flip', kind: 'summon', bot: 'own' }),
+  part('bigspider', 'BIG SPIDER', 'epic', 5, 4, 'POUNCES AND SPITS WEBS THAT SLOW.', { sheet: 'spider_l', type: 'spider_l', turn: 'flip', floor: true, kind: 'summon', bot: 'own' }),
+
+  // platforms and bridges (gear.js). custom = its solid boxes are made by its kind; span = a bot bridges with it
+  part('conveyor', 'CONVEYOR PLANK', 'common', 4, 1, 'CARRIES WHOEVER IS ON IT ONE WAY. TURN IT.', { art: 'platforms/conveyor', solid: 'oneway', turn: 'turn', kind: 'conveyor', count: 2, span: true }),
+  part('ice', 'ICE SLAB', 'common', 4, 1, 'NO GRIP. HITS THROW YOU TWICE AS FAR ON IT.', { art: 'platforms/ice', solid: 'oneway', turn: 'turn', kind: 'ice', count: 2, span: true }),
+  part('cloud', 'CLOUD PUFF', 'common', 3, 1, 'HOLDS YOU ONE SECOND THEN LETS YOU FALL.', { art: 'platforms/cloud', solid: 'oneway', custom: true, kind: 'cloud', count: 3, span: true }),
+  part('vine', 'VINE ROPE', 'common', 1, 5, 'CLIMB IT WITH JUMP OR UP. FIRE BURNS IT.', { art: 'platforms/vine', kind: 'vine', burns: true, count: 2 }),
+  part('trapdoor', 'TRAPDOOR PLANK', 'uncommon', 4, 1, 'LOOKS LIKE WOOD. PRESS ITEM NEAR IT TO OPEN.', { short: 'TRAPDOOR', art: 'platforms/trapdoor', solid: 'oneway', custom: true, kind: 'trapdoor', span: true }),
+  part('seesaw', 'SEESAW', 'uncommon', 6, 1, 'TIPS TO THE HEAVY SIDE. LAND HARD TO LAUNCH THE OTHER END.', { art: 'platforms/seesaw', solid: 'oneway', custom: true, kind: 'seesaw', span: true }),
+  part('glass', 'GLASS BRIDGE', 'uncommon', 12, 1, 'VERY LONG. THE FOURTH LANDING BREAKS IT.', { art: 'platforms/glass', solid: 'oneway', kind: 'glass', span: true }),
+  part('domino', 'DOMINO ROW', 'uncommon', 6, 3, 'A WALL. HIT THE BACK ONE AND IT FALLS INTO A BRIDGE.', { art: 'platforms/domino', turn: 'flip', floor: true, custom: true, kind: 'domino' }),
+  part('drawbridge', 'DRAWBRIDGE', 'rare', 5, 1, 'FOLDS UP FOR RIVALS. COMES DOWN FOR YOU.', { art: 'platforms/drawbridge', solid: 'oneway', custom: true, kind: 'drawbridge', span: true }),
+  part('elevator', 'ELEVATOR ROCK', 'rare', 3, 2, 'RIDES UP AND DOWN. CARRIES WHAT YOU PUT ON IT.', { art: 'platforms/elevator', solid: 'oneway', custom: true, kind: 'elevator' }),
+  part('bubbles', 'BUBBLE BRIDGE', 'rare', 8, 1, 'EACH BUBBLE BOUNCES ONCE. HIGHER EACH TIME IN A ROW.', { art: 'platforms/bubbles', solid: 'oneway', custom: true, kind: 'bubbles', span: true }),
+  part('seed', 'ISLAND SEED', 'legendary', 2, 2, 'GROWS INTO AN ISLAND IN TWO ROUNDS. BREAK IT AND IT IS GONE.', { art: 'platforms/seed', solid: 'oneway', custom: true, kind: 'seed', hp: 40 }),
+
+  // movement (gear.js)
+  part('umbrella', 'UMBRELLA STAND', 'common', 2, 3, 'TAKE ONE. HOLD JUMP TO FALL SLOWLY ONCE.', { short: 'UMBRELLA', art: 'gadgets/umbrella', kind: 'umbrella' }),
+  part('grapple', 'GRAPPLE POST', 'uncommon', 1, 4, 'PRESS JUMP IN THE AIR NEAR IT TO SWING.', { art: 'gadgets/grapple', kind: 'grapple' }),
+  part('skates', 'ROCKET SKATES', 'uncommon', 2, 1, 'DOUBLE SPEED FOR 5 SECONDS. NO STOPPING.', { art: 'gadgets/skates', kind: 'skates' }),
+  part('zip', 'ZIPLINE', 'rare', 1, 4, 'PLACE TWO. SLIDE FROM THE HIGH ONE. KICKS ON THE WAY.', { art: 'gadgets/zip', kind: 'zip', pair: 'zip_end' }),
+  part('zip_end', 'ZIPLINE END', 'rare', 1, 4, 'THE OTHER POST OF YOUR ZIPLINE.', { art: 'gadgets/zip_end', kind: 'zip', pairOf: 'zip', draft: false }),
+  part('net', 'TRAMPOLINE NET', 'rare', 6, 1, 'CATCHES FALLS AND BOUNCES. RIVALS TOO.', { art: 'gadgets/net', kind: 'net' }),
+  part('glider', 'PAPER GLIDER', 'rare', 3, 2, 'TOUCH IT AND FLY. ONE HIT AND IT FOLDS.', { art: 'gadgets/glider', turn: 'flip', kind: 'glider' }),
+  part('swap', 'SWAP TOTEM', 'epic', 2, 3, 'TOUCH IT. THEN ITEM SWAPS YOU WITH A RIVAL.', { art: 'gadgets/swap', kind: 'swap' }),
+  part('flag', 'CHECKPOINT FLAG', 'legendary', 2, 4, 'TOUCH IT. YOUR NEXT FALL BRINGS YOU BACK HERE.', { art: 'gadgets/flag', floor: true, kind: 'flag' }),
+
   // epic and legendary
   part('cannon', 'HEAVY CANNON', 'epic', 4, 3, 'FIRES AN EXPLODING BALL EVERY 4 SECONDS.', { art: 'turrets/cannon', turn: 'aim', kind: 'cannon', every: 4.2, dmg: 13, hp: 70, bot: 'own' }),
   part('laser', 'LASER TURRET', 'epic', 2, 3, 'A LONG BEAM. WATCH FOR THE THIN LINE.', { art: 'turrets/laser', turn: 'aim', kind: 'laser', every: 4.4, dmg: 11, knock: 1.1, hp: 50, bot: 'own' }),

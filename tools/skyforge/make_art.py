@@ -185,7 +185,67 @@ def bomb_dispenser(a):
     a.block(1, 0, 34, 8, IRON, 10); a.block(4, 7, 28, 20, WOOD, 40); a.d.rectangle([9, 9, 26, 24], fill=INK); a.ball(11, 11, 13, 13, IRON); a.line([(21, 12), (24, 9)], WOOD[0]); a.rect(24, 8, 2, 2, FIRE[1]); a.block(11, 26, 14, 10, IRON); a.rect(13, 33, 10, 3, INK)
     for x in (5, 29): a.rect(x, 9, 1, 1, GOLD[1]); a.rect(x, 24, 1, 1, GOLD[1])
 
+# --- platforms, bridges and movement gear ---
+def conveyor(a):
+    a.block(0, 0, 48, 12, IRON); a.rect(2, 2, 44, 8, INK)
+    for x in range(2, 46, 9):
+        for k in range(4): a.rect(x + k, 2 + k, 3, 1, GOLD[1]); a.rect(x + k, 9 - k, 3, 1, GOLD[2])
+def ice(a):
+    a.block(0, 0, 48, 12, BLUE); a.rect(2, 2, 44, 2, BLUE[0])
+    for x in (7, 19, 34): a.line([(x, 10), (x + 6, 3)], WHITE); a.line([(x + 3, 10), (x + 7, 6)], BLUE[1])
+def puff(a, x, y, w, h):
+    for col, g in ((INK, 0), (c('9a9ec8'), 1), (WHITE, 3)):
+        for k, (px, py, s) in enumerate(((0, 3, 9), (6, 0, 13), (16, 1, 12), (w - 10, 3, 9))): a.d.ellipse([x + px + g, y + py + g, x + px + s + 2 - g, y + min(h - 1, py + s) - g], fill=col)
+def cloud(a): puff(a, 0, 0, 33, 12)
+def vine(a):
+    a.rect(4, 0, 4, 60, INK); a.rect(5, 0, 2, 59, MOSS[3])
+    for y in range(3, 56, 8): a.rect(1, y, 4, 3, INK); a.rect(2, y, 3, 2, MOSS[1]); a.rect(7, y + 4, 4, 3, INK); a.rect(7, y + 4, 3, 2, MOSS[2])
+def seesaw(a): a.block(0, 0, 72, 8, WOOD, 30); a.block(2, 1, 8, 6, RED); a.block(62, 1, 8, 6, RED); a.poly([(29, 11), (36, 4), (43, 11)], STONE[2])
+def glass(a):
+    a.rect(0, 0, 144, 12, INK); a.rect(1, 1, 142, 10, BLUE[1][:3] + (150,)); a.rect(1, 1, 142, 1, BLUE[0]); a.rect(1, 9, 142, 2, BLUE[2])
+    for x in range(12, 144, 24): a.line([(x, 8), (x + 6, 2)], WHITE); a.rect(x + 12, 1, 1, 10, INK)
+def domino(a):
+    for i in range(6):
+        x = i * 12 + 1; a.block(x, 0, 9, 36, STONE)
+        for y in (8, 22 + (i % 2) * 4): a.rect(x + 3, y, 3, 3, INK)
+def drawbridge(a):
+    a.block(0, 0, 60, 12, WOOD, 36)
+    for x in (10, 29, 48): a.rect(x, 1, 3, 10, IRON[3]); a.rect(x, 1, 1, 10, IRON[1])
+def elevator(a):
+    a.block(0, 0, 36, 10, STONE, 14); a.poly([(2, 9), (33, 9), (26, 17), (20, 23), (11, 17)], STONE[3]); a.poly([(15, 14), (18, 11), (21, 14)], BLUE[1]); a.poly([(15, 16), (18, 19), (21, 16)], BLUE[1])
+def bubbles(a):
+    for i in range(4):
+        x = 3 + i * 24; a.d.ellipse([x, 0, x + 17, 11], fill=BLUE[1][:3] + (130,), outline=BLUE[0]); a.rect(x + 4, 2, 3, 2, WHITE)
+def seed(a):
+    a.ball(5, 12, 14, 11, WOOD); a.rect(11, 6, 2, 8, MOSS[3]); a.poly([(11, 8), (3, 3), (9, 2)], MOSS[1]); a.poly([(12, 7), (20, 1), (15, 9)], MOSS[0])
+def umbrella(a):
+    a.block(5, 24, 14, 12, IRON); a.rect(7, 26, 10, 2, INK)
+    for x, T in ((8, RED), (15, BLUE)): a.line([(x + 1, 24), (x, 5)], WOOD[1], 2); a.poly([(x - 3, 20), (x, 6), (x + 3, 20)], T[1])
+def grapple(a): a.block(4, 4, 4, 44, WOOD, 10); a.block(0, 45, 12, 3, STONE); a.ring(1, 0, 10, 10, GOLD, 3)
+def skates(a):
+    for x in (1, 13): a.block(x, 1, 9, 7, RED); a.rect(x + 2, 3, 4, 1, WHITE); a.ball(x, 7, 5, 5, IRON); a.ball(x + 5, 7, 5, 5, IRON)
+    a.rect(0, 4, 2, 3, FIRE[1])
+def zip_post(T):
+    def draw(a): a.block(4, 2, 4, 46, IRON); a.block(1, 0, 10, 8, T); a.ball(3, 1, 6, 6, IRON); a.block(0, 45, 12, 3, STONE)
+    return draw
+def net(a):
+    a.block(0, 0, 5, 12, WOOD); a.block(67, 0, 5, 12, WOOD); a.rect(5, 2, 62, 2, GOLD[2])
+    for x in range(5, 67, 8): a.line([(x, 3), (x + 8, 10)], WHITE); a.line([(x + 8, 3), (x, 10)], WHITE)
+    a.rect(5, 10, 62, 1, GOLD[3])
+def glider(a):
+    a.poly([(0, 4), (35, 9), (10, 14)], WHITE); a.poly([(0, 4), (14, 10), (10, 14)], c('b0b6d0')); a.poly([(10, 14), (35, 9), (15, 20)], c('868cb0')); a.line([(4, 6), (35, 9)], INK)
+def swap(a):
+    a.block(4, 2, 16, 32, PURP, 6); a.block(1, 31, 22, 5, STONE)
+    for y, d in ((8, 1), (19, -1)):
+        a.rect(7, y + 2, 10, 2, WHITE); x = 16 if d > 0 else 7; a.poly([(x, y - 1), (x + 4 * d, y + 3), (x, y + 6)], WHITE)
+def flag(a):
+    a.block(3, 2, 4, 43, IRON); a.ball(2, 0, 6, 6, GOLD); a.poly([(7, 5), (23, 11), (7, 19)], GOLD[2]); a.poly([(8, 7), (18, 11), (8, 12)], GOLD[1]); a.block(0, 44, 12, 4, STONE)
+
 PARTS = {
+    'platforms/conveyor': (48, 12, conveyor), 'platforms/ice': (48, 12, ice), 'platforms/cloud': (36, 12, cloud), 'platforms/vine': (12, 60, vine), 'platforms/trapdoor': (48, 12, wood), 'platforms/seesaw': (72, 12, seesaw), 'platforms/glass': (144, 12, glass),
+    'platforms/domino': (72, 36, domino), 'platforms/drawbridge': (60, 12, drawbridge), 'platforms/elevator': (36, 24, elevator), 'platforms/bubbles': (96, 12, bubbles), 'platforms/seed': (24, 24, seed),
+    'gadgets/umbrella': (24, 36, umbrella), 'gadgets/grapple': (12, 48, grapple), 'gadgets/skates': (24, 12, skates), 'gadgets/zip': (12, 48, zip_post(GOLD)), 'gadgets/zip_end': (12, 48, zip_post(RED)), 'gadgets/net': (72, 12, net),
+    'gadgets/glider': (36, 24, glider), 'gadgets/swap': (24, 36, swap), 'gadgets/flag': (24, 48, flag),
     'platforms/wood': (48, 12, wood), 'platforms/stone': (48, 12, stone), 'platforms/barricade': (12, 36, barricade), 'platforms/island': (96, 36, island(96)), 'platforms/beam': (96, 12, beam), 'platforms/floater': (48, 24, floater),
     'traps/spring': (24, 12, spring), 'traps/spikes': (24, 12, spikes), 'traps/bumper': (24, 24, bumper),
     'turrets/dart': (24, 24, dart), 'turrets/cannon': (48, 36, cannon), 'turrets/laser': (24, 36, laser), 'turrets/dart_shot': (13, 5, dart_shot), 'turrets/cannon_ball': (11, 11, cannon_ball),
@@ -193,10 +253,11 @@ PARTS = {
     'sabotage/termites': (24, 24, termites), 'sabotage/decoy': (24, 48, decoy), 'sabotage/fog': (24, 24, fog), 'sabotage/crate': (24, 24, crate), 'sabotage/bell': (24, 36, bell), 'sabotage/bubble': (24, 24, bubble), 'sabotage/duck': (24, 24, duck), 'sabotage/fogbank': (312, 204, fogbank),
     'gadgets/fan': (24, 24, fan), 'gadgets/vortex': (48, 48, vortex), 'gadgets/bomb_dispenser': (36, 36, bomb_dispenser),
 }
-SUMMON_ICONS = {'airplane': ('plane', 40, 31), 'spider': ('spider_s', 62, 54), 'goblin': ('goblin', 32, 32), 'guardian': ('golem', 173, 152)}
+SUMMON_ICONS = {'airplane': ('plane', 40, 31), 'spider': ('spider_s', 62, 54), 'goblin': ('goblin', 32, 32), 'guardian': ('golem', 173, 152), 'hornet': ('hornet', 56, 56), 'zombie': ('zombie', 64, 64), 'eye': ('eye', 64, 65), 'bigspider': ('spider_l', 96, 79), 'slime': ('slime', 60, 64), 'bomber': ('bomber', 54, 74), 'ghost': ('ghost', 80, 82)}
 CARDS = {'tax': c_tax, 'thief': c_thief, 'repo': c_repo, 'paint': c_paint, 'insurance': c_insurance, 'double': c_double}
 ICON_OF = {**{k: 'sabotage/' + k for k in ('termites', 'decoy', 'fog', 'crate', 'bell', 'bubble', 'duck')}, 'beam': 'platforms/beam', 'floater': 'platforms/floater', 'wood': 'platforms/wood', 'stone': 'platforms/stone', 'barricade': 'platforms/barricade', 'spring': 'traps/spring', 'spikes': 'traps/spikes', 'bumper': 'traps/bumper', 'dart': 'turrets/dart', 'cannon': 'turrets/cannon', 'laser': 'turrets/laser',
-           'portal': 'portals/portal_in', 'portal_out': 'portals/portal_out', 'fan': 'gadgets/fan', 'vortex': 'gadgets/vortex', 'bombs': 'gadgets/bomb_dispenser'}
+           'portal': 'portals/portal_in', 'portal_out': 'portals/portal_out', 'fan': 'gadgets/fan', 'vortex': 'gadgets/vortex', 'bombs': 'gadgets/bomb_dispenser',
+           **{k: 'platforms/' + k for k in ('conveyor', 'ice', 'cloud', 'vine', 'trapdoor', 'seesaw', 'glass', 'domino', 'drawbridge', 'elevator', 'bubbles', 'seed')}, **{k: 'gadgets/' + k for k in ('umbrella', 'grapple', 'skates', 'zip', 'zip_end', 'net', 'glider', 'swap', 'flag')}}
 
 # --- UI (the lobby's violet panels) ---
 PANEL, PANEL_L, PANEL_D = c('3a3566'), c('5a52a0'), c('120a30')
@@ -272,15 +333,17 @@ for short, name in ICON_OF.items():
     p = os.path.join(ROOT, 'icons', short + '.png')
     if FORCE or not os.path.exists(p):
         im = Image.open(os.path.join(ROOT, name + '.png')).convert('RGBA')
-        if short in ('wood', 'stone'): im = im.crop((0, 0, 29, 12))
+        if short in ('wood', 'stone', 'glass'): im = im.crop((0, 0, 29, 12))
+        if short == 'bubbles': im = im.crop((3, 0, 45, 12))
         fit(im).save(p)
 for short, (sheet, fw, fh) in SUMMON_ICONS.items():
     p = os.path.join(ROOT, 'icons', short + '.png')
     if not FORCE and os.path.exists(p): continue
     im = Image.open(os.path.join(ASSETS, 'enemies', sheet + '.png')).convert('RGBA').crop((0, 0, fw, fh)); x0, y0, x1, y1 = im.getbbox()
     if short == 'guardian': m = (x0 + x1) // 2; im = im.crop((m - 15, y0, m + 15, y0 + 30))      # the golem is huge: his head and chest
+    elif short == 'zombie': im = im.crop((x0, y0, x1, min(y1, y0 + 30)))
     elif short == 'goblin': im = im.crop((x0, y0, x1, min(y1, y0 + 30)))
-    elif short == 'spider':      # dark on a dark card: his body only, with a light rim
+    elif short in ('spider', 'bigspider'):      # dark on a dark card: his body only, with a light rim
         m = (x0 + x1) // 2; im = im.crop((m - 14, y0, m + 14, y1)); big = Image.new('RGBA', (30, im.height + 2), (0, 0, 0, 0)); big.paste(im, (1, 1), im); rim = big.copy()
         for y in range(big.height):
             for x in range(30):

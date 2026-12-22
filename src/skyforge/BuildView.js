@@ -56,7 +56,7 @@ export class BuildView extends Layer {
   put() {
     if (!this.ok()) { this.s.sfx.play('block', { vol: 0.5 }); this.draw(); this.paint(); return; }
     const id = this.sel; this.sf.place(this.who, id, this.at, this.rot); this.at = null;
-    if (this.kit.portal_out > 0) { this.sel = 'portal_out'; this.rot = 0; } else if (!(this.kit[id] > 0)) { this.sel = this.ids()[0] || null; this.rot = 0; }
+    const other = partById(id).pair; if (other && this.kit[other] > 0) { this.sel = other; this.rot = 0; } else if (!(this.kit[id] > 0)) { this.sel = this.ids()[0] || null; this.rot = 0; }
     this.page = Math.max(0, Math.floor(this.ids().indexOf(this.sel) / this.per)); this.draw(); this.paint();
   }
   key(c) {
