@@ -11,4 +11,6 @@ export const STAGES = {
   ruins: { walls: false, look: 'ruins', floorH: 56, big: true },      // MOONLIT RUINS: open stage built from a seed (levels/ruins.js): a flat floor plus floating platforms you can jump up to, a moon, pillars, a flag
   scorched: { walls: false, look: 'painted', art: 'scorched', floorFrac: 0.12, clouds: true, cloudTint: 0xffa070 },   // pillars, lava and animated fire under a glowing sky. cloudTint: colour the drifting clouds are multiplied by (omit for white)
 };
+// (not in the lobby's map list: only SKYFORGE uses it. floorFrac keeps the islands above the touch buttons)
+STAGES.skyforge = { walls: false, look: 'skyforge', floorFrac: 0.31 };
 export const DEFAULT_STAGE = 'chamber';

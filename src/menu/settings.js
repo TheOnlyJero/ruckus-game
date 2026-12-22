@@ -16,7 +16,8 @@ export function loadSettings() {
   try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* private mode: defaults */ }
   if (!MAPS.some((m) => m.id === s.stage)) s.stage = 'chamber';
   if (!BOTS.includes(s.bot)) s.bot = 'normal';
-  const direct = q.has('stage') || q.has('bot');
+  const direct = q.has('stage') || q.has('bot') || q.has('skyforge');
+  if (q.has('skyforge')) s.skyforge = true;      // the unfinished SKYFORGE mode, for testing (never saved; the lobby switches it off)
   if (q.has('stage')) s.stage = q.get('stage');
   if (q.has('bot')) s.bot = q.get('bot');
   return { settings: s, direct };
