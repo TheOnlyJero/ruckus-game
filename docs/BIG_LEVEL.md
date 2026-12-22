@@ -14,7 +14,7 @@ A stage with `big: true` in `src/levels/arena.js` is a level 5 screens wide with
 ## Numbers to tune
 - `LEVEL`: `scale` 5, `onlineScreen` 600 (online level = scale x this, the same for everybody), `boomPct` 300 (blow up), `boomWarn` 240 (percent blinks), `respawnDist` 110.
 - `GATE`: `width` 64, `launch` 380 (px/s sideways while knocked back: this fast flies over the gate; lower = more ring-outs).
-- `CAM`: `follow` 7, `ahead` 34, `minZoom` 0.5, `groupPad` 90, `zoomSpeed` 4, `deeper` 0.27.
+- `CAM`: `follow` 7, `ahead` 34, `minZoom` 0.75, `groupPad` 90, `zoomSpeed` 4, `touchFloor` 0.31 (touch screens: the floor line sits this far up the screen, clear of the buttons; it holds there at any zoom).
 - `OFFSCREEN`: `margin` 10 (how far out of view before the arrow shows), `inset`, `yMin`, `yMax`, `gap`.
 - `SPAWN_VIEW` in `Horde.js` 310: online, enemies come in at least this far from a player.
 

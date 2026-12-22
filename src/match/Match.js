@@ -208,7 +208,7 @@ export class Match {
     this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver();
   }
   knockOut(f) {
-    const ex = clamp(f.x, 0, this.A.w), ey = clamp(f.y, 0, this.A.h), mid = this.s.camera.cx;
+    const ex = clamp(f.x, 0, this.A.w), ey = clamp(f.y, Math.max(0, this.s.camera.rect.y), this.A.h), mid = this.s.camera.cx;
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
     { const fin = !this.s.horde && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < mid ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one

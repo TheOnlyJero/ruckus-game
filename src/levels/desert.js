@@ -18,8 +18,9 @@ const SHADOW = [104, 56, 44];                                                   
 export const HORIZON_ABOVE_BOTTOM = 91;
 const CLOUDS = false;                                                                                      // clouds are switched off for now; set to true to bring them (and the thin wisps) back
 
-export function buildDesert(W, H, gy, { sky = true } = {}) {      // sky:false leaves the sky clear, so clouds can drift between the sky and the mountains
+export function buildDesert(W, H, gy, { sky = true, below = 0 } = {}) {      // sky:false leaves the sky clear, so clouds can drift between the sky and the mountains
   const HZ = H - HORIZON_ABOVE_BOTTOM;
+  H += below;                                                // more ground under the screen, for a camera that sits lower (touch screens)
   const GH = H - HZ;
   const bg = new P.Buf(W, H);
   let seed = 1;

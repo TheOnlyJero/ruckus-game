@@ -2,7 +2,7 @@ import { vfx } from '../fx/Effects.js';
 import { Loading } from '../menu/Loading.js';
 import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { setupLayers } from '../camera/layers.js';
-import { LevelCamera } from '../camera/LevelCamera.js';
+import { LevelCamera, floorOnScreen } from '../camera/LevelCamera.js';
 import { Offscreen } from '../ui/Offscreen.js';
 import { Gates, GATE, worldSize } from '../levels/bigLevel.js';
 import { FLOOR_H, BLAST, STAGES, DEFAULT_STAGE } from '../levels/arena.js';
@@ -96,19 +96,20 @@ export class GameScene extends Phaser.Scene {
       // of the picture (no ground line); the floor itself is just an invisible solid.
       const key = 'stage_live';
       if (this.textures.exists(key)) this.textures.remove(key);
-      const tex = this.textures.createCanvas(key, W, H);
+      const below = floorOnScreen(this.view, this.arena) - (H - gy), PH = H + below;      // on a touch screen the camera sits lower, so the picture goes on that far down
+      const tex = this.textures.createCanvas(key, W, PH);
       const build = st.art === 'scorched' ? buildScorched : buildDesert;
-      P.blit(build(W, H, gy, { sky: !st.clouds }), tex.getContext(), 0, 0); tex.refresh();
+      P.blit(build(W, H, gy, { sky: !st.clouds, below }), tex.getContext(), 0, 0); tex.refresh();
       this.add.image(0, 0, key).setOrigin(0, 0).setDepth(-20);
-      extendPainted(this, key, W, H, -20);                  // carried on past every edge, so the camera never shows the plain background
+      extendPainted(this, key, W, PH, -20);                  // carried on past every edge, so the camera never shows the plain background
       if (st.clouds) {
         // clouds float between the sky and the mountains, so the scenery is drawn without its sky and the sky goes behind
         const skyKey = 'sky_live';
         if (this.textures.exists(skyKey)) this.textures.remove(skyKey);
-        const sk = this.textures.createCanvas(skyKey, W, H);
-        P.blit(build(W, H, gy), sk.getContext(), 0, 0); sk.refresh();
+        const sk = this.textures.createCanvas(skyKey, W, PH);
+        P.blit(build(W, H, gy, { below }), sk.getContext(), 0, 0); sk.refresh();
         this.add.image(0, 0, skyKey).setOrigin(0, 0).setDepth(-22);
-        extendPainted(this, skyKey, W, H, -22);
+        extendPainted(this, skyKey, W, PH, -22);
         this.clouds = new Clouds(this, W, H - HORIZON_ABOVE_BOTTOM, -21, st.cloudTint ?? null);
       }
       if (st.art === 'scorched') {

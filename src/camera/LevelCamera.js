@@ -1,21 +1,28 @@
 // The world camera of a match. Pick a mode, call update() once a frame; nothing else may scroll or zoom cameras.main.
 //   'fixed'   the level is exactly the screen (every small arena)
+// Whatever the zoom, the floor line stays at the same height on the screen (this.floor, px from the bottom).
 //   'follow'  one player per screen (solo, versus a bot, online): scrolls smoothly after him and stops at the ends of the level. Out of lives: it follows a teammate.
 //   'group'   two players on ONE screen: zooms out as they move apart, down to CAM.minZoom. Further apart than that it stays with one of them and the other gets an O> arrow.
+import { isPC } from '../input/device.js';
+
 export const CAM = {
   follow: 7,          // how fast it catches up (higher = stiffer)
   ahead: 34,          // looks this far ahead of where he is running, px
-  minZoom: 0.5,       // 'group': never smaller than this (1 = normal size, 0.5 = half)
+  minZoom: 0.75,      // 'group': never smaller than this (1 = normal size, 0.5 = half)
   groupPad: 90,       // 'group': room kept beside the outermost players, px
   zoomSpeed: 4,
-  deeper: 0.27,       // zoomed out, this part of the extra height goes below the floor line, so the fight does not slide down under the thumbs
+  touchFloor: 0.31,   // touch screens: the floor line sits at least this far up the screen, above the buttons (only this player's camera moves, the level is the same for everybody)
   punchZoom: 1.45, punchTime: 1.3,      // the close-up on the last K.O.
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+/** how far up the screen (px from the bottom) the floor line sits for this player */
+export const floorOnScreen = (view, world) => { const own = world.h - world.gy; return isPC() ? own : Math.max(own, Math.round(view.h * CAM.touchFloor)); };
+
 export class LevelCamera {
   constructor(scene, mode) {
     this.s = scene; this.mode = mode; this.cam = scene.cameras.main; this.view = scene.view; this.world = scene.arena;
+    this.floor = floorOnScreen(this.view, this.world);
     this.z = 1; this.cx = this.world.w / 2; this.cy = this.world.h - this.view.h / 2; this.lead = 0; this.anchor = null; this.punch = null; this.first = true;
   }
   /** what is on screen now, in world pixels */
@@ -54,7 +61,7 @@ export class LevelCamera {
     if (this.first) { this.first = false; k = kz = 1e9; }
     this.z += (t.z - this.z) * Math.min(1, dt * kz); if (Math.abs(this.z - t.z) < 0.002) this.z = t.z;
     const hw = V.w / this.z / 2, hh = V.h / this.z / 2;
-    const tx = 2 * hw >= W ? W / 2 : clamp(t.x, hw, W - hw), bottom = H - hh + Math.min(64, Math.max(0, 2 * hh - V.h) * CAM.deeper), ty = y === null ? bottom : clamp(y, hh, bottom);      // the ends of the level, and the floor always at the bottom of the picture
+    const tx = 2 * hw >= W ? W / 2 : clamp(t.x, hw, W - hw), bottom = this.world.gy + this.floor / this.z - hh, ty = y === null ? bottom : clamp(y, hh, bottom);      // the ends of the level, and the floor line always at the same height on the screen
     this.cx += (tx - this.cx) * Math.min(1, dt * k); this.cy += (ty - this.cy) * Math.min(1, dt * (y === null && this.mode !== 'fixed' ? 30 : k));
     if (2 * hw < W) this.cx = clamp(this.cx, hw, W - hw); else this.cx = W / 2;
     if (y === null && this.mode !== 'fixed' && this.z <= 1) this.cy = bottom;

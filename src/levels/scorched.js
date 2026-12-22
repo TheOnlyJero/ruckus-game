@@ -19,8 +19,10 @@ export const FIRE = [[92, 24, 14], [164, 42, 14], [224, 88, 18], [248, 144, 30],
 const LAVA = [FIRE[1], FIRE[2], FIRE[3], FIRE[4], FIRE[5]];
 export const HORIZON_ABOVE_BOTTOM = 91;
 
-export function buildScorched(W, H, gy, { sky = true } = {}) {      // sky:false leaves the sky (and its glow) clear, so clouds can drift between the sky and the pillars
-  const HZ = H - HORIZON_ABOVE_BOTTOM, GH = H - HZ;
+export function buildScorched(W, H, gy, { sky = true, below = 0 } = {}) {      // sky:false leaves the sky (and its glow) clear, so clouds can drift between the sky and the pillars
+  const HZ = H - HORIZON_ABOVE_BOTTOM;
+  H += below;                                                // more ground under the screen, for a camera that sits lower (touch screens)
+  const GH = H - HZ;
   const bg = new P.Buf(W, H);
   let seed = 1;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
