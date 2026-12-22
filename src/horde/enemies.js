@@ -9,6 +9,9 @@ export const ENEMY_SHEETS = ['hornet', 'goblin', 'zombie', 'plane', 'eye', 'eye_
  *  beam_muzzle / beam_mid (tiles) / beam_tip = the big eye's sweeping beam, burst_0..2 = the hit / parry flash. All of them point right. */
 export const EYE_FX = ['orb_s_0', 'orb_s_1', 'orb_s_2', 'orb_s_3', 'orb_l_0', 'orb_l_1', 'orb_l_2', 'orb_l_3', 'laser_s', 'beam_muzzle', 'beam_mid', 'beam_tip', 'burst_0', 'burst_1', 'burst_2'];
 
+/** HARDER WITH EVERY EXTRA PLAYER (co-op on one screen or online). Per player beyond the first: how many more enemies a wave has, how much more health they have (bosses get a bit more), how much harder they hit, and how many more can be out at once. */
+export const PER_PLAYER = { count: 0.4, hp: 0.25, bossHp: 0.45, dmg: 0.06, cap: 2, spawn: 0.18 };
+
 export const ENEMY_TYPES = {
   goblin: { sheet: 'goblin', scale: 1, origin: [0.5, 1], w: 16, h: 28, hp: 26, speed: 58, dmg: 6, knock: 0.85, armor: 0, weight: 0.85, pts: 15, cd: 1.1, idle: 'idle', walk: 'walk', hurt: 'hurt',
     atks: [{ anim: 'attack', strike: 2, reach: 24, dmg: 1, lunge: 40 }, { anim: 'punch', strike: 2, reach: 19, dmg: 0.7, lunge: 20 }] },
@@ -48,9 +51,9 @@ const UNLOCK = {      // type: [first wave, weight at that wave, weight growth p
 };
 const PAIRS = [['golem', 'bomber'], ['eye', 'ghost'], ['slime', 'bomber'], ['spider_l', 'eye'], ['golem', 'ghost']];
 const PACKS = { spider_s: [3, 5], plane: [2, 3] };      // these always come together
-export function waveList(n) {
+export function waveList(n, mul = 1) {      // mul: the size of the wave (more than 1 with more players, see PER_PLAYER)
   const boss = n % 5 === 0, list = [];
-  let budget = Math.min(22, 3 + Math.floor((n - 1) * 0.9)); if (boss) budget = Math.ceil(budget * 0.55);
+  let budget = Math.round(Math.min(22, 3 + Math.floor((n - 1) * 0.9)) * mul); if (boss) budget = Math.ceil(budget * 0.55);
   const open = Object.entries(UNLOCK).filter(([, u]) => n >= u[0]).map(([t, u]) => [t, Math.max(0.12, Math.min(u[3], u[1] + u[2] * (n - u[0]))), u[4]]);
   if (n >= 17 && Math.random() < 0.75) {
     const ok = PAIRS.filter((p) => p.every((t) => UNLOCK[t][0] <= n)), p = ok[Math.floor(Math.random() * ok.length)];
@@ -61,7 +64,7 @@ export function waveList(n) {
     const [t, u] = fresh, pk = PACKS[t], k = pk ? pk[0] + Math.floor(Math.random() * (pk[1] - pk[0] + 1)) : (u[4] >= 2 ? 1 : 2);
     for (let i = 0; i < k; i++) list.push(t);
     budget -= pk ? u[4] * (t === 'plane' ? 1 : k) : k * u[4];
-    while (budget > 0.5 && list.length < 8) { list.push('goblin'); budget -= 1; }
+    while (budget > 0.5 && list.length < 8 * mul) { list.push('goblin'); budget -= 1; }
     budget = 0;
   }
   const CAP = { plane: n >= 20 ? 2 : 1, spider_s: n >= 20 ? 2 : 1, golem: 2 }, packs = {};      // (one pack of each per wave, a few golems at most)

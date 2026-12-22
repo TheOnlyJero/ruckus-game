@@ -9,6 +9,7 @@ import { buildScorched, makeScorchedFire } from '../levels/scorched.js';
 import { Clouds, CLOUD_KEYS } from '../levels/clouds.js';
 import { extendPainted, extendChamber } from '../levels/extend.js';
 import { Horde } from '../horde/Horde.js';
+import { HordeView } from '../horde/HordeNet.js';
 import { AnimFx, preloadAnimFx } from '../fx/AnimFx.js';
 import { ENEMY_SHEETS, EYE_FX } from '../horde/enemies.js';
 import { Fighter } from '../entities/Fighter.js';
@@ -73,7 +74,7 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.netSession = this.game.net || null;                           // online match (src/net/NetSession.js): the host runs the fight, the guest shows it
     this.guest = !!this.netSession && !this.netSession.host;
-    const hzBot = !this.netSession && /^horde2?$/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : hzBot ? 'ruins' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
+    const hzBot = !this.netSession && /^horde/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : hzBot ? 'ruins' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorH || (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H));    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };
@@ -117,7 +118,7 @@ export class GameScene extends Phaser.Scene {
     } else if (st.look === 'ruins') {
       // MOONLIT RUINS: parallax sky / moon / pillars, the ground and the floating platforms, all from a seed (?seed=123 in the address to replay one; online games always use the same map)
       const q = Number(new URLSearchParams(location.search).get('seed'));
-      this.ruins = buildRuins(this, W, H, gy, { seed: this.netSession ? 20260101 : q > 0 ? q : (Math.random() * 2 ** 31) >>> 0 });
+      this.ruins = buildRuins(this, W, H, gy, { seed: this.netSession ? this.netSession.loadout.seed || 20260101 : q > 0 ? q : (Math.random() * 2 ** 31) >>> 0 });
     } else {
       // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
       extendChamber(this, W, gy, FLOOR_H, T, INK);        // the tiles carry on well past the blast zones in all four directions
@@ -135,8 +136,8 @@ export class GameScene extends Phaser.Scene {
 
     // --- fighters: you (touch / keyboard) and an opponent driven by a brain (?bot=easy|normal|hard, or ?bot=dummy for a punching bag) ---
     this.standY = gy - (CHARACTER.feetRow - CHARACTER.frame / 2) - 1;
-    const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot || 'normal';
-    this.horde = null; this.isHorde = which === 'horde' || which === 'horde2';
+    const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot === 'hordenet' ? 'horde' : this.game.settings.bot || 'normal';
+    this.horde = null; this.isHorde = which === 'horde' || which === 'horde2' || (!!this.netSession && this.netSession.loadout.mode === 'horde');
     this.two = which === 'p2' || which === 'horde2';                                          // local 2-player: a second human on the same keyboard, no brain
     this.brain = this.two || this.isHorde || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
     const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
@@ -173,7 +174,7 @@ export class GameScene extends Phaser.Scene {
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
     this.match = new Match(this, this.fighters, { client: this.guest });
     this.afx = new AnimFx(this);                                          // the sprite-sheet effects (parry ring, daze stars, glints, warnings...)
-    if (this.isHorde) { this.nav = new Nav(this); this.horde = new Horde(this); }
+    if (this.isHorde) { this.nav = new Nav(this); this.horde = this.guest ? new HordeView(this) : new Horde(this); }
 
     this.touch = this.game.touch || (this.game.touch = new TouchControls());   // own layer, own scale, drawn over the game (made once, kept across rebuilds)
     this.touch.setPlayers(this.two ? 2 : 1);
@@ -385,9 +386,21 @@ export class GameScene extends Phaser.Scene {
   updateTags() { if (this.tags) this.fighters.forEach((f, i) => this.tags[i].setPosition(Math.round(f.x), Math.round(f.y - 24)).setVisible(!f.dead && this.match.state !== 'over')); }
   /** online host: a guest left. Their fighter is played by a bot from now on */
   onSlotLeft(slot) {
-    const f = this.fighters[slot]; if (!f || this.slotBrains[slot]) return;
+    const f = this.fighters[slot]; if (!f || this.slotBrains[slot] || f.gone) return;
+    if (this.horde) {                                                  // HORDE: no bot takes over, he is simply out (and the waves get easier again) until he comes back
+      const over = this.match.state === 'over' || this.match.state === 'finish'; f.gone = true; this.match.banner('P' + (slot + 1) + ' LEFT', [255, 84, 56], 3, 1.2, 0.4);
+      if (over) { if (this.match.state === 'over') this.match.guestGone(slot); return; }
+      f.goneStocks = f.stocks; f.stocks = 0; if (!f.dead) f.die(); if (!this.fighters.some((o) => o.stocks > 0)) this.match.hordeOver(f);
+      return;
+    }
     this.slotBrains[slot] = new BotBrain(0.5); this.match.banner('P' + (slot + 1) + ' LEFT', [255, 84, 56], 3, 1.2, 0.4);
     if (this.match.state === 'over') this.match.guestGone && this.match.guestGone(slot);
+  }
+
+  /** online Horde host: a player who left is back in his seat: he drops in again with the stocks he had */
+  hordeBack(slot) {
+    const f = this.fighters[slot]; if (!f || !f.gone || this.match.state === 'finish') return false;
+    f.gone = false; f.stocks = f.goneStocks; f.respawnT = f.stocks > 0 ? 0.4 : 0; return true;
   }
 
   /** online guest: send what the player is doing, show what the host sent */
@@ -421,7 +434,7 @@ export class GameScene extends Phaser.Scene {
   /** the other player left or the connection dropped */
   onNetLeft() {
     if (this.leaving) return; this.leaving = true;
-    const m = this.match; m.banner('OPPONENT LEFT', [255, 84, 56], 3, 1.6, 0.4);
+    const m = this.match; m.banner(this.isHorde ? 'HOST LEFT' : 'OPPONENT LEFT', [255, 84, 56], 3, 1.6, 0.4);
     this.time.delayedCall(1800, () => { this.setSlow(1); m.restarting = true; m.leave(); this.netSession.end(); this.scene.start('LobbyScene'); });
   }
 
@@ -733,7 +746,7 @@ export class GameScene extends Phaser.Scene {
       const item = ITEMS[ii] || null;
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', sim: false, facing, item }); this.bombs.push(b); }
+      if (!b) { b = mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', scale: aux || 1, sim: false, facing, item }); this.bombs.push(b); }
       b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3; if (mine === 5) b.aux = aux; if (mine === 6) b.aux_ = aux;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });

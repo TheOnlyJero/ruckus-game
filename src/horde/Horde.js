@@ -2,14 +2,14 @@ import { HpBar } from '../ui/HpBar.js';
 import { UNITS } from '../config.js';
 import { pixelText } from '../ui/PixelText.js';
 import { Enemy, registerEnemyAnims } from './Enemy.js';
-import { waveList, ENEMY_TYPES } from './enemies.js';
+import { waveList, ENEMY_TYPES, PER_PLAYER } from './enemies.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY = [190, 196, 210], GREEN = [120, 255, 140];
 const BREATHER = 4.2;                       // seconds of calm between two waves
-const KEY = (two) => `ruckus_horde_${two ? 'coop' : 'solo'}`;
+const KEY = (mode) => `ruckus_horde_${mode}`;      // solo / coop / online: each keeps its own best wave
 
 // pickups: the art in assets/ui/horde (loaded as 'hz_<name>' by GameScene). glint = a metal glint now and then (shiny things)
-const DROPS = {
+export const DROPS = {
   heart: { icon: 'hz_heart_pickup', text: 'HEAL!', col: [255, 110, 120] },
   star: { icon: 'hz_orb_power', text: 'POWER!', col: GOLD },
   shield: { icon: 'hz_orb_shield', text: 'SHIELD!', col: [120, 215, 255], glint: true },
@@ -38,16 +38,20 @@ class Glyphs {
 export class Horde {
   constructor(scene) {
     this.s = scene; this.enemies = []; this.drops = []; this.queue = []; this.wave = 0; this.kos = 0; this.score = 0; this.streak = 0; this.streakT = 0; this.state = 'wait'; this.t = 0; this.spawnT = 0; this.cap = 7; this.over = false; this.bossRef = null;
-    this.two = scene.two; this.best = this.load();
+    this.modeKey = scene.netSession ? 'online' : scene.two ? 'coop' : 'solo'; this.best = this.load(); this.dropId = 0;
     registerEnemyAnims(scene);
     this.bars = scene.add.graphics().setDepth(40); this.gfx = scene.add.graphics().setDepth(41);
     this.shotG = scene.add.graphics().setDepth(43); this.fx = scene.add.graphics().setDepth(44); this.shots = [];      // enemy projectiles (lasers, webs) and the beams / aim lines the enemies draw each frame
     this.stampPool = []; this.stampN = 0; this.bursts = []; this.cyanFx();                                         // the eyes' laser art (assets/fx/eye): pooled images redrawn every frame
     this.buildHud();
   }
-  load() { try { return JSON.parse(localStorage.getItem(KEY(this.two))) || { wave: 0, score: 0 }; } catch (e) { return { wave: 0, score: 0 }; } }
-  save() { try { const b = this.best; localStorage.setItem(KEY(this.two), JSON.stringify(b)); } catch (e) { /* private mode: no memory */ } }
+  load() { try { return JSON.parse(localStorage.getItem(KEY(this.modeKey))) || { wave: 0, score: 0 }; } catch (e) { return { wave: 0, score: 0 }; } }
+  save() { try { const b = this.best; localStorage.setItem(KEY(this.modeKey), JSON.stringify(b)); } catch (e) { /* private mode: no memory */ } }
   get humans() { return this.s.fighters; }
+  /** how many people are playing right now (somebody who left an online game does not count) */
+  get players() { return Math.max(1, this.humans.filter((p) => !p.gone).length); }
+  /** 1 + rate for every player beyond the first (see PER_PLAYER) */
+  scale(rate) { return 1 + rate * (this.players - 1); }
 
   // ---------------------------------------------------------------- HUD
   buildHud() {
@@ -97,9 +101,9 @@ export class Horde {
       for (const [k, icon] of BUFFS) {
         const left = p[k] || 0; if (p.dead || left <= 0 || (k === 'invuln' && !p.shieldBuff)) continue;
         const im = this.buffIcons[n] || (this.buffIcons[n] = this.s.add.image(0, 0, icon).setDepth(60).setOrigin(0, 0).setScale(0.5)); n++;
-        const W = this.s.arena.w, r = row > 0, h = this.s.match.hud && this.s.match.hud[row], py = h && h.small ? 36 : 43, pips = h ? h.pips.length : 3;
-        const run = 8 + pips * 11 + 4 + col * 13;                                                       // small 12px icons in the stock-pip row, right after the pips: clear of the % and of the item icon below
-        im.setTexture(icon).setScale(0.5).setOrigin(r ? 1 : 0, 0).setPosition(r ? W - run : run, py - 1).setVisible(left > 2 || Math.floor(t * 6) % 2 === 0); col++;
+        const h = this.s.match.hud && this.s.match.hud[row]; if (!h) continue; const r = !h.left, small = h.small, py = small ? 5 : 43, pips = h.pips.length;
+        const run = (small ? 12 : pips * 11 + 4) + col * 13;                                                       // small 12px icons in the stock-pip row, right after the pips: clear of the % and of the item icon below
+        im.setTexture(icon).setScale(0.5).setOrigin(r ? 1 : 0, 0).setPosition(r ? h.x - run : h.x + run, py - 1).setVisible(left > 2 || Math.floor(t * 6) % 2 === 0); col++;
       }
       if (p.shieldBuff && !(p.invuln > 0)) p.shieldBuff = false;
     });
@@ -135,15 +139,15 @@ export class Horde {
       if (this.t <= 0) this.startWave();
     } else if (this.state === 'fight') {
       this.spawnT -= dt;
-      if (this.queue.length && this.spawnT <= 0 && this.alive() < this.cap) { this.spawnNext(); this.spawnT = this.packNext ? 0.16 : Math.max(0.35, 1.0 - 0.025 * this.wave) * (0.8 + Math.random() * 0.5); }
+      if (this.queue.length && this.spawnT <= 0 && this.alive() < this.cap) { this.spawnNext(); this.spawnT = this.packNext ? 0.16 : Math.max(0.35, 1.0 - 0.025 * this.wave) * (0.8 + Math.random() * 0.5) / this.scale(PER_PLAYER.spawn); }
       if (!this.queue.length && this.alive() === 0) this.clearWave();
     }
     this.drawBars();
   }
   alive() { return this.enemies.filter((e) => !e.dying).length; }
   startWave() {
-    const s = this.s; this.wave++; this.queue = waveList(this.wave); this.state = 'fight'; this.spawnT = 0.2;
-    this.cap = 6 + Math.min(6, Math.floor(this.wave / 2)) + (this.two ? 2 : 0);
+    const s = this.s; this.wave++; this.queue = waveList(this.wave, this.scale(PER_PLAYER.count)); this.state = 'fight'; this.spawnT = 0.2;
+    this.cap = 6 + Math.min(6, Math.floor(this.wave / 2)) + PER_PLAYER.cap * (this.players - 1);
     const boss = this.queue.find((q) => typeof q === 'object');
     if (boss) { s.match.banner(`BOSS WAVE ${this.wave}`, RED, 5, 1.1, 0.34); s.sfx.play('bossIn'); s.cameras.main.shake(300, 0.006); }
     else { this.waveBanner(this.wave); s.sfx.play('waveStart'); }
@@ -341,10 +345,11 @@ export class Horde {
       c.putImageData(d, 0, 0); t.refresh();
     }
   }
-  stampBegin() { for (const im of this.stampPool) im.setVisible(false); this.stampN = 0; }
+  stampBegin() { for (const im of this.stampPool) im.setVisible(false); this.stampN = 0; if (this.stampRec) this.stampRec = []; }
   /** draw one picture this frame. o: ax, ay = the point of the picture that sits on (x, y), in picture pixels (default: its centre pixel)  rot  flipY  crop = only the first `crop` columns  depth */
   stamp(name, x, y, o = {}) {
     const key = 'eyefx_' + name; if (!this.s.textures.exists(key)) return null;
+    if (this.stampRec) { const q = {}; for (const [k, v] of Object.entries(o)) q[k] = typeof v === 'number' ? Math.round(v * 1000) / 1000 : v; this.stampRec.push([name, Math.round(x * 10) / 10, Math.round(y * 10) / 10, q]); }      // (online host: the guests draw it too)
     let im = this.stampPool[this.stampN++]; if (!im) { im = this.s.add.image(0, 0, key); this.stampPool.push(im); }
     im.setTexture(key); const w = im.width, h = im.height, rot = o.rot || 0;
     im.setOrigin((o.ax ?? Math.floor(w / 2)) / w, (o.ay ?? Math.floor(h / 2)) / h).setRotation(rot).setFlipY(!!o.flipY).setDepth(o.depth || 45).setVisible(true);
@@ -402,7 +407,7 @@ export class Horde {
   }
   dropAt(x, kind) {
     const s = this.s, d = DROPS[kind], img = s.add.image(Math.round(x), Math.round(s.arena.gy - 60), d.icon).setDepth(30);
-    this.drops.push({ img, kind, x: Math.max(14, Math.min(s.arena.w - 14, x)), y: s.arena.gy - 60, vy: -80, t: 0, life: d.life || 14 });
+    this.drops.push({ id: ++this.dropId, img, kind, x: Math.max(14, Math.min(s.arena.w - 14, x)), y: s.arena.gy - 60, vy: -80, t: 0, life: d.life || 14 });
   }
   dropsTick(dt, rdt) {
     const gy = this.s.arena.gy;

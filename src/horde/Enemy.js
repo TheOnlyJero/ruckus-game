@@ -1,5 +1,5 @@
 import { UNITS, COMBAT } from '../config.js';
-import { ENEMY_TYPES, ENEMY_SHEETS } from './enemies.js';
+import { ENEMY_TYPES, ENEMY_SHEETS, PER_PLAYER } from './enemies.js';
 import { animTimes } from './anim.js';
 import { AIS } from './ai.js';
 import { itemById } from '../items/items.js';
@@ -32,9 +32,9 @@ export class Enemy {
   constructor(scene, type, x, y, { wave = 1, boss = null, tier = 0, ceil = false, vx = 0, vy = 0 } = {}) {
     const d = this.d = ENEMY_TYPES[type];
     this.scene = scene; this.type = type; this.boss = boss; this.uid = UID++; this.team = -1; this.fname = boss ? boss.name : type.toUpperCase();
-    const hpMul = (1 + 0.07 * (wave - 1) * (d.hpScale ?? 1)) * (1 + 0.4 * tier), spMul = Math.min(1.4, 1 + 0.015 * wave);
-    this.hpMax = this.hp = Math.max(1, Math.round((boss ? boss.hp : d.hp) * hpMul));
-    this.speed = d.speed * spMul * (boss ? boss.speed : 1); this.dmgMul = Math.min(1.6, 1 + 0.02 * wave) * (boss ? boss.dmg : 1);
+    const hpMul = (1 + 0.07 * (wave - 1) * (d.hpScale ?? 1)) * (1 + 0.4 * tier), spMul = Math.min(1.4, 1 + 0.015 * wave), H = scene.horde, many = H && (d.hpScale ?? 1) > 0 ? H.scale(boss ? PER_PLAYER.bossHp : PER_PLAYER.hp) : 1;
+    this.hpMax = this.hp = Math.max(1, Math.round((boss ? boss.hp : d.hp) * hpMul * many));
+    this.speed = d.speed * spMul * (boss ? boss.speed : 1); this.dmgMul = Math.min(1.6, 1 + 0.02 * wave) * (boss ? boss.dmg : 1) * (H ? H.scale(PER_PLAYER.dmg) : 1);
     this.armor = this.armorBase = boss ? boss.armor : d.armor; this.weight = boss ? boss.weight : d.weight; this.pts = boss ? boss.pts : d.pts; this.sc = boss ? boss.scale : d.scale;
     this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.facing = x < scene.arena.w / 2 ? 1 : -1; this.dead = false; this.dying = false; this.dyingT = 0;
     this.stats = { hits: 0, dealt: 0, taken: 0 }; this._pc = 0; this.stun = 0; this.move = null; this.hitBuf = 0; this.flash = 0;       // (what thorns and the item code expect of a fighter)

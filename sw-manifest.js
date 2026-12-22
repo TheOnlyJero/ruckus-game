@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "f60d52919e",
+ "version": "78446ba11a",
  "files": [
   "index.html",
   "style.css",
@@ -43,6 +43,7 @@ self.PRECACHE = {
   "src/fx/infernoSprite.js",
   "src/horde/Enemy.js",
   "src/horde/Horde.js",
+  "src/horde/HordeNet.js",
   "src/horde/ai.js",
   "src/horde/anim.js",
   "src/horde/enemies.js",
@@ -196,6 +197,12 @@ self.PRECACHE = {
   "assets/ui/lobby/mode_training_s.png",
   "assets/ui/lobby/mode_versus.png",
   "assets/ui/lobby/mode_versus_s.png",
+  "assets/ui/lobby/net_2p.png",
+  "assets/ui/lobby/net_3p.png",
+  "assets/ui/lobby/net_4p.png",
+  "assets/ui/lobby/net_host.png",
+  "assets/ui/lobby/net_join.png",
+  "assets/ui/lobby/net_local.png",
   "assets/ui/lobby/play_bot.png",
   "assets/ui/lobby/play_coop.png",
   "assets/ui/lobby/play_online.png",

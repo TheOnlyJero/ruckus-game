@@ -15,7 +15,7 @@ import { vfx as playVfx, FX_COLORS, ARC_STYLES } from '../fx/Effects.js';
 import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../traits/traits.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
-import { MAPS, BOTS, saveSettings } from '../menu/settings.js';
+import { MAPS, BOTS, saveSettings, isNet } from '../menu/settings.js';
 import { lobbyMenuMethods, preloadLobbyIcons } from '../menu/lobbyModes.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52];
@@ -42,7 +42,7 @@ export class LobbyScene extends Phaser.Scene {
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
     this.events.once('shutdown', () => { this.vfxLive = []; this.vfxMask = null; this.touch.onTap = null; this.touch.show(true); });
     const bw = this.scale.width, bh = this.scale.height;      // (only a real change of the game size rebuilds the lobby)
-    this.onResize = () => { if (this.going) { if (this.resizeGo) return; this.resizeGo = true; this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene'); return; } if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
+    this.onResize = () => { if (this.going) { if (this.resizeGo) return; this.resizeGo = true; this.scene.start(isNet(this.st.bot) ? 'OnlineScene' : 'GameScene'); return; } if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
     this.scale.on('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, trait: K.T, char: K.C, tab: K.TAB, esc: K.ESC, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
@@ -208,7 +208,7 @@ export class LobbyScene extends Phaser.Scene {
   // ------------------------------------------------------------------ state
   refresh() {
     this.refreshMode();
-    this.readyLbl.setTexture(pixelText(this, this.st.bot === 'online' ? 'ONLINE' : 'READY', DARK, this.st.bot === 'online' ? 3 : 4, 0));
+    this.readyLbl.setTexture(pixelText(this, 'READY', DARK, 4, 0));
     this.colorLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} COLOR` : 'COLOR', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
@@ -481,7 +481,7 @@ export class LobbyScene extends Phaser.Scene {
   go() {
     if (this.going) return; this.going = true; this.sfx.play('select');
     const f = this.add.rectangle(0, 0, this.W, this.H, 0xffffff, 0).setOrigin(0, 0).setDepth(100);
-    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => { Loading.show(); setTimeout(() => this.scene.start(this.st.bot === 'online' ? 'OnlineScene' : 'GameScene'), 80); } });      // (the loading screen paints first: building a match takes a moment, and used to show a half-drawn screen)
+    this.tweens.add({ targets: f, alpha: 1, duration: 220, onComplete: () => { Loading.show(); setTimeout(() => this.scene.start(isNet(this.st.bot) ? 'OnlineScene' : 'GameScene'), 80); } });      // (the loading screen paints first: building a match takes a moment, and used to show a half-drawn screen)
   }
   tap(x, y) {
     if (this.going) return;

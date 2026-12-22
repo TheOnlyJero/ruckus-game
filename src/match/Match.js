@@ -35,15 +35,15 @@ export class Match {
   /** the colour of a fighter's team in a 2v2 (blue / orange), or white */
   teamCol(f) { return this.s.teams ? (f.team ? [255, 150, 60] : [90, 160, 255]) : WHITE; }
   buildHud() {
-    const s = this.s, W = this.W, N = this.f.length, many = N > 2, cw = (W - 16) / N, sc = many && cw < 118 ? 1 : 2;
+    const s = this.s, W = this.W, N = this.f.length, many = N > 2, cw = (W - 16) / N, sc = many && cw < 118 ? 1 : 2, hz = many && s.isHorde;      // (Horde with 3 or 4: two small ones in each top corner, the middle belongs to the wave banner)
     this.hud = this.f.map((f, i) => {
-      const left = !many ? i === 0 : true, x = many ? Math.round(8 + i * cw) : left ? 8 : W - 8, o = left ? 0 : 1;
-      const name = s.add.image(x, 6, pixelText(s, many ? `P${i + 1}` : f.fname, this.teamCol(f), sc)).setOrigin(o, 0).setDepth(60);
-      const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, many && cw < 118 ? 2 : 3)).setOrigin(o, 0).setDepth(60);
-      const pips = [], py = many && cw < 118 ? 36 : 43;
+      const left = hz ? i < 2 : !many ? i === 0 : true, small = hz || (many && cw < 118), x = hz ? (left ? 8 + i * 66 : W - 8 - (N - 1 - i) * 66) : many ? Math.round(8 + i * cw) : left ? 8 : W - 8, o = left ? 0 : 1;
+      const name = s.add.image(x, 6, pixelText(s, many ? `P${i + 1}` : f.fname, this.teamCol(f), small ? 1 : sc)).setOrigin(o, 0).setDepth(60);
+      const pct = s.add.image(x, 19, pixelText(s, '0%', WHITE, small ? 2 : 3)).setOrigin(o, 0).setDepth(60);
+      const pips = [], py = small ? 36 : 43;
       for (let k = 0; k < f.stocks; k++) pips.push(s.add.image(left ? x + k * 11 : x - 9 - k * 11, py, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
       const it = f.item ? s.add.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60).setScale(f.item.hudScale || 1) : null;      // the item: lit when it is ready, dim while it grows back
-      return { name, pct, pips, it, shown: -1, shake: 0, small: many && cw < 118 };
+      return { name, pct, pips, it, shown: -1, shake: 0, small, left, x };
     });
   }
   updateHud(rdt) {
@@ -169,7 +169,7 @@ export class Match {
   }
   go() {
     const n = this.s.netSession;
-    if (n && !this.restarting) n.client.send({ k: 'restart' });
+    if (n && !this.restarting) n.client.send({ k: 'restart', r: ++n.round });
     if (this.restarting) return; this.restarting = true; this.s.sfx.play('select'); this.leave(); this.s.setSlow(1);
     if (!n && this.s.botRoll) this.s.game.rematchLoad = { bot: this.s.botWhich, roll: this.s.botRoll };      // a rematch: same rules, stage, fighters, traits and cosmetics (the opponent's look is kept)
     this.s.scene.restart(); }
@@ -187,6 +187,12 @@ export class Match {
     f.respawn(Math.round(x), 10); f.facing = x < this.W / 2 ? 1 : -1; f.setFlipX(f.facing < 0);
     this.s.sfx.play('respawn', { x: f.x });
   }
+  /** HORDE: nobody has a stock left */
+  hordeOver(f) {
+    if (this.state === 'finish' || this.state === 'over') return;
+    this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = this.f.slice().sort((x, y) => (y.stats.dealt || 0) - (x.stats.dealt || 0))[0]; this.f.forEach((o) => { o.locked = true; });
+    this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver();
+  }
   knockOut(f) {
     const ex = clamp(f.x, 0, this.W), ey = clamp(f.y, 0, this.H);
     f.stocks--; f.die(); f.respawnT = 1.1;
@@ -194,7 +200,7 @@ export class Match {
     { const fin = !this.s.horde && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < this.W / 2 ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
     const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
     if (this.s.horde) {                                                           // HORDE: it ends when every human is out of stocks, not when one side is left
-      if (alive.length === 0) { this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = this.f.slice().sort((x, y) => (y.stats.dealt || 0) - (x.stats.dealt || 0))[0]; this.f.forEach((o) => { o.locked = true; }); this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver(); }
+      if (alive.length === 0) this.hordeOver(f);
       else { this.banner(`P${this.f.indexOf(f) + 1} OUT`, RED, 3, 0.9, 0.3); this.slow(0.35, 0.55); this.s.hitStop(0.12); }
       return;
     }

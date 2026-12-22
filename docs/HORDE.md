@@ -92,3 +92,12 @@ Built from a seed; same seed and screen size = same map. `?seed=123` in the addr
 
 ## Enemy pathfinding (`src/horde/nav.js`, `scene.nav`)
 Ground enemies read the stage as a few surfaces (the ground + platforms). `Nav.floor(x, y)` is the floor under them (platforms are one-way for enemies too: they land on top, rise through from below, walk off edges and fall). `Nav.goal(e, tgt)` finds the cheapest chain of jumps / drops to the floor the player stands on (Dijkstra, per enemy: speed and jump power decide which edges it can use) and returns the spot to walk to now (`proxy: true` = a waypoint, the AI must not attack it) and a `jump` when it stands at the launch point. Used by the generic chase (goblin, zombie, Goblin King, Zombie Brute), small and big spiders (and the Brood Mother), slime, bomber and golem. Jump power: 345 px/s (about 60 px) unless the enemy def has `jump`. Fliers (hornet, eye) now rise to the height of a player standing on a platform. On a flat stage nothing changes.
+
+## Online Horde (2 to 4 players)
+
+- Lobby > HORDE > READY > ONLINE > HOST or JOIN (`src/scenes/OnlineScene.js`). Works on the same Wi-Fi, on different ones (through the relay), and with NO INTERNET for two phones.
+- The host runs everything. `src/horde/HordeNet.js` puts the wave, score, enemies (sprite frame, place, tint, health), pickups and the lines / laser pictures of the moment into each snapshot; guests show it with `HordeView`. A new enemy needs no net code.
+- **Harder per player** (also in same-screen co-op): `PER_PLAYER` in `enemies.js`. For every player beyond the first: +40% enemies in a wave, +25% enemy health (+45% for bosses), +6% damage, 2 more on screen at once, faster spawning.
+- A guest who leaves is out (no bot takes over) and the next enemies are easier again; he can join the same room to drop back in with the stocks he had. If the host leaves, the run ends.
+- The best wave is kept per way of playing: solo, coop, online.
+
