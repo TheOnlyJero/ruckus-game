@@ -76,4 +76,5 @@ assert.equal(matchWinner([5, 5], 5), -1); assert.equal(matchWinner([5.5, 5], 5),
   let ducks = 0; for (let i = 0; i < 4000; i++) { const id = openCrate(rng); assert.ok(partById(id) && id !== 'crate'); ducks += id === 'duck'; } assert.ok(ducks > 300 && ducks < 500, 'one in ten');
   s = mk(); s.kits[0] = { repo: 1 }; assert.equal(botCard(s, 0, 1, { rng }).target.id, 'laser');
 }
+{ const l = new Ledger(2), r = { alive: [0], kos: [{ victim: 1, by: null }], doubled: [true, false] }, p = (f) => scoreRound(2, { ...r, fought: f }).map((g) => g.points); assert.equal(l.fought, false); assert.deepEqual(p(false), [0, 0], 'nobody was touched: no points'); l.hit(1, 0, 3, false, 1); assert.ok(l.fought); assert.deepEqual(p(true), [2, 0]); }
 console.log('SKYFORGE rules: all good.');

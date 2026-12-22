@@ -10,6 +10,8 @@ export class Ledger {
   }
   /** a shove without damage (fan, spring, vortex): it only counts for a fall right after it */
   touch(victim, attacker, t) { if (victim === attacker || attacker == null || attacker < 0) return; const l = this.last[victim]; if (!l || t - l.t > 0.6 || l.shove) this.last[victim] = { slot: attacker, build: true, t, shove: true }; }
+  /** has anybody hurt or shoved anybody at all? */
+  get fought() { return this.last.some(Boolean); }
   /** who gets the K.O. of this victim: the last one to touch him, or, when that is too long ago, the one who did the most damage. null = nobody */
   credit(victim, t) {
     const l = this.last[victim]; if (l && t - l.t <= RECENT) return { slot: l.slot, build: l.build };
@@ -30,6 +32,7 @@ export const SCORING = [
 /** [{ points, why: [labels] }] per player. r.doubled[slot] = he played DOUBLE OR NOTHING */
 export function scoreRound(n, r) {
   const out = Array.from({ length: n }, () => ({ points: 0, why: [] }));
+  if (r.fought === false) return out;      // everybody just jumped, nobody was touched: no last one standing, nothing won and nothing lost
   for (const rule of SCORING) rule(r, (slot, pts, label) => { out[slot].points += pts; out[slot].why.push(label); });
   return out;
 }
