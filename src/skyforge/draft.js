@@ -9,10 +9,11 @@ export function roll(list, rng) {
   for (const p of list) { r -= RARITY[p.rarity].weight; if (r <= 0) return p; }
   return list[list.length - 1];
 }
-/** 6 different parts, at least one Epic or Legendary */
+/** 6 different parts: two kinds of plank (nothing is free, so there must be something to bridge with) and at least one Epic or Legendary */
+const PLANKS = ['wood', 'beam', 'stone'];
 export function makePool(rng = Math.random) {
   const left = PARTS.filter((p) => p.draft), out = [], take = (l) => { const p = roll(l, rng); out.push(p.id); left.splice(left.indexOf(p), 1); };
-  take(left.filter(isEpic)); while (out.length < POOL) take(left);
+  for (let i = 0; i < 2; i++) take(left.filter((p) => PLANKS.includes(p.id))); take(left.filter(isEpic)); while (out.length < POOL) take(left);
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
@@ -34,7 +35,7 @@ export function resolveBids(bids, scores, rng = Math.random, budget = null) {
 }
 
 /** how good a part really is, for the bots that know what they are doing */
-const WORTH = { guardian: 14, vortex: 12, laser: 11, cannon: 11, floater: 9, bombs: 7, goblin: 8, spider: 7, dart: 7, fan: 6, beam: 6, wood: 4, portal: 3, airplane: 5, bumper: 4, spring: 3, spikes: 3, barricade: 3, stone: 2, termites: 9, decoy: 6, fog: 2, crate: 5, bell: 4, bubble: 7, tax: 6, thief: 8, repo: 8, paint: 2, insurance: 3, double: 9, hornet: 4, zombie: 6, slime: 6, eye: 8, bomber: 6, ghost: 10, bigspider: 10, conveyor: 4, ice: 3, cloud: 2, vine: 2, trapdoor: 6, seesaw: 4, glass: 6, domino: 4, drawbridge: 6, elevator: 5, bubbles: 6, seed: 9, umbrella: 3, grapple: 4, skates: 3, zip: 5, net: 7, glider: 5, swap: 8, flag: 11 };
+const WORTH = { guardian: 14, vortex: 12, laser: 11, cannon: 11, floater: 9, bombs: 7, goblin: 8, spider: 7, dart: 7, fan: 6, beam: 10, wood: 9, portal: 3, airplane: 5, bumper: 4, spring: 3, spikes: 3, barricade: 3, stone: 2, termites: 9, decoy: 6, fog: 2, crate: 5, bell: 4, bubble: 7, tax: 6, thief: 8, repo: 8, paint: 2, insurance: 3, double: 9, hornet: 4, zombie: 6, slime: 6, eye: 8, bomber: 6, ghost: 10, bigspider: 10, conveyor: 4, ice: 3, cloud: 2, vine: 2, trapdoor: 6, seesaw: 4, glass: 6, domino: 4, drawbridge: 6, elevator: 5, bubbles: 6, seed: 9, umbrella: 3, grapple: 4, skates: 3, zip: 5, net: 7, glider: 5, swap: 8, flag: 11 };
 /** a bot's bid. The better the bot, the better it knows what a part is worth, and the harder it goes for one or two of them instead of spreading its points */
 export function botBid(pool, rng = Math.random, diff = 'normal', points = POINTS) {
   const smart = { easy: 0, normal: 0.35, hard: 0.75, insane: 1 }[diff] ?? 0.35, value = (id) => RARITY[partById(id).rarity].value * (1 - smart) + (WORTH[id] || 5) * smart;

@@ -1,5 +1,4 @@
 /** SKYFORGE: what a match remembers from round to round (every round is a fresh start of GameScene). Lives on game.sf; the lobby and a rematch throw it away. */
-import { STARTER_KIT } from './parts.js';
 import { makeMap } from './rules.js';
 import { Fighter } from '../entities/Fighter.js';
 import { SKINS, CHARACTER_LIST, savedSkin, savedCharacter } from '../character/characters.js';
@@ -17,7 +16,7 @@ export function matchState(game, view) {
   const looks = Array.from({ length: n }, (_, i) => (i === 0 || (two && i === 1)
     ? { human: true, skin: take(savedSkin(i + 1)), character: savedCharacter(i + 1), hat: (savedHat(i + 1) || {}).id || null, item: (savedItem(i + 1) || {}).id || null, traits: savedTraits(i + 1) }
     : { human: false, skin: take(pick(free)), character: pick(CHARACTER_LIST).id, hat: Math.random() < 0.7 ? pick(HATS).id : null, item: pick(ITEMS).id, traits: null }));
-  return (game.sf = { n, two, diff, h: view.h, map: makeMap(n, two), round: 1, scores: Array(n).fill(0), kos: Array(n).fill(0), kits: looks.map(() => ({ ...STARTER_KIT })), placed: [], pool: null, drafted: false, pairs: 0, looks, over: false,
+  return (game.sf = { n, two, diff, h: view.h, map: makeMap(n, two), round: 1, scores: Array(n).fill(0), kos: Array(n).fill(0), kits: looks.map(() => ({})) /* nothing is free: you build with what you won */, placed: [], pool: null, drafted: false, pairs: 0, looks, over: false,
     tax: [], insured: Array(n).fill(false), doubled: Array(n).fill(false), news: [] });
 }
 export function makeFighters(scene, st, isles, standY, gy) {

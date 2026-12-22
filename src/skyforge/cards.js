@@ -27,7 +27,7 @@ export const CARDS = {
   repo: {
     aims: (st, slot) => st.placed.filter((q) => q.owner !== slot),
     why: (st, slot) => (CARDS.repo.aims(st, slot).length ? null : 'NO RIVAL HAS BUILT ANYTHING'),
-    play: (st, slot, q) => { st.placed.splice(st.placed.indexOf(q), 1); give(st, q.owner, 'wood', 2); return { say: 'TOOK A ' + partById(q.id).name, gone: q }; },
+    play: (st, slot, q) => { st.placed.splice(st.placed.indexOf(q), 1); return { say: 'TOOK A ' + partById(q.id).name, gone: q }; },
   },
   paint: {
     aims: (st, slot) => st.placed.filter((q) => q.owner !== slot && HURTS.includes(q.id) && !(q.painted || []).includes(slot)),

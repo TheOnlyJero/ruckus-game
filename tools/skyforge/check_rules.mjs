@@ -1,7 +1,7 @@
 // Tests for the SKYFORGE rules (parts, placement, draft, scoring):  node tools/skyforge/check_rules.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { PARTS, RARITY, CELL, STARTER_KIT, ROUND_KIT, partById, isEpic, iconOf } from '../../src/skyforge/parts.js';
+import { PARTS, RARITY, CELL, partById, isEpic, iconOf } from '../../src/skyforge/parts.js';
 import { makeMap, placeMap, grid, whyNot, nearest, overlap, sizeOf, surfaces, turned, pointing, solidity, HOME_W, GAP } from '../../src/skyforge/rules.js';
 import { makePool, resolveBids, botBid, cleanBid, POINTS } from '../../src/skyforge/draft.js';
 import { nextBuild } from '../../src/skyforge/botBuild.js';
@@ -11,7 +11,6 @@ import { Ledger, scoreRound, matchWinner } from '../../src/skyforge/score.js';
 const png = (p) => new URL(`../../assets/${p}.png`, import.meta.url);
 assert.equal(new Set(PARTS.map((p) => p.id)).size, PARTS.length, 'ids are unique');
 for (const p of PARTS) { assert.ok(RARITY[p.rarity]); assert.ok(p.kind || p.solid, p.id + ' does something'); for (const f of [p.art ? 'skyforge/' + p.art : p.sheet ? 'enemies/' + p.sheet : null, 'skyforge/' + iconOf(p)].filter(Boolean)) assert.ok(existsSync(png(f)), f + '.png is missing'); assert.ok(!/[_,']/.test(p.name + p.text), p.id + ': the pixel font has no such letter'); }
-for (const id of [...Object.keys(STARTER_KIT), ...Object.keys(ROUND_KIT)]) assert.ok(partById(id));
 
 // --- maps: fair, on the grid, never two things in one place
 let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -38,7 +37,7 @@ assert.deepEqual(sizeOf(partById('stone'), 1), { w: CELL, h: 4 * CELL }); assert
 // --- bots build by the same rules, and find a way to the middle in the first round or two
 for (let k = 0; k < 60; k++) for (const n of [2, 4]) {
   const gy = 186, m = makeMap(n, false, rng), W = { ...placeMap(m, gy), placed: [] }, g = grid(m.w, gy);
-  for (let who = 0; who < n; who++) { const kit = { ...STARTER_KIT, spikes: 1, goblin: 1, floater: 1, fan: 1, cannon: 1 }; for (let i = 0; i < 9; i++) { const b = nextBuild({ kit, slot: who, W, grid: g, dir: 1, rng }); if (!b) break; assert.equal(whyNot(g, partById(b.id), b.r, W, who), null); kit[b.id]--; W.placed.push({ ...b.r, id: b.id, rot: b.rot, owner: who }); } assert.ok(W.placed.filter((q) => q.owner === who).length >= 4, 'bot builds'); }
+  for (let who = 0; who < n; who++) { const kit = { wood: 5, beam: 1, stone: 1, spikes: 1, goblin: 1, floater: 1, fan: 1, cannon: 1 }; for (let i = 0; i < 9; i++) { const b = nextBuild({ kit, slot: who, W, grid: g, dir: 1, rng }); if (!b) break; assert.equal(whyNot(g, partById(b.id), b.r, W, who), null); kit[b.id]--; W.placed.push({ ...b.r, id: b.id, rot: b.rot, owner: who }); } assert.ok(W.placed.filter((q) => q.owner === who).length >= 4, 'bot builds'); }
 }
 
 // --- draft
@@ -68,7 +67,7 @@ assert.equal(matchWinner([5, 5], 5), -1); assert.equal(matchWinner([5.5, 5], 5),
   let s = mk(); assert.ok(CARDS.tax.why(s, 0), 'the leader may not tax'); assert.equal(CARDS.tax.why(s, 1), null); CARDS.tax.play(s, 1); assert.deepEqual(budgets(s), [17, 23, 17]); s.tax.push(2); assert.deepEqual(budgets(s), [14, 20, 20]);
   assert.deepEqual(cleanBid([23, 5], 2, 23), [23, 0]); assert.equal(resolveBids([[20], [23]], [0, 0], rng, [17, 23])[0].bid, 23);
   s = mk(); CARDS.thief.play(s, 0); assert.deepEqual(s.kits[0], { laser: 1 }, 'copies the laser, not the plank'); assert.equal(CARDS.thief.why(s, 1), 'NOTHING TO COPY YET');
-  s = mk(); const q = s.placed[1]; assert.ok(!CARDS.repo.aims(s, 1).includes(q)); CARDS.repo.play(s, 0, q); assert.equal(s.placed.length, 2); assert.deepEqual(s.kits[1], { wood: 2 });
+  s = mk(); const q = s.placed[1]; assert.ok(!CARDS.repo.aims(s, 1).includes(q)); CARDS.repo.play(s, 0, q); assert.equal(s.placed.length, 2); assert.deepEqual(s.kits[1], {}, "nothing for free");
   s = mk(); assert.deepEqual(CARDS.paint.aims(s, 0), [s.placed[1]]); CARDS.paint.play(s, 0, s.placed[1]); assert.ok(CARDS.paint.why(s, 0)); assert.equal(CARDS.paint.why(s, 2), null);
   s = mk(); CARDS.insurance.play(s, 2); assert.deepEqual(payInsurance(s, 1, rng), []); assert.ok(!s.insured[2], 'only for one round'); CARDS.insurance.play(s, 2); assert.equal(payInsurance(s, 2, rng)[0].ids.length, 2); assert.ok(Object.keys(s.kits[2]).length >= 1);
   const won = (by) => scoreRound(2, { alive: [0], kos: [{ victim: 1, by }], doubled: [true, false] }).map((g) => g.points); assert.deepEqual(won({ slot: 0, build: false }), [2, 0]); assert.deepEqual(won({ slot: 0, build: true }), [2, 0]);

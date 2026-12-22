@@ -95,7 +95,7 @@ export const PARTS = [
   // cards: played, never built (cards.js)
   part('tax', 'TAX COLLECTOR', 'rare', 1, 1, 'NEXT DRAFT YOU HAVE 3 MORE POINTS PER RIVAL. THEY HAVE 3 LESS.', { kind: 'card' }),
   part('thief', 'BLUEPRINT THIEF', 'epic', 1, 1, 'COPIES THE LAST PART A RIVAL BUILT.', { kind: 'card' }),
-  part('repo', 'REPO MAN', 'epic', 1, 1, 'TAKE ONE PART OFF A RIVAL. HE GETS 2 PLANKS.', { kind: 'card' }),
+  part('repo', 'REPO MAN', 'epic', 1, 1, 'TAKE ONE PART OFF A RIVAL.', { kind: 'card' }),
   part('paint', 'GLOW PAINT', 'common', 1, 1, 'PAINT A RIVAL TRAP. IT GLOWS AND HURTS YOU HALF.', { kind: 'card', count: 2 }),
   part('insurance', 'INSURANCE', 'common', 1, 1, 'FALL FIRST THIS ROUND AND GET 2 PARTS.', { kind: 'card' }),
   part('double', 'DOUBLE OR NOTHING', 'legendary', 1, 1, 'WIN THIS ROUND FOR 2 POINTS. LOSE IT AND DROP 1.', { short: 'DOUBLE/NOTHING', kind: 'card' }),
@@ -103,7 +103,3 @@ export const PARTS = [
 export const partById = (id) => PARTS.find((p) => p.id === id) || null;
 /** the inventory picture of a part (assets/skyforge/icons/<id>.png) */
 export const iconOf = (p) => 'icons/' + p.id;
-
-/** everybody can always build a little: the first round, and what is added every round after it */
-export const STARTER_KIT = { wood: 5, beam: 1, stone: 1 };
-export const ROUND_KIT = { wood: 3 };

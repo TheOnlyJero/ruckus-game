@@ -3,7 +3,7 @@
  *   show (the whole map) -> draft (DraftView) -> build (BuildView, bots in between) -> clash (the ordinary Match: READY, FIGHT, one life; Works + Crew + the rising void) -> outro (the whole map again) -> score (ScoreView) -> next round
  * Every round is a fresh start of GameScene; what lasts is in state.js. Local only for now. Design and roadmap: docs/SKYFORGE.md.
  */
-import { ROUND_KIT, partById } from './parts.js';
+import { partById } from './parts.js';
 import { TIME, TARGET, grid, canPlace, nearest } from './rules.js';
 import { makePool } from './draft.js';
 import { Ledger, scoreRound, matchWinner } from './score.js';
@@ -215,7 +215,7 @@ export class Skyforge {
     }
     st.placed = st.placed.filter((r) => partById(r.id).kind !== 'summon');      // creatures are used up after one fight
     for (const r of st.placed) if (r.id === 'seed' && (r.age = (r.age || 0) + 1) === 2) { r.x -= 36; r.y += 24; r.w = 96; r.h = 36; }      // an island seed is a whole island after two rounds
-    st.round++; st.pool = null; st.drafted = false; st.doubled.fill(false); st.kits.forEach((k) => { for (const [id, n] of Object.entries(ROUND_KIT)) k[id] = (k[id] || 0) + n; });
+    st.round++; st.pool = null; st.drafted = false; st.doubled.fill(false);
     if (m.restarting) return; m.restarting = true; m.leave(); s.setSlow(1); s.scene.restart();
   }
 }
