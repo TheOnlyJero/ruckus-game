@@ -1,9 +1,6 @@
 import { Loading } from '../menu/Loading.js';
 import { preloadHordeIcons } from '../fx/AnimFx.js';
-import { preloadRuins, generateRuins, paintRuinsPreview, RUINS } from '../levels/ruins.js';
 import { FLOOR_H } from '../levels/arena.js';
-import { buildDesert } from '../levels/desert.js';
-import { buildScorched } from '../levels/scorched.js';
 import { pixelText } from '../ui/PixelText.js';
 import { StickmanAnimator } from '../character/StickmanAnimator.js';
 import { StickmanRenderer, solvePose, DESIGN } from '../character/Rig.js';
@@ -19,10 +16,11 @@ import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../trai
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings } from '../menu/settings.js';
+import { lobbyMenuMethods, preloadLobbyIcons } from '../menu/lobbyModes.js';
 
 const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52];
 const INK = 0x14121a, PANEL = 0x120a30, T = 24, M = 10;          // T: wall tile size, M: margin
-const THUMB_W = 120, THUMB_H = 68;                              // map preview: a 480x270 stage at a quarter of the size
+const COL_W = 140;                                              // the width of the panels in the left column
 
 /**
  * The lobby, laid out like a battle-game lobby: your fighter in the middle on a glowing pad, the map card on the left, the colour locker
@@ -33,7 +31,7 @@ const THUMB_W = 120, THUMB_H = 68;                              // map preview: 
 export class LobbyScene extends Phaser.Scene {
   constructor() { super('LobbyScene'); }
 
-  preload() { preloadRuins(this); for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); preloadHordeIcons(this, ['horde_lobby_tile', 'lobby_players', 'best_wave_crown']); }
+  preload() { for (const k of ['wall_tile', 'ground_tile']) this.load.image(k, `assets/world/${k}.png`); preloadHordeIcons(this, ['best_wave_crown']); preloadLobbyIcons(this); }
 
   create() {
     const game = this.game;
@@ -57,26 +55,21 @@ export class LobbyScene extends Phaser.Scene {
     this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
     this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
 
-    this.buildHeader(); this.buildMapCard(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildPlayPanel(); this.buildHero(); this.buildFighterPick();
+    this.buildHeader(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildModePanel(); this.buildHero(); this.buildFighterPick();
     this.refresh();
-    // the stage previews are drawn by code; do the chosen one first and the rest a moment later, so the lobby opens at once
-    this.thumbFor(this.st.stage);
-    MAPS.forEach((m, i) => this.time.delayedCall(120 * (i + 1), () => { this.thumbFor(m.id); this.refresh(); }));
   }
 
   // ------------------------------------------------------------------ pieces
   label(x, y, str, col = WHITE, scale = 2, shadow = 2, ox = 0, oy = 0) { return this.add.image(x, y, pixelText(this, str, col, scale, shadow)).setOrigin(ox, oy).setDepth(62); }
   panel(x, y, w, h) {
-    this.add.rectangle(x, y, w, h, PANEL, 0.8).setOrigin(0, 0).setDepth(60);
+    this.add.rectangle(x, y, w, h, PANEL, 1).setOrigin(0, 0).setDepth(60);      // (solid: a see-through panel looked washed out on the white room)
     this.add.rectangle(x, y, 3, h, 0xffe45a).setOrigin(0, 0).setDepth(61);
   }
   /** a tappable rectangle. fn runs on tap. */
   hit(x, y, w, h, fn) { this.hits.push({ x, y, w, h, fn }); }
   arrow(x, y, ch, fn) {            // a small square button with < or >
-    this.add.rectangle(x, y + 2, 16, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61);
-    this.add.rectangle(x, y, 16, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62);
-    this.add.image(x + 8, y + 8, pixelText(this, ch, DARK, 2, 0)).setDepth(63);
-    this.hit(x - 3, y - 3, 22, 22, fn);
+    const objs = [this.add.rectangle(x, y + 2, 16, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61), this.add.rectangle(x, y, 16, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62), this.add.image(x + 8, y + 8, pixelText(this, ch, DARK, 2, 0)).setDepth(63)];
+    this.hit(x - 3, y - 3, 22, 22, fn); return objs;
   }
 
   buildHeader() {
@@ -86,24 +79,6 @@ export class LobbyScene extends Phaser.Scene {
     this.add.rectangle(bx, by + 2, bw, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62);
     this.label(bx + bw / 2, by + 8, 'SETTINGS', DARK, 2, 0, 0.5, 0.5).setDepth(63);
     this.hit(bx - 3, by - 3, bw + 6, 22, () => { const pm = this.game.pauseMenu; if (pm) pm.openSettings(); });
-  }
-
-  buildMapCard() {
-    const x = M, y = 30, w = THUMB_W + 8;
-    this.panel(x, y, w, 114);
-    this.label(x + 9, y + 5, 'MAP', GOLD);
-    this.add.rectangle(x + 3, y + 17, THUMB_W + 2, THUMB_H + 2, INK).setOrigin(0, 0).setDepth(61);
-    this.thumb = this.add.image(x + 4, y + 18, '__DEFAULT').setOrigin(0, 0).setDepth(62).setVisible(false);
-    this.thumbBlank = this.add.rectangle(x + 4, y + 18, THUMB_W, THUMB_H, 0x2a2540).setOrigin(0, 0).setDepth(62);
-    this.arrow(x + 5, y + 92, '<', () => this.setMap(-1));
-    this.arrow(x + w - 21, y + 92, '>', () => this.setMap(1));
-    this.mapName = this.label(x + w / 2, y + 100, 'CHAMBER', WHITE, 2, 0, 0.5, 0.5);
-    // HORDE picked: the mode's own card stands in for the map preview (the map arrows and name stay), with the best wave in its corner
-    this.hordeBg = this.add.rectangle(x + 4, y + 18, THUMB_W, THUMB_H, 0x1a1530).setOrigin(0, 0).setDepth(63).setVisible(false);
-    this.hordeTile = this.add.image(x + 4 + THUMB_W / 2, y + 18 + THUMB_H / 2, 'hz_horde_lobby_tile').setDepth(64).setVisible(false);
-    this.hordeCrown = this.add.image(x + 4 + THUMB_W - 30, y + 18 + THUMB_H - 13, 'hz_best_wave_crown').setDepth(65).setVisible(false);
-    this.hordeBest = this.add.image(x + 4 + THUMB_W - 15, y + 18 + THUMB_H - 4, '__DEFAULT').setOrigin(0, 1).setDepth(66).setVisible(false);
-    this.hit(x, y + 16, w, THUMB_H + 4, () => this.setMap(1));        // tapping the picture goes to the next map
   }
 
   buildLocker() {
@@ -184,30 +159,12 @@ export class LobbyScene extends Phaser.Scene {
 
   /** FIGHTER < name > : which character the one being edited plays (the stick, the brute) */
   buildFighterPick() {
-    let x = M, w = THUMB_W + 8, y = 30 + 114 + 4, h = 22;
-    if (y + h > this.H - M - 90 - 2) { x = Math.round((this.W - w) / 2); y = 'ontouchstart' in window ? 6 : 20; }
+    const x = M, w = COL_W, y = 30, h = 22;
     this.panel(x, y, w, h);
     this.arrow(x + 5, y + 3, '<', () => this.setChar(-1));
     this.arrow(x + w - 21, y + 3, '>', () => this.setChar(1));
     this.charName = this.label(x + w / 2, y + 11, 'STICK', WHITE, 2, 0, 0.5, 0.5);
   }
-  buildPlayPanel() {
-    const x = M, w = THUMB_W + 8, h = 90, y = this.H - M - h;
-    this.panel(x, y, w, h);
-    this.modeLbl = this.label(x + 9, y + 5, 'VERSUS', GOLD);
-    this.arrow(x + 5, y + 19, '<', () => this.setBot(-1));
-    this.arrow(x + w - 21, y + 19, '>', () => this.setBot(1));
-    this.botName = this.label(x + w / 2, y + 27, 'NORMAL', WHITE, 2, 0, 0.5, 0.5);
-    this.playersIcon = this.add.image(x + w - 34, y + 10, 'hz_lobby_players').setDepth(63).setVisible(false);          // HORDE: how many players
-    this.playersN = this.add.image(x + w - 15, y + 10, '__DEFAULT').setOrigin(0, 0.5).setDepth(63).setVisible(false);
-    // the big READY button
-    const bx = x + 6, by = y + 44, bw = w - 12, bh = 38;
-    this.add.rectangle(bx, by + 3, bw, bh, 0xa88a00).setOrigin(0, 0).setDepth(61);
-    this.ready = this.add.rectangle(bx, by, bw, bh, 0xffec28).setOrigin(0, 0).setDepth(62);
-    this.readyLbl = this.label(bx + bw / 2, by + bh / 2, 'READY', DARK, 4, 0, 0.5, 0.5).setDepth(63);
-    this.hit(bx - 2, by - 2, bw + 4, bh + 6, () => this.go());
-  }
-
   /** the fighters on their glowing pads: one in the middle, or two side by side in 2-player (the locker edits the one with the arrow over it) */
   buildHero() {
     const W = this.W, H = this.H, py = H - 40, S0 = Math.min(4.4, Math.max(2.4, (H - 100) / 50)), key = this.padTexture();
@@ -221,7 +178,7 @@ export class LobbyScene extends Phaser.Scene {
       const tex = this.textures.createCanvas(tk, FRAME, FRAME), actor = this.add.image(cx, feetY - (FEET - FRAME / 2), tk).setDepth(20);
       // name tag above the head
       const tagBase = Math.round(feetY - 47 * S - 26);
-      const tagBg = this.add.rectangle(0, 0, 50, 14, PANEL, 0.85).setStrokeStyle(1, 0xffe45a);
+      const tagBg = this.add.rectangle(0, 0, 50, 14, PANEL, 1).setStrokeStyle(1, 0xffe45a);
       const tagDot = this.add.rectangle(-17, 0, 7, 7, 0xffffff).setStrokeStyle(1, 0x140a30);
       const tagTxt = this.label(5, 0, `P${i + 1}`, WHITE, 2, 0, 0.5, 0.5), tagArrow = this.add.triangle(0, 12, 0, 0, 10, 0, 5, 5, 0xffe45a);
       const tag = this.add.container(cx, tagBase, [tagBg, tagDot, tagTxt, tagArrow]).setDepth(31);
@@ -248,43 +205,10 @@ export class LobbyScene extends Phaser.Scene {
     tex.refresh(); return key;
   }
 
-  /** the picture of a stage, made once (the painted stages are drawn by code at 480x270 and shrunk to a quarter) */
-  thumbFor(id) {
-    const key = `lobby_map_${id}`;
-    if (this.textures.exists(key)) return key;
-    const SW = 480, SH = 270, full = document.createElement('canvas'); full.width = SW; full.height = SH;
-    const c = full.getContext('2d'), gy = SH - Math.round(SH * 0.12);
-    if (id === 'chamber') {
-      const g = SH - FLOOR_H, wall = this.textures.get('wall_tile').getSourceImage(), floor = this.textures.get('ground_tile').getSourceImage();
-      c.fillStyle = c.createPattern(wall, 'repeat'); c.save(); c.translate(0, ((-g % T) + T) % T); c.fillRect(0, -T, SW, g + T); c.restore();
-      c.save(); c.beginPath(); c.rect(0, g, SW, FLOOR_H); c.clip(); c.translate(0, g); c.fillStyle = c.createPattern(floor, 'repeat'); c.fillRect(0, 0, SW, FLOOR_H); c.restore();
-      c.fillStyle = '#14121a'; c.fillRect(0, g - 2, SW, 2);
-    } else if (id === 'ruins') {
-      paintRuinsPreview(c, this, generateRuins(SW, SH, SH - RUINS.floorH, { seed: 11 }));
-    } else {
-      P.blit((id === 'scorched' ? buildScorched : buildDesert)(SW, SH, gy), c, 0, 0);
-    }
-    const tex = this.textures.createCanvas(key, THUMB_W, THUMB_H), t = tex.getContext();
-    t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high'; t.drawImage(full, 0, 0, THUMB_W, THUMB_H); tex.refresh();
-    return key;
-  }
-
   // ------------------------------------------------------------------ state
   refresh() {
-    const m = MAPS.find((o) => o.id === this.st.stage) || MAPS[0], key = `lobby_map_${m.id}`;
-    if (this.textures.exists(key)) { this.thumb.setTexture(key).setVisible(true); this.thumbBlank.setVisible(false); } else { this.thumb.setVisible(false); this.thumbBlank.setVisible(true); }
-    this.mapName.setTexture(pixelText(this, m.name, WHITE, 2, 0));
-    this.readyLbl.setTexture(this.st.bot === 'online' ? pixelText(this, 'ONLINE', DARK, 3, 0) : pixelText(this, 'READY', DARK, 4, 0));
-    const hz = this.st.bot === 'horde' || this.st.bot === 'horde2';
-    this.modeLbl.setTexture(pixelText(this, hz ? 'HORDE' : 'VERSUS', GOLD, 2, 2));
-    let best = 0; try { best = (JSON.parse(localStorage.getItem(`ruckus_horde_${this.st.bot === 'horde2' ? 'coop' : 'solo'}`)) || {}).wave || 0; } catch (e) { /* no memory */ }
-    for (const o of [this.hordeBg, this.hordeTile, this.playersIcon, this.playersN]) o.setVisible(hz);
-    this.hordeCrown.setVisible(hz && best > 0); this.hordeBest.setVisible(hz && best > 0);
-    if (hz) { this.playersN.setTexture(pixelText(this, this.st.bot === 'horde2' ? '2' : '1', WHITE, 2, 1)); if (best > 0) this.hordeBest.setTexture(pixelText(this, String(best), [255, 226, 96], 2, 1)); }
-    const botTxt = this.st.bot === 'p2' ? '2 PLAYER' : this.st.bot === 'horde' ? 'SOLO' : this.st.bot === 'horde2' ? 'CO-OP' : this.st.bot.toUpperCase(), botCol = this.st.bot === 'p2' || this.st.bot === 'online' || hz ? GOLD : WHITE;
-    let botKey = pixelText(this, botTxt, botCol, 2, 0);
-    if (this.textures.get(botKey).getSourceImage().width > THUMB_W + 8 - 46) botKey = pixelText(this, botTxt, botCol, 1, 0);      // too wide for the space between the arrows: smaller letters
-    this.botName.setTexture(botKey);
+    this.refreshMode();
+    this.readyLbl.setTexture(pixelText(this, this.st.bot === 'online' ? 'ONLINE' : 'READY', DARK, this.st.bot === 'online' ? 3 : 4, 0));
     this.colorLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} COLOR` : 'COLOR', GOLD, 2, 2));
     for (const h of this.heroes) {
       const sk = SKINS[this.skins[h.i]], hat = this.hats[h.i], on = h.i === this.ed;
@@ -318,7 +242,7 @@ export class LobbyScene extends Phaser.Scene {
   }
   setMap(d) {
     const i = (MAPS.findIndex((o) => o.id === this.st.stage) + d + MAPS.length) % MAPS.length;
-    this.st.stage = MAPS[i].id; saveSettings(this.st); this.thumbFor(this.st.stage); this.refresh(); this.sfx.play('color');
+    this.st.stage = MAPS[i].id; saveSettings(this.st); this.sfx.play('color');
   }
   setBot(d) {
     const was = this.two, i = (BOTS.indexOf(this.st.bot) + d + BOTS.length) % BOTS.length;
@@ -362,7 +286,7 @@ export class LobbyScene extends Phaser.Scene {
   ovAdd(o, depth, dyn = false) { o.setDepth(depth); (dyn ? this.ov.dyn : this.ov.objs).push(o); return o; }
   ovRect(x, y, w, h, col, a = 1, depth = 82, dyn = false) { return this.ovAdd(this.add.rectangle(x, y, w, h, col, a).setOrigin(0, 0), depth, dyn); }
   ovText(x, y, str, col = WHITE, scale = 1, shadow = 0, ox = 0, oy = 0, dyn = false) { return this.ovAdd(this.add.image(x, y, pixelText(this, safeText(str), col, scale, shadow)).setOrigin(ox, oy), 85, dyn); }
-  ovPanel(x, y, w, h) { this.ovRect(x, y, w, h, PANEL, 0.96, 82); this.ovRect(x, y, 3, h, 0xffe45a, 1, 83); }
+  ovPanel(x, y, w, h) { this.ovRect(x, y, w, h, PANEL, 1, 82); this.ovRect(x, y, 3, h, 0xffe45a, 1, 83); }
   ovButton(x, y, w, h, str, fn) {
     this.ovRect(x, y + 2, w, h, 0x6a58b0, 1, 82); this.ovRect(x, y, w, h, 0xcdb9ff, 1, 83); this.ovText(x + w / 2, y + h / 2 + 1, str, DARK, 2, 0, 0.5, 0.5);
     this.ov.hits.push({ x: x - 3, y: y - 3, w: w + 6, h: h + 8, fn });
@@ -579,9 +503,9 @@ export class LobbyScene extends Phaser.Scene {
     const pm = this.game.pauseMenu;
     if (pm && pm.isOpen) { for (const key of Object.values(k)) J(key); return; }      // the settings are open on top: the lobby keys wait (read and dropped, so they do not fire afterwards)
     if (this.ov && this.ov.group === 'custom') this.previewTick(dt);
-    if (this.ov) { if (this.ov.kind === 'traits') this.traitKeys(J, k); else this.itemsKeys(J, k); return; }
-    if (J(k.left) || J(k.a)) this.setMap(-1);
-    if (J(k.right) || J(k.d)) this.setMap(1);
+    if (this.ov) { const kd = this.ov.kind; if (kd === 'traits') this.traitKeys(J, k); else if (kd === 'modes') this.modesKeys(J, k); else if (kd === 'play') this.playKeys(J, k); else this.itemsKeys(J, k); return; }
+    if (J(k.left) || J(k.a)) this.stepMode(-1);
+    if (J(k.right) || J(k.d)) this.stepMode(1);
     if (J(k.up) || J(k.w)) this.setSkin(this.skins[this.ed] - 1);
     if (J(k.down) || J(k.s)) this.setSkin(this.skins[this.ed] + 1);
     if (J(k.tab)) this.pick(1 - this.ed);
@@ -590,6 +514,7 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.trait)) this.openTraits();
     J(k.esc);                                                       // (the settings button opens the settings; Esc is only read here so it does not wait around for the item list)
     if (J(k.char)) this.setChar(1);
-    if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.go();
+    if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.readyTap();
   }
 }
+Object.assign(LobbyScene.prototype, lobbyMenuMethods);      // the GAME MODE bar, the GAME MODES screen and the PLAY screen (src/menu/lobbyModes.js)

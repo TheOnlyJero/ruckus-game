@@ -73,7 +73,7 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.netSession = this.game.net || null;                           // online match (src/net/NetSession.js): the host runs the fight, the guest shows it
     this.guest = !!this.netSession && !this.netSession.host;
-    const st = STAGES[this.netSession ? this.netSession.stage : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // chosen in the lobby (or ?stage= in the address)
+    const hzBot = !this.netSession && /^horde2?$/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : hzBot ? 'ruins' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
     const W = this.scale.width, H = this.scale.height;
     const gy = H - (st.floorH || (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H));    // ground top (the line you stand on)
     this.arena = { w: W, h: H, gy };

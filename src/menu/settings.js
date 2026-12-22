@@ -19,4 +19,4 @@ export function loadSettings() {
   if (q.has('bot')) s.bot = q.get('bot');
   return { settings: s, direct };
 }
-export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ stage: s.stage, bot: s.bot })); } catch (e) { /* ignore */ } }
+export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify({ stage: s.stage, bot: s.bot, lastVs: s.lastVs, lastHz: s.lastHz })); } catch (e) { /* ignore */ } }
