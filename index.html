@@ -18,20 +18,6 @@
   <script>
     // iPhone: no pinch or double-tap zoom, no text selection and no copy / look up menu, however fast you tap (typing boxes, if any, are left alone)
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
-    // Android: no pinch zoom (two fingers on the screen never scroll or zoom the page), no trackpad / ctrl+wheel page zoom
-    document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
-    window.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-    // if the page was zoomed in before this script ran (a pinch on the loading screen), try to put it back to 1x: re-applying the viewport tag makes the browser reset.
-    // Only twice, a moment after the page loaded: doing it again and again makes the whole page flicker between two sizes when the browser refuses to reset.
-    (function () {
-      var tries = 0;
-      function unzoom() {
-        var vv = window.visualViewport, m = document.querySelector('meta[name=viewport]'); if (!vv || !m || tries >= 2 || vv.scale < 1.05) return;
-        tries++; var c = m.getAttribute('content'); m.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no');
-        setTimeout(function () { m.setAttribute('content', c); }, 150);
-      }
-      setTimeout(unzoom, 1500); setTimeout(unzoom, 4000);
-    })();
     ['selectstart', 'contextmenu', 'dblclick'].forEach(function (t) {
       document.addEventListener(t, function (e) { var el = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target; if (el && el.closest && el.closest('input, textarea, [contenteditable]')) return; e.preventDefault(); });
     });
