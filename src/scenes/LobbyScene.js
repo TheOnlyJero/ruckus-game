@@ -37,13 +37,14 @@ export class LobbyScene extends Phaser.Scene {
     const game = this.game;
     if (game.direct) { game.direct = false; this.scene.start('GameScene'); return; }          // ?stage= / ?bot= in the address: straight into a match
     game.sf = null; game.keepSize = false; setTimeout(() => { if (game.refit) game.refit(); }, 0);      // back in the lobby: the match is over, and the window may have another size by now
+    this.ov = null; this.resizeGo = this.redo = false; const was = this.reopen; this.reopen = null;      // (Phaser keeps this object when the scene starts again: a screen that was open is gone, so forget it)
     this.st = game.settings; this.two = isTwo(this.st.bot); this.ed = 0; this.skins = [savedSkin(1), savedSkin(2)]; this.hats = [savedHat(1), savedHat(2)]; this.items = [savedItem(1), savedItem(2)]; this.chars = [savedCharacter(1), savedCharacter(2)]; this.traits = [savedTraits(1), savedTraits(2)]; this.going = false; this.t = 0; this.acc = 0; this.hits = [];
     this.sfx = game.sfx || (game.sfx = new Sfx());
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
     this.events.once('shutdown', () => { this.vfxLive = []; this.vfxMask = null; this.touch.onTap = null; this.touch.show(true); });
     const bw = this.scale.width, bh = this.scale.height;      // (only a real change of the game size rebuilds the lobby)
-    this.onResize = () => { if (this.going) { if (this.resizeGo) return; this.resizeGo = true; this.scene.start(isNet(this.st.bot) ? 'OnlineScene' : 'GameScene'); return; } if (this.scale.width !== bw || this.scale.height !== bh) this.scene.restart(); };
+    this.onResize = () => { if (this.going) { if (this.resizeGo) return; this.resizeGo = true; this.scene.start(isNet(this.st.bot) ? 'OnlineScene' : 'GameScene'); return; } if (!this.redo && (this.scale.width !== bw || this.scale.height !== bh)) { this.redo = true; const o = this.ov; this.reopen = o ? { kind: o.kind || 'items', group: o.group, cat: o.cat, ed: this.ed } : { ed: this.ed }; this.scene.restart(); } };
     this.scale.on('resize', this.onResize); this.events.once('shutdown', () => this.scale.off('resize', this.onResize));      // (the first tap can switch to fullscreen, which resizes: do not lose a READY that is already on its way)
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = this.input.keyboard.addKeys({ left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S, bot: K.B, hat: K.H, item: K.I, trait: K.T, char: K.C, tab: K.TAB, esc: K.ESC, enter: K.ENTER, j: K.J, x: K.X, space: K.SPACE });
@@ -57,7 +58,11 @@ export class LobbyScene extends Phaser.Scene {
     this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
 
     this.buildHeader(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildModePanel(); this.buildHero(); this.buildFighterPick();
+    if (was && this.two) this.ed = was.ed;
     this.refresh();
+    if (was && was.kind) {      // the size changed (the first tap switches to fullscreen) while a screen was open: open it again at the new size
+      if (was.kind === 'traits') { this.openTraits(was.group); if (was.cat) { this.ov.cat = was.cat; this.traitDetail(); } } else if (was.kind === 'modes') this.openModes(); else if (was.kind === 'play') this.openPlay(); else this.openItems();
+    }
   }
 
   // ------------------------------------------------------------------ pieces
