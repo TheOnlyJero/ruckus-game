@@ -199,7 +199,7 @@ export const lobbyMenuMethods = {
     }
     if (md.best) {
       const b = bestWave(bot);
-      if (b > 0) { const cr = this.ovAdd(this.add.image(x0, by + 3, 'hz_best_wave_crown').setOrigin(0, 0), 85, true); this.lbText(x0 + cr.width + 4, by + 4, `BEST WAVE ${b}`, GOLD, 1, 0); }
+      if (b > 0) { const cr = this.ovAdd(this.add.image(x0, by + 3, 'hz_best_wave_crown').setOrigin(0, 0.5).setScale(0.5), 85, true); cr.y = by + 6; this.lbText(x0 + Math.ceil(cr.width / 2) + 5, by + 4, `BEST WAVE ${b}`, GOLD, 1, 0); }
       else this.lbText(x0, by + 4, 'NO BEST WAVE YET', LAV, 1, 0);
     }
   },

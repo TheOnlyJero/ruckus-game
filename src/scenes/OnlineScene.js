@@ -41,18 +41,30 @@ export class OnlineScene extends Phaser.Scene {
     this.touch = game.touch || (game.touch = new TouchControls());
     this.touch.show(false); this.touch.onTap = (fx, fy) => this.tap(fx * this.W, fy * this.H);
     this.events.once('shutdown', () => { this.touch.onTap = null; this.touch.show(true); if (this.poll) this.poll.remove(); });
-    this.onResize = () => { if (this.local && this.state !== 'lmenu') { this.scale.once('resize', this.onResize); return; } this.scene.restart(); }; this.scale.once('resize', this.onResize);      // (local pairing or room: never restart, that would drop the link) this.events.once('shutdown', () => this.scale.off('resize', this.onResize));
+    // the first tap can switch to fullscreen, which changes the size while it is connecting: draw this screen again at the new size, and keep the connection and the room. (Never restart the scene: that left a second copy of the menu behind.)
+    this.onResize = () => { if (this.leaving || (this.scale.width === this.W && this.scale.height === this.H)) return; this.layout(); if (this.state !== 'lscan' && this.state !== 'lwork') this.show(this.state, this.lastInfo); };
+    this.scale.on('resize', this.onResize); this.events.once('shutdown', () => { this.leaving = true; this.scale.off('resize', this.onResize); }); this.leaving = false;
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = this.input.keyboard.addKeys({ h: K.H, j: K.J, esc: K.ESC, back: K.BACKSPACE, n1: K.ONE, n2: K.TWO, n3: K.THREE, n4: K.FOUR, enter: K.ENTER, space: K.SPACE, left: K.LEFT, a: K.A, right: K.RIGHT, d: K.D, up: K.UP, w: K.W, down: K.DOWN, s: K.S });
-    this.W = this.scale.width; this.H = this.scale.height; this.kind = game.settings.bot === 'hordenet' ? 'horde' : 'versus'; this.sel = 0;
-    this.group = []; this.lbBackdrop(); this.group.forEach((o, i) => o.setDepth(-20 + i));      // (the dark striped backdrop of the lobby's menus; it stays)
+    this.kind = game.settings.bot === 'hordenet' ? 'horde' : 'versus'; this.sel = 0; this.back = []; this.layout();
     this.group = []; this.hits = []; this.rooms = []; this.state = 'connecting'; this.max = prefs.room.max; this.mode = this.kind === 'horde' ? 'horde' : prefs.room.mode; this.roster = []; this.mySlot = 0; this.popped = new Set();
     this.local = false; this.lmode = null;
     this.events.once('shutdown', () => { this.stopCamera(); this.dropQr(); this.clearConn(); });
-    this.client = new NetClient(); this.client.handler = (m) => this.onMsg(m);
+    this.client = null; this.newClient();
     if (navigator.onLine === false) { this.local = true; this.beforeLocal = { state: 'menu', info: '' }; this.show('lmenu', 'YOU ARE OFFLINE'); return; }      // no network at all: straight to local play
-    this.show('connecting');
-    this.client.connect().then(() => this.show('menu')).catch((e) => this.show('error', e.message));
+    this.connect();
+  }
+
+  /** measure the screen and draw the dark striped backdrop of the lobby's menus (it stays; the screens are drawn over it) */
+  layout() {
+    this.W = this.scale.width; this.H = this.scale.height; this.back.forEach((o) => o.destroy());
+    const keep = this.group; this.group = []; this.lbBackdrop(); this.back = this.group; this.back.forEach((o, i) => o.setDepth(-20 + i)); this.group = keep || [];
+  }
+  newClient() { if (this.client) this.client.close(); const c = this.client = new NetClient(); c.handler = (m) => { if (c === this.client && !this.leaving) this.onMsg(m); }; return c; }
+  /** connect to the server; a first failure (a phone that has just woken its Wi-Fi) is tried once more before saying so */
+  connect(again = true) {
+    const c = this.newClient(), mine = () => c === this.client && !this.leaving && this.state === 'connecting'; this.show('connecting');
+    c.connect().then(() => { if (mine()) this.show('menu'); }).catch((e) => { if (!mine()) return; if (again) this.connect(false); else this.show('error', e.message); });
   }
 
   // ------------------------------------------------------------------ drawing
@@ -100,14 +112,13 @@ export class OnlineScene extends Phaser.Scene {
     this.state = state; this.lastInfo = info; this.clear(); this.dropQr();
     if (state !== 'lscan') this.stopCamera();
     if (state !== 'lwait' && state !== 'lshow') this.clearConn();
-    const back = () => this.leave();
     if (state !== 'room') this.top(state === 'setup' ? `${this.title()} HOST` : state === 'joining' ? 'JOIN A ROOM' : LOCAL_STATES.includes(state) ? 'NO INTERNET' : `${this.title()} ONLINE`);
     if (state === 'connecting') { const p = this.panel(240, 60); this.text(p.cx, p.y + 22, 'CONNECTING...', WHITE, 2); }
     else if (state === 'error') {
       const p = this.panel(300, 104); this.text(p.cx, p.y + 10, info || 'NO CONNECTION', RED, 2);
-      const lines = location.protocol === 'http:' ? ['IS node server/lan.js RUNNING?', 'OPEN THE ADDRESS IT PRINTS'] : ['THE ONLINE SERVER IS NOT', 'REACHABLE. TRY AGAIN LATER'];
+      const lines = location.protocol === 'http:' ? ['IS SERVER/LAN.JS RUNNING?', 'OPEN THE ADDRESS IT PRINTS'] : ['THE ONLINE SERVER IS NOT', 'REACHABLE. TRY AGAIN LATER'];
       lines.forEach((l, i) => this.text(p.cx, p.y + 36 + i * 12, l, GREY, 1, 0));
-      this.button(p.cx - 56, p.y + 72, 100, 20, 'BACK', back); this.button(p.cx + 56, p.y + 72, 100, 20, 'NO INTERNET', () => this.enterLocal(), true);
+      this.button(p.cx - 68, p.y + 72, 124, 20, 'TRY AGAIN', () => { this.sfx.play('select'); this.connect(); }, true); this.button(p.cx + 68, p.y + 72, 124, 20, 'NO INTERNET', () => this.enterLocal());
     } else if (state === 'menu') this.drawMenu(info);
     else if (state === 'setup') this.drawSetup();
     else if (state === 'room') this.drawRoom();

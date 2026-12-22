@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "78446ba11a",
+ "version": "e5ff096598",
  "files": [
   "index.html",
   "style.css",

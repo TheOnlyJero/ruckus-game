@@ -12,9 +12,9 @@ import { loadSettings } from './menu/settings.js';
 const isPortrait = () => window.innerHeight > window.innerWidth;
 const fit = () => {
   const dpr = window.devicePixelRatio || 1, p = isPortrait();
-  if (window.RUCKUS && window.RUCKUS.fixedArena) {      // online match: both players get exactly the same arena (480x270), centred on their screen with bars if it does not fill it
+  if (window.RUCKUS && window.RUCKUS.fixedArena) {      // online match: every player gets exactly the same arena (480x270), as big as fits: it fills the height, with bars only at the sides on a wide phone. (The zoom need not be a whole number here: rounding it down left a frame all round)
     const dw = (p ? window.innerHeight : window.innerWidth) * dpr, dh = (p ? window.innerWidth : window.innerHeight) * dpr;
-    const z = Math.max(1, Math.floor(Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT) + 1e-6));
+    const z = Math.max(1, Math.min(dw / GAME_WIDTH, dh / GAME_HEIGHT));
     return { zoom: z / dpr, w: GAME_WIDTH, h: GAME_HEIGHT };
   }
   const dw = (p ? window.innerHeight : window.innerWidth) * dpr, dh = (p ? window.innerWidth : window.innerHeight) * dpr;
@@ -49,7 +49,7 @@ let settle = 0;
 // does the picture fill the window the way fit() says it should? (a turn of the phone can leave the size right but the zoom wrong, or the other way round, with no event to say so)
 const fits = () => {
   const c = game.canvas; if (!c) return true; const r = c.getBoundingClientRect(), tol = 3 + 2 * game.scale.zoom;      // (the size is rounded up to an even number of game pixels, so a few screen pixels of difference are normal)
-  if (window.RUCKUS && window.RUCKUS.fixedArena) return r.width <= window.innerWidth + 3 && r.height <= window.innerHeight + 3;      // (online: centred with bars, never bigger than the window)
+  if (window.RUCKUS && window.RUCKUS.fixedArena) return r.width <= window.innerWidth + 3 && r.height <= window.innerHeight + 3 && (r.width > window.innerWidth - tol || r.height > window.innerHeight - tol);      // (online: fills the height or the width, never bigger than the window)
   return Math.abs(r.width - window.innerWidth) < tol && Math.abs(r.height - window.innerHeight) < tol;
 };
 const apply = () => {
