@@ -2,7 +2,7 @@
 import { PARTS, RARITY, iconOf } from './parts.js';
 
 export const key = (a) => 'sf_' + a;
-const UI = ['slot', 'slot_selected', 'confirm', 'invalid', 'rotate', 'more', 'map', 'preview_ok', 'preview_bad', 'bet_plus', 'bet_minus', 'bet_chip', ...Object.keys(RARITY).flatMap((r) => ['rarity_' + r, 'card_' + r])];
+const UI = ['slot', 'slot_selected', 'confirm', 'invalid', 'rotate', 'more', 'map', 'preview_ok', 'preview_bad', 'bet_plus', 'bet_minus', 'bet_chip', 'card_back', ...Object.keys(RARITY).flatMap((r) => ['rarity_' + r, 'card_' + r])];
 
 export function preloadSkyforge(scene) {
   const load = (a) => { if (!scene.textures.exists(key(a))) scene.load.image(key(a), `assets/skyforge/${a}.png`); };

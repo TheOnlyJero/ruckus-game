@@ -164,6 +164,19 @@ export const SOUNDS = {
     tone({ f: 260, to: 60, att: 0.001, sus: 0.03, rel: 0.16, vol: 0.9 }),
     tone({ shape: 4, f: 800, rel: 0.08, filter: -900, vol: 0.5 }),
   ] },
+  // ---- SKYFORGE's cards: dealt, turned over, and the big ones
+  cardDeal: { gain: 0.4, gap: 0.03, layers: [tone({ shape: 4, f: 1500, att: 0.004, sus: 0.01, rel: 0.05, filter: -1200, vol: 0.8 }), tone({ f: 240, to: 150, rel: 0.05, vol: 0.4 })] },
+  cardFlip: { gain: 0.5, gap: 0.03, layers: [tone({ shape: 4, f: 2200, rel: 0.03, filter: -2000, vol: 0.7 }), tone({ at: 0.03, shape: 1, f: 520, to: 760, sus: 0.01, rel: 0.07, vol: 0.7 })] },
+  epicFlip: { gain: 0.7, gap: 0.1, layers: [tone({ shape: 4, f: 1600, rel: 0.09, filter: -1500, vol: 0.5 }), ...[-2, 5, 10].map((s, i) => tone({ at: i * 0.05, shape: 1, f: note(s), sus: 0.08, rel: 0.3, vol: 0.6 }))] },
+  legendCharge: { gain: 0.8, gap: 0.3, layers: [                 // it rises and rises, over a low rumble
+    tone({ shape: 1, f: 180, to: 1050, att: 0.25, sus: 0.45, rel: 0.12, vol: 0.55 }), tone({ shape: 1, f: 270, to: 1575, att: 0.35, sus: 0.35, rel: 0.12, vol: 0.35 }),
+    tone({ f: 52, to: 74, att: 0.1, sus: 0.6, rel: 0.12, vol: 0.9 }), tone({ shape: 4, f: 1400, att: 0.5, sus: 0.2, rel: 0.1, filter: -1800, vol: 0.3 }),
+  ] },
+  legendBurst: { gain: 1, gap: 0.3, layers: [                    // a deep hit, then a bright chord with bells climbing over it
+    tone({ f: 95, to: 32, att: 0.001, sus: 0.06, rel: 0.6, vol: 1.3 }), tone({ shape: 4, f: 1800, sus: 0.02, rel: 0.45, filter: -1400, vol: 0.5 }),
+    ...[-9, -5, -2, 3].map((s) => tone({ at: 0.03, shape: 2, f: note(s), att: 0.01, sus: 0.45, rel: 0.7, filter: 2600, vol: 0.28 })), ...[3, 7, 10, 15, 19, 22].map((s, i) => tone({ at: 0.1 + i * 0.075, f: note(s + 12), att: 0.001, sus: 0.03, rel: 0.5, vol: 0.4 })),
+  ] },
+  shine: { gain: 0.4, gap: 0.1, layers: [tone({ f: 2093, to: 2637, att: 0.02, sus: 0.05, rel: 0.35, vol: 0.7 }), tone({ at: 0.07, f: 3136, rel: 0.4, vol: 0.4 })] },
   bossIn: { gain: 0.9, gap: 0.5, layers: [
     tone({ shape: 2, f: 70, to: 45, att: 0.02, sus: 0.4, rel: 0.5, filter: 600, vol: 1 }),
     tone({ shape: 4, f: 200, att: 0.1, sus: 0.3, rel: 0.4, filter: -300, vol: 0.4 }),

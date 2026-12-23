@@ -2,7 +2,7 @@
 """SKYFORGE placeholder art, in the look of the Moonlit Ruins and the enemies: black outline, a lit top edge, 3 or 4 flat tones, a little texture, hard edges.
 
     python3 tools/skyforge/make_art.py            makes only the PNGs that are missing, then rebuilds the sheets
-    python3 tools/skyforge/make_art.py --force    redraws EVERY placeholder (your own drawings are lost)
+    python3 tools/skyforge/make_art.py --force    DO NOT: puts the old placeholders back over the approved art and your own drawings
 
 The game loads the single PNGs. The sheets in assets/skyforge/sheets/ are copies to look at. Airplane, spider, goblin and guardian use the enemy sheets in assets/enemies/; only their icons are here.
 """
@@ -446,7 +446,7 @@ for folder in FOLDERS:
         s = f[:-4]; use = 'inventory and draft card picture' if folder == 'icons' else 'a player\'s island' if s.startswith('island') else 'draft card' if s.startswith('card_') else 'rarity mark' if s.startswith('rarity_') else 'one cell of the build preview' if s.startswith('preview_') else 'bidding' if s.startswith('bet_') else 'inventory slot' if s.startswith('slot') else 'build button' if folder == 'ui' else 'the cloud of the fog machine' if s == 'fogbank' else 'only a picture: in the game it is a copy of its owner' if s == 'decoy' and folder == 'sabotage' else 'what it shoots (faces right)' if s in ('dart_shot', 'cannon_ball', 'bubble_shot', 'ice_shot', 'hook', 'echo_rang', 'chicken') else 'the part in the arena' + (' (faces right)' if s in ('dart', 'cannon', 'laser', 'glove', 'slimegun', 'bubblegun', 'freeze', 'chickengun', 'gatling') else ' (points up)' if s in ('spring', 'spikes', 'fan') else '')
         rows.append(f'| `{folder}/{f}` | {i.width}x{i.height} | {use} |')
 open(os.path.join(ROOT, 'README.md'), 'w').write(
-    '# SKYFORGE art (placeholders to draw over)\n\nDraw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.\n\n'
+    '# SKYFORGE art (draw over any of it)\n\nDraw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.\n\n'
     '`python3 tools/skyforge/make_art.py` only makes missing files and rebuilds `sheets/` (never edit the sheets). `--force` overwrites your drawings.\n\n'
     'Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies/` (plane, spider_s, goblin, golem). Only their icons are here. The lobby icons are `assets/ui/lobby/mode_skyforge.png` (64x64) and `mode_skyforge_s.png` (24x24).\n\n| File | Size | Used for |\n|---|---|---|\n' + '\n'.join(rows) + '\n')
 print('skyforge art:', len(rows), 'files')

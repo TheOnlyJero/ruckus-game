@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "4b0e488412",
+ "version": "a4364d04c8",
  "files": [
   "index.html",
   "style.css",
@@ -92,6 +92,7 @@ self.PRECACHE = {
   "src/scenes/LobbyScene.js",
   "src/scenes/OnlineScene.js",
   "src/skyforge/BuildView.js",
+  "src/skyforge/CardShow.js",
   "src/skyforge/Crew.js",
   "src/skyforge/DraftView.js",
   "src/skyforge/Layer.js",
@@ -377,6 +378,7 @@ self.PRECACHE = {
   "assets/skyforge/ui/bet_chip.png",
   "assets/skyforge/ui/bet_minus.png",
   "assets/skyforge/ui/bet_plus.png",
+  "assets/skyforge/ui/card_back.png",
   "assets/skyforge/ui/card_common.png",
   "assets/skyforge/ui/card_epic.png",
   "assets/skyforge/ui/card_legendary.png",

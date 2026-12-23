@@ -1,4 +1,4 @@
-# SKYFORGE art (placeholders to draw over)
+# SKYFORGE art (draw over any of it)
 
 Draw over any PNG and keep its name and size: no code changes needed. Transparent background, hard edges, 1 px black outline, lit from the top left. A part is `cells x 12` px. Then run `node tools/make_pwa.js` so phones fetch it.
 
@@ -89,6 +89,7 @@ Paper plane, spider, goblin and guardian are the Horde sheets in `assets/enemies
 | `ui/bet_chip.png` | 11x11 | bidding |
 | `ui/bet_minus.png` | 30x24 | bidding |
 | `ui/bet_plus.png` | 30x24 | bidding |
+| `ui/card_back.png` | 64x80 | draft card |
 | `ui/card_common.png` | 64x80 | draft card |
 | `ui/card_epic.png` | 64x80 | draft card |
 | `ui/card_legendary.png` | 64x80 | draft card |

@@ -22,6 +22,7 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 - **Placing helps:** a part jumps to the nearest allowed spot within 66 px (`nearest`). Planks, slabs, barricades, springs, spikes and fans turn four ways (a turned plank is a wall), dart, cannon and laser aim four ways, creatures flip. Q / E, the wheel, right click or the ROTATE button.
 - **Camera:** follows you like in the Horde, with arrows for the others. The whole map is shown at the start of a round, during READY and at the end (`camera.direct`). Building: A / D, the arrows or the screen edge move the view, on a phone drag; the magnifier (F) shows the map. Two on one screen: it zooms out to 35% at most.
 - **Rounds:** every round is a fresh start of GameScene; `state.js` (on `game.sf`) keeps points, kits, built parts and looks. `Skyforge.js` runs draft > build > clash > score. The fight itself is the normal `Match` with one life.
+- **Cards:** `CardShow.js`. The six cards are dealt face down and turn over one by one, legendary ones last: they fly to the middle, shake with light leaking out, stand still for half a second, then turn over with a burst. After LOCK IN they lie face down again and turn over with the winner's name. `BEATS` has all the times. A tap skips it. The flash and shake settings count. While you bid, legendary cards glow and shine (epic ones a little).
 - **Draft:** 25 s. Ties go to the player with fewer points, then to who won less in this draft, then a coin toss. Two humans on one device: bid in turns ("P2 look away"); in the scramble each has his own half of the screen.
 - **Build:** 60 s (45 s each for two humans, one after the other). Nothing is free (the owner's rule): you build only with what you won in a draft, and every draft offers two kinds of plank to bid on. A round in which the void takes everybody at the same moment is a draw.
 - **Clash:** parts wake up after 1.2 s. After 80 s the void rises until somebody is left. Everybody has one extra air jump in this mode (the Angel has two).
@@ -57,6 +58,8 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 | `rules.js`, `draft.js`, `score.js` | map + grid + placement, bidding, points. Pure, tested by `node tools/skyforge/check_rules.mjs` |
 | `Skyforge.js`, `state.js`, `stage.js` | the round, what lasts between rounds, sky and islands |
 | `Layer.js`, `DraftView.js`, `BuildView.js`, `ScoreView.js` | the screens |
+| `CardShow.js` | the cards turning over, glow, shine, rays, sparks |
+| `tools/skyforge/art/` | the approved art as code (`build.py OUT_FOLDER`; it never writes into assets by itself) |
 | `testroom.js` | the test room: shelves, endless kit, its map and buttons (`game.sf.test`) |
 | `SkyBrain.js`, `senses.js`, `botBuild.js` | how bots fight, what they notice (`SKILL` per level: dodging, hunting creatures, breaking turrets, jump range), how they build. Bids by level: `botBid` in `draft.js` |
 
