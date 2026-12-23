@@ -6,7 +6,7 @@ export const MAPS = [
   { id: 'scorched', name: 'SCORCHED' },
   { id: 'ruins', name: 'RUINS' },
 ];
-export const BOTS = ['easy', 'normal', 'hard', 'insane', 'dummy', 'p2', 'horde', 'horde2', 'online', 'hordenet', 'sky', 'sky2'];      // (sky / sky2 = SKYFORGE against bots / two players on one screen)
+export const BOTS = ['easy', 'normal', 'hard', 'insane', 'dummy', 'p2', 'horde', 'horde2', 'online', 'hordenet', 'sky', 'sky2', 'skytest'];      // (sky / sky2 = SKYFORGE against bots / two players on one screen)
 /** two humans on this device */
 export const isTwo = (bot) => bot === 'p2' || bot === 'horde2' || bot === 'sky2';
 /** the two settings that lead to the multiplayer screens (OnlineScene): a VERSUS room or a HORDE room */
@@ -19,7 +19,7 @@ export function loadSettings() {
   if (!MAPS.some((m) => m.id === s.stage)) s.stage = 'chamber';
   if (!BOTS.includes(s.bot)) s.bot = 'normal';
   const direct = q.has('stage') || q.has('bot') || q.has('skyforge');
-  if (q.has('skyforge')) { s.bot = q.get('skyforge') === '2p' ? 'sky2' : 'sky'; if (q.has('n')) s.skyN = Number(q.get('n')); if (q.has('diff')) s.skyDiff = q.get('diff'); }      // ?skyforge&n=4&diff=hard, ?skyforge=2p
+  if (q.has('skyforge')) { s.bot = q.get('skyforge') === '2p' ? 'sky2' : q.get('skyforge') === 'test' ? 'skytest' : 'sky'; if (q.has('n')) s.skyN = Number(q.get('n')); if (q.has('diff')) s.skyDiff = q.get('diff'); }      // ?skyforge&n=4&diff=hard, ?skyforge=2p
   if (q.has('stage')) s.stage = q.get('stage');
   if (q.has('bot')) s.bot = q.get('bot');
   return { settings: s, direct };

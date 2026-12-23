@@ -13,7 +13,7 @@ export class Layer {
   panel(x, y, w, h) { this.rect(x, y, w, h, 0x120a30, 1, 64); this.rect(x, y, 3, h, 0xffe45a, 1, 65); }
   shade(a = 0.86) { this.rect(0, 0, this.W, this.H, 0x0a0618, a, 63); }
   /** the yellow (or violet) button of the lobby */
-  button(x, y, w, h, str, fn, col = 0) { const [f, e] = [[0xffec28, 0xa88a00], [0xcdb9ff, 0x6a58b0], [0x4a4770, 0x302e50]][col]; this.rect(x, y + 3, w, h, e, 1, 66); this.rect(x, y, w, h, f, 1, 67); this.text(x + w / 2, y + Math.round(h / 2) - 5, str, col === 2 ? GREY : DARK, 2, 0.5, 68); this.zone(x - 2, y - 2, w + 4, h + 7, fn); }
+  button(x, y, w, h, str, fn, col = 0) { const [f, e] = [[0xffec28, 0xa88a00], [0xcdb9ff, 0x6a58b0], [0x4a4770, 0x302e50]][col]; this.rect(x, y + 3, w, h, e, 1, 66); this.rect(x, y, w, h, f, 1, 67); if (str) this.text(x + w / 2, y + Math.round(h / 2) - 5, str, col === 2 ? GREY : DARK, 2, 0.5, 68); this.zone(x - 2, y - 2, w + 4, h + 7, fn); }
   /**
    * The lobby's READY block, mirrored: the same dark panel and button as src/menu/lobbyModes.js buildModePanel (button 6 px in, 128 x 24, shadow 3 px, label scale 4 with no text shadow),
    * with the panel's 3 px yellow line on the RIGHT, and the same margin from the screen's edges. Used by READY and LOCK IN.

@@ -41,6 +41,7 @@ export const GAME_MODES = [
     play: [
       { id: 'solo', name: 'VS BOTS', sub: 'BUILD AGAINST THE COMPUTER', icon: 'lb_play_bot', col: 0xd08a30, dk: 0x7a4420, bot: 'sky' },
       { id: 'two', name: '2 PLAYER', sub: 'SAME SCREEN SECRET BIDS', icon: 'lb_play_two', col: 0x7a58d0, dk: 0x4a3490, bot: 'sky2' },
+      { id: 'test', name: 'TEST ROOM', sub: 'EVERY PART FREE TRY IT OUT', icon: 'lb_play_solo', col: 0x2a9a9a, dk: 0x1a6060, bot: 'skytest' },
       { id: 'online', name: 'ONLINE', sub: 'COMING LATER', icon: 'lb_play_online', locked: true }] },
   { id: 'training', name: 'TRAINING', short: 'DUMMY PRACTICE', sub: 'PRACTISE ON A DUMMY', tag: 'SOLO', col: 0x2a9a9a, dk: 0x1a6060, icon: 'lb_mode_training', def: 'dummy', bot: 'dummy' },
   { id: 'soon', name: '? ? ?', short: 'COMING SOON', sub: 'MORE MODES COMING', tag: 'LOCKED', col: 0x4a4770, dk: 0x302e50, icon: 'lb_mode_locked', locked: true },
@@ -196,7 +197,10 @@ export const lobbyMenuMethods = {
       this.lbText(x0, by + 4, 'DIFFICULTY', GOLD, 1, 0);
       DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), vsBot && bot === d, !vsBot));
     }
-    if (md.sky) {
+    if (md.sky && bot === 'skytest') {
+      this.lbText(x0, by + 4, 'BOT LEVEL', GOLD, 1, 0); DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), (this.st.skyDiff || 'normal') === d));
+      this.lbText(x0, by + 28, 'NO DRAFT AND NO POINTS', LAV, 1, 0);
+    } else if (md.sky) {
       const N = this.st.skyN || 2, D = this.st.skyDiff || 'normal', bots = N > (isTwo(bot) ? 2 : 1); this.lbText(x0, by + 4, 'BOT LEVEL', bots ? GOLD : GREY, 1, 0); DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), bots && d === D, !bots));
       this.lbText(x0, by + 28, 'FIGHTERS', GOLD, 1, 0); [2, 3, 4].forEach((n, i) => this.lbChip(x0 + 56 + i * 32, by + 23, 28, 16, String(n), n === N));
     } else if (net) { /* the host picks the map on the next screen */ } else if (md.maps) {

@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "65cd2648de",
+ "version": "4b0e488412",
  "files": [
   "index.html",
   "style.css",
@@ -112,6 +112,7 @@ self.PRECACHE = {
   "src/skyforge/senses.js",
   "src/skyforge/stage.js",
   "src/skyforge/state.js",
+  "src/skyforge/testroom.js",
   "src/skyforge/traps.js",
   "src/traits/traits.js",
   "src/ui/HpBar.js",

@@ -37,7 +37,7 @@ export function surfaces(solids) {
 
 /** W = { isles, placed }: what is on the map. What belongs to a player (his island and his solid parts), and what belongs to the others */
 const solid = (q) => !!partById(q.id).solid;
-export const mine = (W, who) => [W.isles[who], ...W.placed.filter((q) => q.owner === who && solid(q))];
+export const mine = (W, who) => (W.test ? [...W.isles, ...W.placed.filter(solid)] : [W.isles[who], ...W.placed.filter((q) => q.owner === who && solid(q))]);      // (in the test room every floor will do)
 export const theirs = (W, who) => [...W.isles.filter((_, i) => i !== who), ...W.placed.filter((q) => q.owner !== who && solid(q))];
 export const myFloors = (W, who) => surfaces(mine(W, who));
 
@@ -70,9 +70,10 @@ export function whyNot(g, p, r, W, who) {
   if (p.kind === 'card') return 'A CARD IS NOT BUILT';
   if (r.x < g.ox || r.x + r.w > g.x1 || r.y < Math.min(g.y0, p.floor ? 12 : 1e9) || r.y + r.h > g.y1) return 'TOO FAR OUT';
   if ([...W.isles, ...W.placed].some((i) => overlap(r, i))) return 'SOMETHING IS IN THE WAY';
-  if ((p.kind !== 'summon' || p.free) && W.isles.some((i) => overlap(r, spawnBox(i)))) return 'KEEP THE START FREE';
+  if (!W.test && (p.kind !== 'summon' || p.free) && W.isles.some((i) => overlap(r, spawnBox(i)))) return 'KEEP THE START FREE';
   if (p.floor) { const c = r.x + r.w / 2; return mine(W, who).some((m) => m.y === r.y + r.h && c > m.x + 3 && c < m.x + m.w - 3) ? null : 'PUT IT ON YOUR OWN FLOOR'; }
   if (p.hang) { const c = r.x + r.w / 2; return mine(W, who).some((m) => m.id && m.y + m.h === r.y && c > m.x && c < m.x + m.w) ? null : 'HANG IT UNDER YOUR OWN PARTS'; }
+  if (W.test) return null;      // (the test room: anywhere)
   const foe = theirs(W, who).some((m) => touching(r, m));
   if (p.free) return foe ? 'TOO CLOSE TO A RIVAL' : null;
   if (!mine(W, who).some((m) => touching(r, m))) return 'ATTACH IT TO YOUR OWN PARTS';

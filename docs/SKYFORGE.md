@@ -3,7 +3,9 @@
 A build-then-fight mode: every player starts on a floating island, gets parts, builds, then fights with one life. First to 5 points.
 
 **State: the first local version is playable** (lobby > GAME MODES > SKYFORGE: 1 or 2 humans, 2 to 4 fighters, bots fill the rest). Online is not built.
-Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / normal / hard / insane), `?skyforge=2p` for two on one screen.
+Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / normal / hard / insane), `?skyforge=2p` for two on one screen, `?skyforge=test` for the test room.
+
+**Test room** (lobby: SKYFORGE > TEST ROOM): every buildable part, free and unlimited, on six shelves (planks, move, traps, turrets, allies, tricks); UNDO and CLEAR; no timer. Parts go anywhere (creatures and hanging parts still need a floor or your own part, and any floor will do, the bot's too). TEST starts a fight with no void and no points; anyone who falls comes back. BUILD returns with everything still standing, AGAIN restarts the fight, BOT STANDS / BOT FIGHTS switches the dummy. Draft cards (sabotage, bidding) and the Mystery Crate are not in it. It is for testing only: normal matches give no free parts.
 
 ## The design (from the owner's brief)
 1. **Draft / bet** (15-25 s): 6 random parts, at least one Epic or better. Each player splits 20 points in secret; highest bid wins; unspent points are lost; fair tie-break; parts with no bid go to a 5 s free grab.
@@ -55,6 +57,7 @@ Straight into a match: `?skyforge&n=4&diff=hard` (n = fighters, diff = easy / no
 | `rules.js`, `draft.js`, `score.js` | map + grid + placement, bidding, points. Pure, tested by `node tools/skyforge/check_rules.mjs` |
 | `Skyforge.js`, `state.js`, `stage.js` | the round, what lasts between rounds, sky and islands |
 | `Layer.js`, `DraftView.js`, `BuildView.js`, `ScoreView.js` | the screens |
+| `testroom.js` | the test room: shelves, endless kit, its map and buttons (`game.sf.test`) |
 | `SkyBrain.js`, `senses.js`, `botBuild.js` | how bots fight, what they notice (`SKILL` per level: dodging, hunting creatures, breaking turrets, jump range), how they build. Bids by level: `botBid` in `draft.js` |
 
 **Adding a card:** an entry in `parts.js` (kind `card`), one in `cards.js`, and `icons/<id>.png`.

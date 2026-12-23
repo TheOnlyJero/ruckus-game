@@ -2,6 +2,7 @@ import { Layer, WHITE, GOLD, RED, LAV, DARK } from './Layer.js';
 import { RARITY, CELL, partById, iconOf } from './parts.js';
 import { nearest, whyNot, turned, mine } from './rules.js';
 import { Works } from './Works.js';
+import { CATS, category } from './testroom.js';
 import { key } from './stage.js';
 import { pixelText } from '../ui/PixelText.js';
 
@@ -10,12 +11,16 @@ const SLOT = 32, GAP = 4, EDGE = 16, PAN = 300, READY_W = 146;      // the mouse
 /** PHASE B for one human: the tray, the ghost, turning and placing. sf.place() does the building; sf.built() is called when he is ready or out of time */
 export class BuildView extends Layer {
   constructor(sf, who, time) {
-    super(sf); this.who = who; this.left = this.full = time; this.sec = -1; this.page = 0; this.rot = 0; this.at = null; this.kit = sf.state.kits[who]; this.sel = this.ids()[0] || null; this.per = Math.floor((this.W - 4 - READY_W - 10) / (SLOT + GAP));
-    const h = sf.isles[who]; this.px = h.x + h.w / 2; this.map = false; this.mx = null; this.hold = null; this.look(); this.own = this.s.add.graphics().setDepth(38);
-    this.ghost = this.s.add.sprite(0, 0, '__DEFAULT').setVisible(false); this.tiles = []; this.draw();
+    super(sf); this.who = who; this.left = this.full = time; this.sec = -1; this.page = 0; this.rot = 0; this.at = null; this.kit = sf.state.kits[who]; this.test = !!sf.state.test; this.cat = sf.state.cat || CATS[0]; this.sel = (this.test && this.kit[sf.state.sel] > 0 ? sf.state.sel : this.ids()[0]) || null; this.per = Math.floor((this.W - 4 - READY_W - 10) / (SLOT + GAP));
+    const h = sf.isles[who]; this.px = this.test ? sf.state.px || (h.x + sf.isles[1].x + sf.isles[1].w) / 2 : h.x + h.w / 2; this.map = false; this.mx = null; this.hold = null; this.look(); this.own = this.s.add.graphics().setDepth(38);
+    this.ghost = this.s.add.sprite(0, 0, '__DEFAULT').setVisible(false); this.tiles = []; if (this.test) this.page = Math.max(0, Math.floor(this.ids().indexOf(this.sel) / this.per)); this.draw();
   }
   card() { const p = this.part(); return !!p && p.kind === 'card'; }
-  ids() { return Object.keys(this.kit).filter((id) => this.kit[id] > 0); }
+  ids() { return Object.keys(this.kit).filter((id) => this.kit[id] > 0 && (!this.test || category(partById(id)) === this.cat)); }
+  /** the test room: another shelf of parts */
+  shelf(c) { this.cat = this.sf.state.cat = c; this.page = 0; this.pick(this.ids()[0]); }
+  /** the test room: take back the last thing built, or everything */
+  undo(all) { const l = this.sf.state.placed; if (!l.length) return; do { const r = l.pop(), p = partById(r.id); this.sf.works.remove(r); if (p.pair) this.kit[p.pair] = 0; if (p.pairOf) this.kit[r.id] = 1; } while (all && l.length); if (all) for (const id of Object.keys(this.kit)) if (partById(id).pairOf) this.kit[id] = 0; if (!(this.kit[this.sel] > 0)) this.sel = this.ids()[0] || null; this.at = null; this.s.sfx.play('color', { rate: 0.8 }); this.draw(); this.paint(); }
   part() { return this.sel && partById(this.sel); }
   /** why the ghost cannot be built where it is (null = it can) */
   why() { return this.at && this.kit[this.sel] > 0 ? whyNot(this.sf.g, this.part(), this.at, this.sf.W, this.who) : 'NOTHING LEFT'; }
@@ -56,20 +61,20 @@ export class BuildView extends Layer {
   put() {
     if (!this.ok()) { this.s.sfx.play('block', { vol: 0.5 }); this.draw(); this.paint(); return; }
     const id = this.sel; this.sf.place(this.who, id, this.at, this.rot); this.at = null;
-    const other = partById(id).pair; if (other && this.kit[other] > 0) { this.sel = other; this.rot = 0; } else if (!(this.kit[id] > 0)) { this.sel = this.ids()[0] || null; this.rot = 0; }
+    const other = partById(id).pair; if (this.test && partById(id).pairOf) { this.sel = partById(id).pairOf; this.rot = 0; } else if (other && this.kit[other] > 0) { this.sel = other; this.rot = 0; } else if (!(this.kit[id] > 0)) { this.sel = this.ids()[0] || null; this.rot = 0; }
     this.page = Math.max(0, Math.floor(this.ids().indexOf(this.sel) / this.per)); this.draw(); this.paint();
   }
   key(c) {
     if (c === 'KeyF') this.toggleMap(); else if (c === 'KeyQ') this.turn(-1); else if (c === 'KeyE') this.turn(1); else if (c === 'Enter') this.done(); else if (c === 'Space') this.use(); else if (/^Digit[1-9]$/.test(c)) this.pick(this.ids()[Number(c[5]) - 1]);
   }
-  done() { if (this.over) return; this.over = true; this.s.sfx.play('select'); this.sf.built(); }
+  done() { if (this.over) return; this.over = true; if (this.test) Object.assign(this.sf.state, { px: this.px, sel: this.sel }); this.s.sfx.play('select'); this.sf.built(); }
   /** the camera: A / D or the arrows, or the mouse at the edge of the screen */
   pan(rdt) {
     if (this.map) return; const K = this.sf.held, side = (a, b) => (K.has(a) || K.has(b) ? 1 : 0); let d = side('KeyD', 'ArrowRight') - side('KeyA', 'ArrowLeft');
     if (!d && this.sf.mouse && this.mx !== null && !this.at_(this.mx, this.my)) d = this.mx < EDGE ? -1 : this.mx > this.W - EDGE ? 1 : 0;
     if (!d) return; this.px += d * PAN * rdt; this.look(); if (this.sf.mouse && this.mx !== null) this.aim(this.mx, this.my);
   }
-  update(rdt) { this.pan(rdt); this.outline(); this.left -= rdt; const sec = Math.ceil(this.left); if (sec !== this.sec) { this.sec = sec; if (sec <= 5 && sec > 0) this.s.sfx.play('color', { vol: 0.4, rate: 1.4 }); this.draw(); } if (this.left <= 0) this.done(); }
+  update(rdt) { this.pan(rdt); this.outline(); if (this.test) return; this.left -= rdt; const sec = Math.ceil(this.left); if (sec !== this.sec) { this.sec = sec; if (sec <= 5 && sec > 0) this.s.sfx.play('color', { vol: 0.4, rate: 1.4 }); this.draw(); } if (this.left <= 0) this.done(); }
 
   /** what is yours (that is where you can attach things) glows softly in your colour */
   outline() {
@@ -86,16 +91,22 @@ export class BuildView extends Layer {
   }
   draw() {
     this.wipe(); const { W, H } = this, ids = this.ids(), y = H - SLOT - 6, p = this.part(), two = this.sf.state.two, pages = Math.ceil(ids.length / this.per); if (this.page >= pages) this.page = 0;
-    const many = this.sf.state.n > 2; this.text(many ? W - 8 : W / 2, many ? H - 47 - SLOT - (this.card() ? 54 : 30) : 8, `${two ? `P${this.who + 1} ` : ''}BUILD ${Math.max(0, this.sec)}`, this.sec <= 10 && this.sec >= 0 ? RED : GOLD, many ? 2 : 3, many ? 1 : 0.5);      // (3 or 4 fighters fill the top of the screen)
+    const many = this.sf.state.n > 2; if (this.test) this.testTools(); else this.text(many ? W - 8 : W / 2, many ? H - 47 - SLOT - (this.card() ? 54 : 30) : 8, `${two ? `P${this.who + 1} ` : ''}BUILD ${Math.max(0, this.sec)}`, this.sec <= 10 && this.sec >= 0 ? RED : GOLD, many ? 2 : 3, many ? 1 : 0.5);      // (3 or 4 fighters fill the top of the screen)
     let x = 8; ids.slice(this.page * this.per, (this.page + 1) * this.per).forEach((id) => {
-      const q = partById(id), on = id === this.sel; this.img(x, y, key(on ? 'ui/slot_selected' : 'ui/slot')); this.img(x + 16, y + 15, key(iconOf(q)), 0.5, 0.5, 67); this.img(x + 1, y + 1, key('ui/rarity_' + q.rarity), 0, 0, 68); this.text(x + SLOT - 3, y + SLOT - 8, q.kind === 'card' ? 'CARD' : 'x' + this.kit[id], q.kind === 'card' ? GOLD : WHITE, 1, 1); this.zone(x - 2, y - 3, SLOT + GAP, SLOT + 8, () => this.pick(id)); x += SLOT + GAP;
+      const q = partById(id), on = id === this.sel; this.img(x, y, key(on ? 'ui/slot_selected' : 'ui/slot')); this.img(x + 16, y + 15, key(iconOf(q)), 0.5, 0.5, 67); this.img(x + 1, y + 1, key('ui/rarity_' + q.rarity), 0, 0, 68); if (!this.test || q.kind === 'card') this.text(x + SLOT - 3, y + SLOT - 8, q.kind === 'card' ? 'CARD' : 'x' + this.kit[id], q.kind === 'card' ? GOLD : WHITE, 1, 1); this.zone(x - 2, y - 3, SLOT + GAP, SLOT + 8, () => this.pick(id)); x += SLOT + GAP;
     });
     if (p) { this.rect(8, y - 21, Math.max(p.name.length * 4 + 40, p.text.length * 4) + 6, 19, 0x120a30, 0.85, 65); this.text(11, y - 19, p.kind === 'summon' ? p.name + '  ONE USE' : p.kind === 'card' ? p.name + '  CARD' : p.name, RARITY[p.rarity].col, 1); this.text(11, y - 10, p.text, LAV, 1); }
-    this.lobbyButton('READY', () => this.done()); const ty = H - 47 - SLOT - 8; let bx = W - 4 - SLOT;      // (the tools: a row above READY)
+    this.lobbyButton(this.test ? 'TEST' : 'READY', () => this.done()); const ty = H - 47 - SLOT - 8; let bx = W - 4 - SLOT;      // (the tools: a row above READY)
     const ic = (n, fn) => { this.img(bx, ty, key('ui/' + n)); this.zone(bx - 2, ty - 3, SLOT + 4, SLOT + 8, fn); bx -= SLOT + GAP; };
     if (!this.sf.mouse && this.at) ic(this.ok() ? 'confirm' : 'invalid', () => this.put()); if (p && p.turn) { const lx = bx; ic('rotate', () => this.turn(1)); this.text(lx + SLOT / 2, ty - 9, p.turn === 'flip' ? 'FLIP' : 'ROTATE', WHITE, 1, 0.5); } ic('map', () => this.toggleMap()); if (pages > 1) ic('more', () => { this.page = (this.page + 1) % pages; this.sel = ids[this.page * this.per]; this.rot = 0; this.at = null; this.draw(); this.paint(); });
     if (this.card()) { const l = this.sf.aims(this.who, this.sel), no = this.sf.whyCard(this.who, this.sel); if (l && !l.includes(this.mark)) this.mark = l[0] || null; this.button(bx - 44, ty + 2, 76, 25, 'USE', () => this.use(), no ? 2 : 1); if (l && l.length > 1) { this.button(bx - 44, ty - 30, 76, 24, 'NEXT', () => { this.step(1); this.s.sfx.play('color'); this.draw(); }, 1); } }
-    if (this.card() && this.mark && !this.map) this.text(W / 2, H * 0.24, 'TAP THE PART OR USE', WHITE, 2, 0.5); if (this.map) this.text(W / 2, H * 0.24, 'TAP WHERE YOU WANT TO GO', WHITE, 2, 0.5); else if (this.left > this.full - 9 && !this.card() && this.sf.feed.length < 2) this.text(W / 2, H * 0.42, this.sf.keys ? 'A AND D MOVE THE VIEW   Q AND E ROTATE' : 'DRAG TO MOVE THE VIEW', WHITE, 2, 0.5);
+    if (this.card() && this.mark && !this.map) this.text(W / 2, H * 0.24, 'TAP THE PART OR USE', WHITE, 2, 0.5); if (this.map) this.text(W / 2, H * 0.24, 'TAP WHERE YOU WANT TO GO', WHITE, 2, 0.5); else if (!this.test && this.left > this.full - 9 && !this.card() && this.sf.feed.length < 2) this.text(W / 2, H * 0.42, this.sf.keys ? 'A AND D MOVE THE VIEW   Q AND E ROTATE' : 'DRAG TO MOVE THE VIEW', WHITE, 2, 0.5);
+  }
+  /** the test room's top: the shelves, and taking things back */
+  testTools() {
+    const w = Math.min(64, Math.floor((this.W - 12) / CATS.length) - 3); let x = Math.round((this.W - CATS.length * (w + 3) + 3) / 2);
+    for (const c of CATS) { this.button(x, 4, w, 18, '', () => this.shelf(c), c === this.cat ? 0 : 1); this.text(x + w / 2, 8, c, DARK, 2, 0.5, 68); x += w + 3; }
+    this.button(8, 28, 48, 18, 'UNDO', () => this.undo(false), 1); this.button(60, 28, 56, 18, 'CLEAR', () => this.undo(true), 1);
   }
   destroy() { super.destroy(); this.tiles.forEach((t) => t.destroy()); this.ghost.destroy(); this.own.destroy(); if (this.note) this.note.destroy(); }
 }
