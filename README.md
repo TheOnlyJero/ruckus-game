@@ -109,6 +109,7 @@ Two ways to connect the devices:
 - **LAN server** (no account needed): on one computer run `node server/lan.js`, then open the address it prints on every device (not the GitHub Pages link).
 
 ## Credits
-Some objects, animals and small props are real pixel art, shrunk and recoloured to fit. All of it is CC0 (public domain):
+Some objects, animals and small props are real pixel art, shrunk and recoloured to fit. The first two are CC0 (public domain):
 - **Superpowers Asset Packs** by Pixel-boy / Sparklin Labs: https://github.com/sparklinlabs/superpowers-asset-packs
 - **Kenney**: https://kenney.nl
+- **Fluent emoji** by Microsoft (MIT licence, `docs/licenses/fluentui-emoji.txt`), turned into small sprites: https://github.com/microsoft/fluentui-emoji

@@ -11,7 +11,7 @@ const FLY = new Set(['bat', 'bee']);
 const SKY = {
   rain: [[0x9ad0ff, 0xd8f0ff], 60, -70, 430, 0, 0], snow: [[0xffffff, 0xd8ecff], 46, -12, 32, 2, 16], sand: [[0xf0c890, 0xffe0b0], 40, -260, 12, 0, 4], spores: [[0xd8ffb0, 0xffd0f0], 24, 6, -14, 2, 12], sprinkles: [[0xff6a9a, 0x5ad8ff, 0xffe066, 0x8ae07a], 24, 0, 46, 3, 10], glitter: [[0xffffff, 0xa0f0ff, 0xffb0f0], 26, 0, 9, 1, 6], bubbles: [[0xd8f8ff, 0xffffff], 20, 4, -36, 4, 12], leaves: [[0xffa040, 0x8ad85a, 0xffd84a], 18, -30, 38, 3, 26], confetti: [[0xff5a7a, 0x5ab8ff, 0xffe04a, 0xffffff], 26, 0, 40, 3, 16], smoke: [[0xb0a8b8, 0xd8d0dc], 12, 14, -20, 5, 10], paper: [[0xffffff, 0xe8e0c8], 9, -40, 26, 5, 30], embers: [[0xffb040, 0xff6a2a, 0xffe08a], 30, 8, -44, 2, 14], fireflies: [[0xfff0a0, 0xd8ff9a], 14, 2, -3, 2, 22], clear: null,
 };
-const HOME = { chamber: ['clear', 'ladybug'], desert: ['sand', 'rex'], scorched: ['embers', 'bat'], ruins: ['fireflies', 'mouse'], skyforge: ['clear', null] };
+const HOME = { chamber: ['clear', 'ladybug'], desert: ['sand', 'scorpion'], scorched: ['embers', 'bat'], ruins: ['fireflies', 'mouse'], skyforge: ['clear', null] };
 
 export class Alive {
   constructor(w) {

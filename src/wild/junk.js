@@ -1,6 +1,6 @@
 /** JUNK-O-MATIC: weapons that nobody designed. A thing, a way to use it and a quirk are rolled together; the picture and the name follow from the roll. Same seed = same weapon. */
 import { kit, anySeed } from './seed.js';
-import { box, thing } from './paint.js';
+import { box } from './paint.js';
 import { pic, THINGS } from './cc0art.js';
 import { UNITS } from '../config.js';
 
@@ -23,11 +23,13 @@ export const QUIRKS = {
 
 const pixels = (cv, ax, ay) => ({ w: cv.width, h: cv.height, ax, ay, px: cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data });
 /** a whole new item (the same shape as the entries of ITEMS) */
+const GRIPS = [['#e49a48', '#b0682e'], ['#94a1b6', '#5e6e8f'], ['#cd283e', '#7a1434'], ['#6e96eb', '#344e96'], ['#918091', '#6c5676']];      // light, dark
 export function makeJunk(seed = anySeed(), use = null) {
-  const k = kit(seed), head = k.pick(THINGS), u = use ? USES.find((q) => q.b === use) : k.pick(USES), quirk = k.pick(Object.keys(QUIRKS)), melee = u.b === 'sword', col = QUIRKS[quirk].col, hex = '#' + col.map((v) => v.toString(16).padStart(2, '0')).join(''), grip = k.pick(['#c8894c', '#8a90a6', '#ff8ad0', '#5ab8e8', '#ffd23c']);
+  const k = kit(seed), head = k.pick(THINGS), u = use ? USES.find((q) => q.b === use) : k.pick(USES), quirk = k.pick(Object.keys(QUIRKS)), melee = u.b === 'sword', col = QUIRKS[quirk].col, hex = '#' + col.map((v) => v.toString(16).padStart(2, '0')).join(''), grip = k.pick(GRIPS);
   const p = pic(head), top = Math.max(0, Math.round((p.height - 6) / 2)), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); cv.width = melee ? 22 + p.width : p.width; cv.height = melee ? Math.max(8, p.height) : p.height;
-  if (melee) g.drawImage(thing(27, 6, (c) => { box(c, 1, 1, 25, 4, grip); for (let i = 0; i < 4; i++) box(c, 4 + i * 6, 1, 2, 4, '#f4f6fa'); }), 0, top); g.drawImage(p, melee ? 22 : 0, 0); const hx = melee ? 22 : 0, ax = melee ? 6 : p.width >> 1, ay = melee ? top + 3 : p.height >> 1;
-  for (let i = 0; i < 5; i++) { const x = hx + k.i(1, p.width - 2), y = k.i(1, p.height - 2), on = (dx, dy) => g.getImageData(x + dx, y + dy, 1, 1).data[3] > 0; if (!on(0, 0) || !on(-1, 0) || !on(1, 0) || !on(0, -1) || !on(0, 1)) continue; box(g, x, y, 1, 1, hex); if (i % 2) { box(g, x - 1, y, 3, 1, hex); box(g, x, y - 1, 1, 3, hex); } }
+  if (melee) { const [hi, lo] = grip; box(g, 0, top + 1, 27, 4, '#1a0a24'); box(g, 1, top, 25, 6, '#1a0a24'); box(g, 1, top + 1, 25, 2, hi); box(g, 1, top + 3, 25, 2, lo); }      // a plain handle: light above, dark below
+  g.drawImage(p, melee ? 22 : 0, 0); const hx = melee ? 22 : 0, ax = melee ? 6 : p.width >> 1, ay = melee ? top + 3 : p.height >> 1;
+  for (let i = 0, done = 0; i < 12 && !done; i++) {      /* one sparkle in the colour of the quirk */ const x = hx + k.i(1, p.width - 2), y = k.i(1, p.height - 2), on = (dx, dy) => g.getImageData(x + dx, y + dy, 1, 1).data[3] > 0; if (!on(0, 0) || !on(-1, 0) || !on(1, 0) || !on(0, -1) || !on(0, 1)) continue; done = 1; box(g, x - 1, y, 3, 1, hex); box(g, x, y - 1, 1, 3, hex); }
   const name = `${quirk} ${head} ${k.pick(u.n)}`;
   return { id: `junk_${seed}`, name, kind: 'JUNK', behave: u.b, moves: null, backFlip: false, back: [2, 0], grip: 0, muzzle: null, rot: melee, tip: 0, backLayer: false, still: false, baseRot: 0, handScale: 1, backScale: melee ? 0.8 : 0.9, hudScale: melee ? 0.55 : 0.7, frames: [pixels(cv, ax, ay)], hold: [0, 0], quirk, seed };
 }
