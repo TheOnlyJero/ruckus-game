@@ -13,4 +13,5 @@ export const STAGES = {
 };
 // (not in the lobby's map list: only SKYFORGE uses it. floorFrac keeps the islands above the touch buttons)
 STAGES.skyforge = { walls: false, look: 'skyforge', floorFrac: 0.31, big: true };      // (big: the camera follows. How wide it is comes from the map: skyforge/rules.js)
+STAGES.wild = { walls: false, look: 'wild', floorH: 74 };      // WILD: a new made-up world every match (src/wild/world.js)
 export const DEFAULT_STAGE = 'chamber';

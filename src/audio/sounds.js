@@ -179,6 +179,11 @@ export const SOUNDS = {
     ...[-9, -5, -2, 3].map((s) => tone({ at: 0.03, shape: 2, f: note(s), att: 0.01, sus: 0.45, rel: 0.7, filter: 2600, vol: 0.28 })), ...[3, 7, 10, 15, 19, 22].map((s, i) => tone({ at: 0.1 + i * 0.075, f: note(s + 12), att: 0.001, sus: 0.03, rel: 0.5, vol: 0.4 })),
   ] },
   shine: { gain: 0.4, gap: 0.1, layers: [tone({ f: 2093, to: 2637, att: 0.02, sus: 0.05, rel: 0.35, vol: 0.7 }), tone({ at: 0.07, f: 3136, rel: 0.4, vol: 0.4 })] },
+  // ---- the wild things (src/wild)
+  honk: { gain: 0.7, gap: 0.06, layers: [tone({ shape: 5, curve: 0.3, f: 620, to: 430, att: 0.01, sus: 0.09, rel: 0.05, filter: 2600, vol: 0.8 }), tone({ shape: 2, f: 310, to: 215, att: 0.01, sus: 0.09, rel: 0.05, filter: 1800, vol: 0.5 })] },
+  burp: { gain: 0.9, gap: 0.2, layers: [tone({ shape: 1, f: 105, to: 62, att: 0.02, sus: 0.3, rel: 0.14, crush: 0.02 }), tone({ shape: 5, curve: 0.4, f: 52, to: 31, att: 0.02, sus: 0.3, rel: 0.14, filter: 500, vol: 0.7 })] },
+  cheer: { gain: 0.45, gap: 0.6, layers: [tone({ shape: 4, f: 900, att: 0.18, sus: 0.35, rel: 0.7, filter: -700, vol: 0.8 }), tone({ shape: 2, f: 620, to: 420, att: 0.12, sus: 0.3, rel: 0.5, noise: 0.7, filter: 1600, vol: 0.3 })] },
+  boo: { gain: 0.5, gap: 0.6, layers: [tone({ shape: 1, f: 200, to: 128, att: 0.12, sus: 0.6, rel: 0.4 }), tone({ shape: 1, f: 252, to: 158, att: 0.16, sus: 0.5, rel: 0.4, vol: 0.7 }), tone({ f: 150, to: 96, att: 0.1, sus: 0.6, rel: 0.4, vol: 0.6 })] },
   bossIn: { gain: 0.9, gap: 0.5, layers: [
     tone({ shape: 2, f: 70, to: 45, att: 0.02, sus: 0.4, rel: 0.5, filter: 600, vol: 1 }),
     tone({ shape: 4, f: 200, att: 0.1, sus: 0.3, rel: 0.4, filter: -300, vol: 0.4 }),

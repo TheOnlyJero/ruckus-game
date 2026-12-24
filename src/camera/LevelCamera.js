@@ -71,6 +71,6 @@ export class LevelCamera {
     if (y === null && this.mode !== 'fixed' && this.z <= 1) this.cy = bottom;
     if (Math.abs(this.cx - tx) < 0.2) this.cx = tx; if (Math.abs(this.cy - ty) < 0.2) this.cy = ty;
     const r = (v) => (this.z === 1 ? Math.round(v) : v);
-    this.cam.setZoom(this.z); this.cam.setScroll(r(this.cx - V.w / 2), r(this.cy - V.h / 2));
+    if (this.flip && this.flip !== 1) this.cam.setZoom(this.z, this.z * this.flip); else this.cam.setZoom(this.z);      /* (flip: the CHAMBER turning upside down) */ this.cam.setScroll(r(this.cx - V.w / 2), r(this.cy - V.h / 2));
   }
 }

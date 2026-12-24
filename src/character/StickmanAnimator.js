@@ -90,6 +90,7 @@ export class StickmanAnimator {
       const k = (1 - this.hurtW) * (1 - 0.7 * this.guardW) * (move ? 0.35 : 1), t = this.t, w = 1 - 0.5 * this.moveW; final = { ...final, lean: final.lean + k * w * (0.2 * Math.sin(t * 2.1) + 0.08 * Math.sin(t * 3.7)), headLean: final.headLean - k * (0.22 * Math.sin(t * 2.1 + 0.8)), dx: final.dx + k * w * 1.6 * Math.sin(t * 2.1 + 0.3) };
     }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
+    { const k = this.hurtW * this.air, r = this.t; if (k > 0.05) final = { ...final, lean: final.lean + k * 0.35 * Math.sin(r * 9), arm: final.arm.map((q, i) => [q[0] + k * 1.1 * Math.sin(r * 15 + i * 2.4), q[1] + k * 0.7 * Math.sin(r * 19 + i)]), leg: final.leg.map((q, i) => [q[0] + k * 0.75 * Math.sin(r * 13 + i * 2.9 + 1), q[1] + k * 0.6 * Math.abs(Math.sin(r * 11 + i))]) }; }      // sent flying: arms and legs go everywhere
     this.puddle = approach(this.puddle || 0, this.melt ? 1 : 0, 24, dt); this.renderer.puddle = this.puddle > 0.02 ? this.puddle : 0; this.renderer.inkGround = onGround;
     if (this.floatIdle) {      // the ANGEL hovers only while he stands: walking, jumping, guarding, attacking and being hit put him back on the floor
       const want = (1 - this.moveW) * (1 - this.air) * (1 - this.guardW) * (1 - this.hurtW) * (move ? 0 : 1);

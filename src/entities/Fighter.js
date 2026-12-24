@@ -60,6 +60,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       held = held || c.jumpHeld; pressed = c.jumpPressed || pressed;
     }
     if (this.twins) this.twins.record({ moveX, moveY, jumpHeld: held, jumpPressed: pressed, hitPressed: hitP, hitHeld: hitH, guardHeld: guardH });      // (the second twin does the same a moment later)
+    this.mashN = (this.mashN || 0) + (hitP ? 1 : 0); this.ghostX = moveX;      // (clashes and ghosts read these: src/wild/fight.js)
     if (this.dead) return;
     this.absorbT = Math.max(0, this.absorbT - dt); if (this.absorbT <= 0) this.absorb = 0; this.swayCd = Math.max(0, this.swayCd - dt); this.inkFast = Math.max(0, this.inkFast - dt);
     this.stun = Math.max(0, this.stun - dt); this.invuln = Math.max(0, this.invuln - dt); this.flash = Math.max(0, this.flash - dt);
@@ -343,6 +344,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
 
   /** a hit connects. hit = { id, dmg, dir (+1 / -1: the way the attacker faces), knock: { angle, mul }, reaction }. Returns 'hit', 'blocked' or 'none' (cannot be hurt right now). */
   receive(hit) {
+    if (this.scene.wild) hit = this.scene.wild.bend(this, hit);
     if (this.dead || this.invuln > 0) return 'none';
     if (hit.src && hit.src !== this && hit.src.team === this.team) return 'none';      // teams: no friendly fire
     if (hit.src && hit.src !== this) this.lastAtt = hit.src;      // (who to credit a K.O.'s impact frame to)
@@ -368,7 +370,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       return 'blocked';
     }
     if (this.move && this.move.armor && this.moveAt >= this.move.t[0] && this.moveAt < this.move.t[0] + this.move.t[1]) {      // the charge: he keeps going. He takes the damage, a small shove, but no flinch
-      this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg; this.flash = 0.09; this.setVelocityX(this.body.velocity.x + hit.dir * 25 * UNITS);
+      this.percent += hit.dmg; this.stats.taken = (this.stats.taken || 0) + hit.dmg; this.flash = 0.09; this.setVelocityX(this.body.velocity.x + hit.dir * 25 * UNITS); if (this.scene.wild) this.scene.wild.struck(this, hit);
       return 'hit';
     }
     this.chain = (this.chainT > 0 ? this.chain || 0 : 0) + 1; this.chainT = 1.0;
@@ -379,6 +381,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.setVelocity(hit.dir * Math.cos(hit.knock.angle) * speed, (this.body.blocked.down || this.body.touching.down) ? Math.min(vy, -70 * UNITS) : vy);
     this.stun = COMBAT.stunBase + speed * COMBAT.stunPerSpeed; this.flash = 0.09;
     this.facing = -hit.dir; this.combo.blocked(); this.guarding = false; this.move = null;
+    if (this.scene.wild) this.scene.wild.struck(this, hit);
     return 'hit';
   }
 

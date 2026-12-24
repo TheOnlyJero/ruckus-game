@@ -183,3 +183,14 @@ Object.assign(BOMB_MOVES, {
 });
 ITEM_MOVES.rod = { throw: 'rodcast', up: 'rodup', down: 'rodlow' };
 ITEM_MOVES.brush = { throw: 'brwall', up: 'brplat', down: 'brfloor' };
+
+// ---- the TOYS (src/wild/toys.js): thrown, used under the feet, or put down. The RUBBER CHICKEN swings like the sword, only softer and sooner again
+Object.assign(BOMB_MOVES, {
+  toythrow: { ...BOMB_MOVES.bombthrow, name: 'toythrow', special: 'tthrow', cooldown: 6.5 },
+  toyup: { ...BOMB_MOVES.bombblast, name: 'toyup', special: 'tup', cooldown: 6 },
+  toydown: { ...BOMB_MOVES.bombdrop, name: 'toydown', special: 'tdown', cooldown: 6.5 },
+  chslap: { ...BOMB_MOVES.swslash, name: 'chslap', cooldown: 2.6, dmg: 9, knock: { angle: 0.6, mul: 1.05 } },
+  chrise: { ...BOMB_MOVES.swthrust, name: 'chrise', cooldown: 2.8, dmg: 8, knock: { angle: 1.3, mul: 1.0 } },
+  chdrop: { ...BOMB_MOVES.swplunge, name: 'chdrop', cooldown: 3, dmg: 12, knock: { angle: -0.8, mul: 1.0 } },
+});
+ITEM_MOVES.toy = { throw: 'toythrow', up: 'toyup', down: 'toydown' };

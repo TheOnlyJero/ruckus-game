@@ -1,0 +1,35 @@
+// A black hole in a jam jar. Code: src/wild/toys.js
+// Drawn by tools/content/make_toys.py (change it there, or paint over the rows here).
+export default {
+  id: 'holejar',
+  name: 'BLACK HOLE JAR',
+  kind: 'SPECIAL',
+  pal: { a: '#3d222a', b: '#ec8d6f', c: '#a8323c', d: '#ffb787', e: '#e25a46', f: '#8e2b43', g: '#fff0d8', h: '#c0dfd7', i: '#9fd6e4', j: '#6080a8', k: '#f0fdff', l: '#69a8c8', m: '#ff8a3c', n: '#ffd66a', o: '#8a3ccc', p: '#2a0f3e', q: '#4b6090' },
+  hand: [
+    { ax: 7, ay: 11, rows: [
+      '..aaaaaaaaaa...',
+      '.abbbbbbbbbca..',
+      '.adeeeeeeecfa..',
+      '.adgegegegefa..',
+      '.acccccccccfa..',
+      '..ahiiiiiiija..',
+      '.ahkkiiiiiilla.',
+      'ahkkiiiiiiiilla',
+      'ahkiiimmmmiilja',
+      'ahkiimnnnnmilja',
+      'ahkimnoppoomlja',
+      'ahkmnoppppoomja',
+      'ahkmnopppponmja',
+      'ahimooopponmlja',
+      'ahiimoonnnmilja',
+      'ahiiimmmmmiilja',
+      'aliiiiiiiiillja',
+      '.allllllllllja.',
+      '..aljjjjjjjqa..',
+      '...aaaaaaaaa...',
+    ] },
+  ],
+  behave: 'toy',
+  hold: [0, 0],
+  back: [2, 0],
+};

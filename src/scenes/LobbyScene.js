@@ -15,6 +15,7 @@ import { ITEM_INFO, NO_ITEM_INFO, UNKNOWN_ITEM_INFO, safeText, wrapText } from '
 import { vfx as playVfx, FX_COLORS, ARC_STYLES } from '../fx/Effects.js';
 import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../traits/traits.js';
 import { drawImpact } from '../fx/impactStyles.js';
+import { wildLobbyMethods } from '../wild/lobby.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings, isNet, isTwo } from '../menu/settings.js';
@@ -55,7 +56,7 @@ export class LobbyScene extends Phaser.Scene {
     const W = this.W = this.scale.width, H = this.H = this.scale.height, gy = H - FLOOR_H;
     this.buildBackdrop();
 
-    this.buildHeader(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildModePanel(); this.buildHero(); this.buildFighterPick();
+    this.buildHeader(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildModePanel(); this.buildHero(); this.buildFighterPick(); this.pet = null; this.buildWild();
     if (was && this.two) this.ed = was.ed;
     this.refresh();
     if (was && was.kind) {      // the size changed (the first tap switches to fullscreen) while a screen was open: open it again at the new size
@@ -216,7 +217,7 @@ export class LobbyScene extends Phaser.Scene {
       const ch = CHARACTERS[this.chars[h.i]]; h.anim.renderer.item = this.items[h.i]; h.anim.renderer.shape = ch.shape; h.anim.renderer.S = this.S * ch.size * (ch.wings ? 0.66 : 1); h.anim.renderer.wing = ch.wings ? { open: 0.8 } : null; h.anim.floatIdle = !!ch.float;
       h.tagDot.setFillStyle((sk.near[0] << 16) | (sk.near[1] << 8) | sk.near[2]);
       h.anim.renderer.colors = sk; h.anim.renderer.hat = hat;
-      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size * (ch.wings ? 0.66 : 1) - 1)) - (ch.wings ? Math.round(this.S * 8) : 0) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
+      h.tag.y = h.tagBase - Math.round(47 * this.S * (ch.size * (ch.wings ? 0.66 : 1) - 1)) - (ch.wings ? Math.round(this.S * 8) : 0) - (ch.id === 'magnet' || ch.id === 'crayon' ? Math.round(this.S * 7) : 0) - (hat ? Math.max(0, Math.round((hat.views.side.ay - 5) * this.S)) : 0);
       h.tagArrow.setVisible(on || !this.two); h.tag.setAlpha(on || !this.two ? 1 : 0.55); h.actor.setAlpha(on || !this.two ? 1 : 0.7);
     }
     if (this.charName) this.charName.setTexture(pixelText(this, CHARACTERS[this.chars[this.ed]].name, WHITE, 2, 0));
@@ -306,7 +307,8 @@ export class LobbyScene extends Phaser.Scene {
     const rx = M + o.DW + 8, rw = W - M - rx, gap = 6, n = ITEMS.length + 1;
     this.ovPanel(rx, py, rw, ph);
     this.ovText(rx + 9, py + 5, 'PICK ONE', GOLD, 2, 2);
-    const cols = rw - 18 >= 4 * 52 + 3 * gap ? 4 : 3, tile = Math.min(64, Math.floor((rw - 18 - gap * (cols - 1)) / cols)), gx = rx + Math.round((rw - (cols * tile + (cols - 1) * gap)) / 2);
+    const fit = (c) => { const t = Math.min(64, Math.floor((rw - 18 - gap * (c - 1)) / c)), rowsN = Math.ceil(n / c); return Math.min(t, Math.floor((ph - 30) / rowsN) - gap - 14); }, cols = [3, 4, 5, 6, 7, 8].sort((a, b) => fit(b) - fit(a) || a - b)[0], tile = Math.max(22, fit(cols)),      // (as many across as gives the biggest tiles that all fit)
+      gx = rx + Math.round((rw - (cols * tile + (cols - 1) * gap)) / 2);
     o.cols = cols; o.tiles = [];
     for (let i = 0; i < n; i++) {
       const tx = gx + (i % cols) * (tile + gap), ty = py + 24 + Math.floor(i / cols) * (tile + gap + 14), item = i === 0 ? null : ITEMS[i - 1];
@@ -518,6 +520,7 @@ export class LobbyScene extends Phaser.Scene {
   tap(x, y) {
     if (this.going) return;
     if (this.ov) { const o = (this.ov.cardHits || []).concat(this.ov.hits).find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); if (o) o.fn(); return; }      // the item list is open: only it listens
+    if (this.tapPet(x, y)) return;
     const h = this.hits.find((o) => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h);
     if (h) h.fn();
   }
@@ -525,7 +528,7 @@ export class LobbyScene extends Phaser.Scene {
   drawActor(dt) {
     const flame = Math.floor(this.time.now / 90) % 4;                                  // the bomb's fuse flickers
     for (const h of this.heroes) {
-      h.anim.renderer.itemFrame = flame; h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); h.tex.refresh(); const two = !!CHARACTERS[this.chars[h.i]].twins, d = two ? Math.round(this.S * (this.two ? 7 : 11)) : 0; h.actor.x = h.cx + d;
+      h.anim.renderer.itemFrame = flame; h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true, move: h.mv ? h.mv.m : null, at: h.mv ? h.mv.t : 0 }), 0, 0); h.tex.refresh(); const two = !!CHARACTERS[this.chars[h.i]].twins, d = two ? Math.round(this.S * (this.two ? 7 : 11)) : 0; h.actor.x = h.cx + d;
       { const ch = CHARACTERS[this.chars[h.i]], ink = !!(ch.shape && ch.shape.ink); if (ink && !h.drops) h.drops = new InkDrops(this, 21, Math.max(1, Math.round(this.S * 0.5)));      // (INK drips)
         if (h.drops) { if (ink) { h.drops.idle(h.cx, this.heroY - 24 * this.S, dt); h.drops.update(dt, SKINS[this.skins[h.i]], () => this.heroY); } else h.drops.clear(); } }
       if (two && !h.mate) h.mate = this.add.image(h.cx, h.actor.y, h.tex.key).setDepth(19).setFlipX(true);      // (TWINS: the second one next to him)
@@ -535,14 +538,14 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    const dt = Math.min(delta / 1000, 0.05); this.acc += dt;
+    const dt = Math.min(delta / 1000, 0.05); this.acc += dt; this.wildTick(dt);
     if (this.acc >= 1 / 30) { this.drawActor(this.acc); this.acc = 0; }
     if (this.going) return;
     const k = this.keys, J = Phaser.Input.Keyboard.JustDown;
     const pm = this.game.pauseMenu;
     if (pm && pm.isOpen) { for (const key of Object.values(k)) J(key); return; }      // the settings are open on top: the lobby keys wait (read and dropped, so they do not fire afterwards)
     if (this.ov && this.ov.group === 'custom') this.previewTick(dt);
-    if (this.ov) { const kd = this.ov.kind; if (kd === 'traits') this.traitKeys(J, k); else if (kd === 'modes') this.modesKeys(J, k); else if (kd === 'play') this.playKeys(J, k); else this.itemsKeys(J, k); return; }
+    if (this.ov) { const kd = this.ov.kind; if (kd === 'traits') this.traitKeys(J, k); else if (kd === 'modes') this.modesKeys(J, k); else if (kd === 'play') this.playKeys(J, k); else if (kd === 'trophies') { if (J(k.esc) | J(k.enter) | J(k.space)) this.closeItems(); } else this.itemsKeys(J, k); return; }
     if (J(k.left) || J(k.a)) this.stepMode(-1);
     if (J(k.right) || J(k.d)) this.stepMode(1);
     if (J(k.up) || J(k.w)) this.setSkin(this.skins[this.ed] - 1);
@@ -556,4 +559,4 @@ export class LobbyScene extends Phaser.Scene {
     if (J(k.enter) || J(k.j) || J(k.x) || J(k.space)) this.readyTap();
   }
 }
-Object.assign(LobbyScene.prototype, lobbyMenuMethods);      // the GAME MODE bar, the GAME MODES screen and the PLAY screen (src/menu/lobbyModes.js)
+Object.assign(LobbyScene.prototype, lobbyMenuMethods, wildLobbyMethods);      // the GAME MODE bar, the GAME MODES screen and the PLAY screen (src/menu/lobbyModes.js)

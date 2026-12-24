@@ -1,4 +1,4 @@
-# RUCKUS: handoff (21 Dec 2026)
+# RUCKUS: handoff (23 Dec 2026)
 
 Read this first when starting a new chat. It replaces the older `PROJECT_SUMMARY.md` (15 Dec) wherever they disagree.
 
@@ -22,12 +22,13 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 
 ## What is in the game
 - **Fighting:** random combo chain, aimed and air kicks, guard, parry, hit-stop.
-- **Fighters:** stick, brute, octo, angel, INK, TWINS. 15 hats. 9 items: bomb, molotov, boomerang, yo-yo, water gun, diamond sword, revolving door, fishing rod, paintbrush. Shields also have ABSORB, styles also have DRUNKEN.
+- **Fighters:** stick, brute, octo, angel, INK, TWINS, CRAYON, GLITCH, MAGNET, FRIDGE, TINY KING. **All are stickmen: no eyes, no faces.** 15 hats. 16 items: junk-o-matic, rubber chicken, black hole jar, do not press, vending machine, portal chalk, grappling noodle, bomb, molotov, boomerang, yo-yo, water gun, diamond sword, revolving door, fishing rod, paintbrush. Shields also have ABSORB, styles also have DRUNKEN.
 - **Modes:** Versus (bots: easy, normal, hard, insane, dummy; 2 on one screen; online 2-4, FFA or 2v2), Horde (solo, 2 on one screen, online 2-4), training.
 - **Maps:** Chamber, Desert, Scorched (one screen each), Moonlit Ruins (5 screens, scrolling). Horde is Ruins only.
 - **Lobby:** GAME MODE bar + READY, then GAME MODES and PLAY screens. Online: host / join / no internet.
 
 ## Done recently (newest first)
+0. **The wild side** (`docs/WILD.md`): made-up worlds, party games, boss, daily world, 5 fighters, 7 items, events, replays, pet, trophies, music.
 0. A match keeps its size (`game.keepSize`, `fitSame` in `main.js`): fullscreen or a resized window never restart it, in any mode. The sound button is gone (Settings > SOUND, or M).
 0. Impact frames (all modes) are drawn on the HUD layer in screen pixels, so they always fill the whole screen.
 1. Black under the Ruins ground (a cyan strip showed when zoomed out).
@@ -47,6 +48,7 @@ Draft parts with secret bids, build on floating islands, fight with one life, fi
 ## Where things are
 | Topic | Files | Doc |
 |---|---|---|
+| Wild worlds, party, boss, events, toys, pet | `src/wild/` | `docs/WILD.md` |
 | Big level, camera, gates, arrows | `src/levels/bigLevel.js`, `src/camera/`, `src/ui/Offscreen.js` | `docs/BIG_LEVEL.md` (tuning numbers) |
 | Ruins generator | `src/levels/ruins.js` | `docs/HORDE.md` |
 | Horde | `src/horde/` | `docs/HORDE.md` |

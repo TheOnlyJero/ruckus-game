@@ -1,0 +1,37 @@
+// Honk. Its moves are in src/items/bombMoves.js (ch...), the honk in src/wild/junk.js
+// Drawn by tools/content/make_toys.py (change it there, or paint over the rows here).
+export default {
+  id: 'chicken',
+  name: 'RUBBER CHICKEN',
+  kind: 'SPECIAL',
+  pal: { a: '#3d222a', b: '#f47e6d', c: '#ee4444', d: '#b42c3c', e: '#ce6f68', f: '#962643', g: '#fff0a6', h: '#fff09a', i: '#cca24d', j: '#ffd84a', k: '#ffe071', l: '#ffffff', m: '#ffb75f', n: '#ff9a2e', o: '#4a2430', p: '#ffb03a', q: '#ffc667', r: '#cc7639', s: '#eaa632', t: '#c07a30', u: '#bd7e3c', v: '#db905b', w: '#c85e28', x: '#a54a34' },
+  hand: [
+    { ax: 9, ay: 12, rows: [
+      '........................................aa.aa.........',
+      '.......................................abcabca........',
+      '.......................................abdbcdca.......',
+      '.......................................aeddddfa.......',
+      '.......................................aghhhhia.......',
+      '..................aaaaaa..............aghhhhjjja......',
+      '.aa...........aaaakkkkkjaa...........aghhllljjjjaaaaa.',
+      'amna.........akkgghhhhhhkjaaa..aaaaaakjjjlooljjpqqqqpa',
+      'anrnaaaaaaaaaakhhhhhhhhhhjkkjaakkkkkkjjjjlooljjnnnrra.',
+      '.aammmmmmmmmkkjjhhhhhhjjjjjjjkkjjjjjjjjjjjlljjjoooaa..',
+      '.amnrrrrrrrnjjjjjjjjsssssjjjjjjjjjjjjsjjjjjjjjjrrrna..',
+      'anrraaaaaaakjjjjsssssssstjjjjjjjsssssuuujjjjjjuaaaa...',
+      '.aaa......ajjjjjjssssssttjjjjsssuuuuuaaasuuuuufca.....',
+      'avwa...aaaaakjjjjjttttttjjjjjsuuaaaaa...aaaaaaabca....',
+      'awxwaaavvvvvisjjjjtttttjjjjssuaa..............adfa....',
+      '.aavvvvxxxxxajssjjjjjjjjjjsuua.................aa.....',
+      '.avwxxxaaaaa.ajusssssssssuuaa.........................',
+      'awxxaaa.......aasuuuuuuuuaa...........................',
+      '.aaa............aaaaaaaaa.............................',
+    ] },
+  ],
+  behave: 'sword',
+  moves: { throw: 'chslap', up: 'chrise', down: 'chdrop' },
+  rot: true,
+  baseRot: 0,
+  backScale: 0.72,
+  hudScale: 0.6,
+};

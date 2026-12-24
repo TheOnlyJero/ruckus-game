@@ -20,6 +20,13 @@ import diamondsword from './items/diamondsword.js';
 import revdoor from './items/revdoor.js';
 import fishingrod from './items/fishingrod.js';
 import paintbrush from './items/paintbrush.js';
+import junk from './items/junk.js';
+import chicken from './items/chicken.js';
+import holejar from './items/holejar.js';
+import button from './items/button.js';
+import vending from './items/vending.js';
+import chalk from './items/chalk.js';
+import noodle from './items/noodle.js';
 export const EXTRA_ITEMS = [
   // shuriken,
   yoyo,
@@ -28,14 +35,31 @@ export const EXTRA_ITEMS = [
   revdoor,
   fishingrod,
   paintbrush,
+  junk,
+  chicken,
+  holejar,
+  button,
+  vending,
+  chalk,
+  noodle,
 ];
 
 // --- characters ---
 import angel from './characters/angel.js';
 import ink from './characters/ink.js';
 import twins from './characters/twins.js';
+import crayon from './characters/crayon.js';
+import glitch from './characters/glitch.js';
+import magnet from './characters/magnet.js';
+import fridge from './characters/fridge.js';
+import frogking from './characters/frogking.js';
 export const EXTRA_CHARACTERS = [
   angel,
   ink,
   twins,
+  crayon,
+  glitch,
+  magnet,
+  fridge,
+  frogking,
 ];

@@ -1,0 +1,40 @@
+/** The wild side of the lobby: your pet walks about (tap it), your fighter throws a punch when you tap him, a TROPHIES screen with the medals, your rival and the egg to hatch, the lobby tune, and a secret. Added to LobbyScene like lobbyModes.js. */
+import { pixelText } from '../ui/PixelText.js';
+import { tex } from './paint.js';
+import { MEDALS, medals, drawPet, petSeed, petName, hatch, eggs, award, count, getRival } from './meta.js';
+import { Music } from './music.js';
+import { prefs } from '../menu/prefs.js';
+import { MOVES, movesetFor } from '../combat/moves.js';
+import { CHARACTERS } from '../character/characters.js';
+
+const M = 10, WHITE = [244, 246, 250], BLUE = [0, 180, 255], GREY = [170, 176, 196], DIM = [106, 104, 118], INK = [8, 6, 10];
+export const wildLobbyMethods = {
+  buildWild() {
+    const n = Object.keys(medals()).length, y = 57; this.panel(M, y, 140, 20); this.trophyLbl = this.label(M + 9, y + 5, 'TROPHIES', BLUE, 2, 0); this.trophyN = this.label(M + 134, y + 5, `${n}/${MEDALS.length}`, WHITE, 2, 0, 1, 0); this.hit(M, y, 140, 20, () => this.openTrophies());
+    this.hit(M, 4, 74, 20, () => this.secret()); this.heroes.forEach((h) => this.hit(h.cx - 34, this.heroY - 50 * this.S, 68, 50 * this.S, () => this.heroPunch(h)));
+    this.placePet(); this.music = this.game.music || (this.game.music = new Music(this.sfx)); this.music.paused = false; this.music.start(20261223, 'lobby'); this.events.once('shutdown', () => this.music.stop());
+    if (!this.game.konami) { this.game.konami = []; const want = 'ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight KeyB KeyA'; window.addEventListener('keydown', (e) => { const l = this.game.konami; l.push(e.code); if (l.length > 10) l.shift(); if (l.join(' ') === want) { const s = this.game.scene.getScene('LobbyScene'); if (s && s.sys.isActive()) s.secret(true); } }); }
+  },
+  placePet() { if (this.pet) this.pet.im.destroy(); this.pet = null; if (prefs.pet === 'off') return; const sd = petSeed(); [0, 1, 2].forEach((i) => tex(this, `lpet_${i}`, drawPet(sd, i))); const x = Math.round(this.W / 2 - 84); this.pet = { x, y: this.heroY + 2, to: x, vy: 0, t: 0, wait: 2, love: 0, im: this.add.image(x, this.heroY, 'lpet_0').setOrigin(0.5, 28 / 30).setScale(2).setDepth(23) }; },
+  heroPunch(h) { const ch = CHARACTERS[this.chars[h.i]], set = movesetFor(ch, this.traits[h.i].style), l = [set.upkick, set.sweep, ...(set.chain || []).flat().map((n) => (typeof n === 'string' ? MOVES[n] : n))].filter((m) => m && m.t && m.wind); if (!l.length || h.mv) return; h.mv = { m: l[Math.floor(Math.random() * l.length)], t: 0 }; this.sfx.play('whoosh'); if (this.pet) { this.pet.vy = -190; this.pet.wait = 1; } },
+  petPet() { const p = this.pet; p.love = 1.4; p.vy = -230; this.sfx.play('critPop', { rate: 1.5 }); const nm = this.add.image(p.x, p.y - 74, pixelText(this, petName(petSeed()), WHITE, 2, 2)).setDepth(40); this.tweens.add({ targets: nm, y: nm.y - 10, alpha: 0, delay: 700, duration: 400, onComplete: () => nm.destroy() }); if (count('pets', 10)) this.gotMedal('petted'); },
+  gotMedal(id) { const d = award(id); if (!d) return; this.sfx.play('legendBurst', { vol: 0.6 }); const t = this.add.image(this.W / 2, this.H * 0.3, pixelText(this, d[1], WHITE, 3, 2)).setDepth(95); this.tweens.add({ targets: t, alpha: 0, delay: 1600, duration: 400, onComplete: () => t.destroy() }); this.trophyN.setTexture(pixelText(this, `${Object.keys(medals()).length}/${MEDALS.length}`, WHITE, 2, 0)); },
+  /** seven taps on the title, or an old code on a keyboard */
+  secret(now = false) { this.taps = (this.taps || 0) + 1; this.sfx.play('color', { rate: 1 + this.taps * 0.08 }); if (!now && this.taps < 7) return; this.taps = 0; this.gotMedal('secret'); prefs.big = !prefs.big; try { localStorage.setItem('ruckus_prefs', JSON.stringify(prefs)); } catch (e) { /* fine */ } const t = this.add.image(this.W / 2, this.H * 0.42, pixelText(this, prefs.big ? 'BIG HEAD MODE ON' : 'BIG HEAD MODE OFF', BLUE, 3, 2)).setDepth(95); this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 400, onComplete: () => t.destroy() }); this.sfx.play('honk'); },
+  wildTick(dt) {
+    for (const h of this.heroes) if (h.mv) { h.mv.t += dt; const [a, b, c] = h.mv.m.t; if (h.mv.t > a + b + c) h.mv = null; else if (!h.mv.on && h.mv.t > a) { h.mv.on = true; this.sfx.play('hitSmall', { rate: 1.3, vol: 0.5 }); } } for (const h of this.heroes) h.anim.renderer.headMul = prefs.big ? 1.6 : 1;
+    const p = this.pet; if (!p) return; p.t += dt; p.love = Math.max(0, p.love - dt); p.wait -= dt; if (p.wait <= 0) { p.wait = 1.5 + Math.random() * 4; if (Math.random() < 0.6) p.to = Math.round(this.W / 2 + (Math.random() < 0.6 ? -1 : 1) * (56 + Math.random() * 62)); else p.vy = -120; } const d = p.to - p.x, run = Math.abs(d) > 2; if (run) p.x += Math.sign(d) * Math.min(Math.abs(d), 46 * dt); p.vy += 640 * dt; p.y = Math.min(this.heroY + 2, p.y + p.vy * dt); if (p.y >= this.heroY + 2) p.vy = 0;
+    p.im.setPosition(Math.round(p.x), Math.round(p.y)).setFlipX(run ? d < 0 : p.x > this.W / 2).setTexture(p.love > 0 || Math.sin(p.t * 1.9) > 0.97 ? 'lpet_2' : run ? `lpet_${Math.floor(p.t * 8) % 2}` : 'lpet_0'); if (p.love > 0 && Math.random() < dt * 9) { const h = this.add.image(p.x + (Math.random() - 0.5) * 34, p.y - 46, this.heartKey()).setDepth(41); this.tweens.add({ targets: h, y: h.y - 26, alpha: 0, duration: 700, onComplete: () => h.destroy() }); }
+  },
+  heartKey() { if (!this.textures.exists('wild_heart')) { const t = this.textures.createCanvas('wild_heart', 9, 8), c = t.getContext(); ['.xx...xx.', 'xooxxooxx', 'xooooooox', 'xooooooox', '.xooooox.', '..xooox..', '...xox...', '....x....'].forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') { c.fillStyle = q === 'x' ? '#5a1a2e' : '#ff5a7a'; c.fillRect(x, y, 1, 1); } })); t.refresh(); } return 'wild_heart'; },
+  tapPet(x, y) { const p = this.pet; if (!p || Math.abs(x - p.x) > 30 || y > p.y + 6 || y < p.y - 60) return false; this.petPet(); return true; },
+
+  openTrophies() {
+    if (this.ov || this.going) return; const W = this.W, H = this.H, got = medals(); this.ov = { kind: 'trophies', objs: [], dyn: [], hits: [] }; const o = this.ov; this.lbBackdrop(); this.ovText(M, 7, 'TROPHIES', BLUE, 3, 2); this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
+    const LW = 128, py = 32, ph = H - py - M; this.ovPanel(M, py, LW, ph); this.ovText(M + 9, py + 6, 'YOUR PET', BLUE, 2, 0); const cx = M + LW / 2 + 1; this.ovAdd(this.add.image(cx, py + 92, 'lpet_0').setOrigin(0.5, 28 / 30).setScale(2), 86); if (!this.textures.exists('lpet_0')) this.placePet(); this.ovText(cx, py + 98, petName(petSeed()), WHITE, 2, 0, 0.5, 0);
+    const e = eggs(); if (e > 0) this.ovButton(cx - 48, py + 114, 96, 18, `HATCH ${e}`, () => { hatch(); this.closeItems(); this.placePet(); this.sfx.play('legendBurst'); this.openTrophies(); }); else this.ovText(cx, py + 118, '2 TROPHIES = 1 EGG', GREY, 1, 0, 0.5, 0);
+    const r = getRival(), ry = py + 144; if (ry + 46 < py + ph) { this.ovText(M + 9, ry, 'YOUR RIVAL', BLUE, 2, 0); this.ovText(M + 9, ry + 15, r.name, [255, 84, 56], 2, 0); this.ovText(M + 9, ry + 28, r.epi, GREY, 1, 0); this.ovText(M + 9, ry + 38, r.met ? `YOU ${r.l} - ${r.w} ${r.name}` : 'YOU HAVE NOT MET YET', WHITE, 1, 0); }
+    const x0 = M + LW + 8, w = W - M - x0, cols = w > 420 ? 3 : 2, rows = Math.ceil(MEDALS.length / cols), cw = Math.floor((w - 6 * (cols - 1)) / cols), ch = Math.min(38, Math.floor((ph - 4 * (rows - 1)) / rows)); MEDALS.forEach(([id, name, how], i) => { const x = x0 + (i % cols) * (cw + 6), y = py + Math.floor(i / cols) * (ch + 4), on = !!got[id]; this.ovRect(x, y, cw, ch, on ? 0x222028 : 0x121018, 1, 83); this.ovRect(x, y, 3, ch, on ? 0xffd23c : 0x33303c, 1, 84); const sc = name.length * 8 + 16 > cw ? 1 : 2, my = y + ch / 2; this.ovText(x + 9, my - (sc === 2 ? 10 : 7), name, on ? WHITE : DIM, sc, 0); this.ovText(x + 9, my + 3, how, on ? BLUE : DIM, 1, 0); });
+    o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} }); this.sfx.play('color'); void INK;
+  },
+};

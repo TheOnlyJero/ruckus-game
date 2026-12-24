@@ -1,3 +1,4 @@
+import { paintSkin } from './SkinFx.js';
 import { stampHat } from '../cosmetics/hats.js';
 import { WING_PALETTE, WING_SETS } from './wingData.js';
 import { stampItem, stampItemRot } from '../items/items.js';
@@ -232,6 +233,7 @@ export class StickmanRenderer {
       else o[p + 3] = 0;
     }
     if (ink) this.inkShine(J);
+    if (sp && sp.fx) paintSkin(this, J);      // (a fighter that is more than a stickman: SkinFx.js)
     if (this.wing && this.wingSeparate) {      // the fighter keeps the wings on a bigger picture of their own (not cut off at the edge, and behind every other fighter when they are on his back)
       const WP = this.wingPad || WING_PAD, W = F + 2 * WP, wb = this.wbuf || (this.wbuf = new ImageData(W, W)); wb.data.fill(0);
       if (this.item && !this.itemHeld && !this.wing.front) {      // what he carries on his back goes BEHIND the wings: it is drawn on the wings' picture first
@@ -244,7 +246,7 @@ export class StickmanRenderer {
     else if (this.wing && !this.wing.front) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
     if (this.item && !(this.wingSeparate && this.itemOnWings)) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
     if (this.wing && this.wing.front && !this.wingSeparate) this.stampWings(J0, true);      // wings wrapped round the front go over the body
-    if (this.hat) stampHat(this.out, (this.hatMood && this.hat.states && this.hat.states[this.hatMood]) || this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
+    const hh = this.fxHead && sp && sp.fx ? this.map(this.fxHead) : h; if (this.hat) stampHat(this.out, (this.hatMood && this.hat.states && this.hat.states[this.hatMood]) || this.hat, hh[0] / K, hh[1] / K, this.S * this.headMul, (J.headLean || 0) + (this.sway || 0), J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }
 }

@@ -139,7 +139,7 @@ export class Match {
       }
     } else if (this.state === 'finish') {
       this.koT += rdt;
-      if (this.koT > 1.9) this.showResults();
+      if (this.koT > 1.9 && !(this.s.wild && this.s.wild.film(rdt))) this.showResults();      // (the replay of the final blow comes first)
     } else if (this.state === 'over') {
       this.koT += rdt; this.vic.update(rdt);
       if (this.koT > 1.0) {
@@ -198,7 +198,8 @@ export class Match {
       x = o ? o.x + (o.x > W / 2 ? -1 : 1) * LEVEL.respawnDist : at; x = clamp(x, 90, W - 90); f.gateX = null;
     }
     if (this.s.itemRandom && !this.s.guest) this.s.rerollItem(f);
-    f.respawn(Math.round(x), 10); f.facing = x < W / 2 ? 1 : -1; f.setFlipX(f.facing < 0); if (f.twins) f.twins.back();
+    if (this.s.wildWorld && this.s.wildWorld.g.shape !== 'flat') { const l = this.s.wildWorld.g.segs.slice().sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - x) - Math.abs((b.x0 + b.x1) / 2 - x))[0]; x = clamp(x, l.x0 + 30, l.x1 - 30); }
+    f.respawn(Math.round(x), 10); if (this.s.wild) this.s.wild.back(f); f.facing = x < W / 2 ? 1 : -1; f.setFlipX(f.facing < 0); if (f.twins) f.twins.back();
     this.s.sfx.play('respawn', { x: f.x });
   }
   /** BIG LEVEL: too much damage. No need to be thrown out: he goes up in a blast where he stands, and that is a lost stock */
@@ -210,16 +211,16 @@ export class Match {
   hordeOver(f) {
     if (this.state === 'finish' || this.state === 'over') return;
     this.state = 'finish'; this.koT = 0; this.loser = f; this.winner = this.f.slice().sort((x, y) => (y.stats.dealt || 0) - (x.stats.dealt || 0))[0]; this.f.forEach((o) => { o.locked = true; });
-    this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver();
+    this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); if (this.s.horde) this.s.horde.onOver(); else { this.titleText = 'ERASED'; this.winLabel = 'THE DOODLER WINS THIS PAGE'; }
   }
   knockOut(f) {
     if (f.twins && f.twins.takeOver()) return;      // (TWINS: the other one fights on, no stock is lost)
     const ex = clamp(f.x, 0, this.A.w), ey = clamp(f.y, Math.max(0, this.s.camera.rect.y), this.A.h), mid = this.s.camera.cx;
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
-    { const fin = !this.s.horde && !this.s.skyforge && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; const by = this.f.includes(f.lastAtt) ? f.lastAtt : this.f.find((o) => o !== f && o.team !== f.team); this.s.impactFrame(ex, ey, ex < mid ? 1 : -1, fin ? 'final' : 'ko', this.s.impactWho(by, f)); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
+    { const fin = !this.s.horde && !this.s.boss && !this.s.skyforge && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; const by = this.f.includes(f.lastAtt) ? f.lastAtt : this.f.find((o) => o !== f && o.team !== f.team); this.s.impactFrame(ex, ey, ex < mid ? 1 : -1, fin ? 'final' : 'ko', this.s.impactWho(by, f)); if (this.s.wild) this.s.wild.ko(f, ex, ey, fin, by); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
     const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
-    if (this.s.horde) {                                                           // HORDE: it ends when every human is out of stocks, not when one side is left
+    if (this.s.horde || this.s.boss) {                                                           // HORDE: it ends when every human is out of stocks, not when one side is left
       if (alive.length === 0) this.hordeOver(f);
       else { this.banner(`P${this.f.indexOf(f) + 1} OUT`, RED, 3, 0.9, 0.3); this.slow(0.35, 0.55); this.s.hitStop(0.12); }
       return;

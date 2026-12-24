@@ -107,3 +107,8 @@ In the lobby set VS to **ONLINE**, press the button, then **HOST A GAME** on one
 Two ways to connect the devices:
 - **Hosted relay** (for the GitHub Pages game): deploy `relay/` to Cloudflare once, see `relay/README.md`, and set `RELAY_URL` in `src/net/config.js`.
 - **LAN server** (no account needed): on one computer run `node server/lan.js`, then open the address it prints on every device (not the GitHub Pages link).
+
+## Credits
+Some objects, animals and small props are real pixel art, shrunk and recoloured to fit. All of it is CC0 (public domain):
+- **Superpowers Asset Packs** by Pixel-boy / Sparklin Labs: https://github.com/sparklinlabs/superpowers-asset-packs
+- **Kenney**: https://kenney.nl

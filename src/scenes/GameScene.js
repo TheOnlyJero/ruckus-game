@@ -46,6 +46,12 @@ import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 import { prefs, buzz, strength } from '../menu/prefs.js';
 import { isTwo } from '../menu/settings.js';
+import { Wild } from '../wild/Wild.js';
+import { World } from '../wild/world.js';
+import { GAMES } from '../wild/rules.js';
+import { Toy, TOY_MODES, useToy } from '../wild/toys.js';
+import { anySeed, codeSeed, dailySeed } from '../wild/seed.js';
+import { getRival, rivalShows } from '../wild/meta.js';
 
 const FX_NAMES = ['small', 'big', 'slash', 'block'];      // hit effect sprites, see tools/fx/make_hit_fx.py
 const INK = 0x14121a;   // cartoon outline colour
@@ -82,10 +88,10 @@ export class GameScene extends Phaser.Scene {
   /** the frame size of an enemy sheet (the hand-made JSONs next to the PNGs say it too; these numbers are checked against them when the Horde starts) */
   sheetFrame(k) { return { zombie: { frameWidth: 64, frameHeight: 64 }, goblin: { frameWidth: 32, frameHeight: 32 }, hornet: { frameWidth: 56, frameHeight: 56 }, plane: { frameWidth: 40, frameHeight: 31 }, eye: { frameWidth: 64, frameHeight: 65 }, eye_boss: { frameWidth: 112, frameHeight: 113 }, spider_s: { frameWidth: 62, frameHeight: 54 }, spider_l: { frameWidth: 96, frameHeight: 79 }, slime: { frameWidth: 60, frameHeight: 64 }, bomber: { frameWidth: 54, frameHeight: 74 }, golem: { frameWidth: 173, frameHeight: 152 }, ghost: { frameWidth: 80, frameHeight: 82 } }[k]; }
   /** everything a hit can land on: the fighters, and in the Horde the enemies too (bombs, boomerangs, the yo-yo... all go through this) */
-  get targets() { const l = this.bodies; return this.horde ? l.concat(this.horde.enemies) : this.skyforge ? l.concat(this.skyforge.crew.list) : l; }
+  get targets() { const l = this.targetsExtra ? this.bodies.concat(this.targetsExtra) : this.bodies; return this.horde ? l.concat(this.horde.enemies) : this.skyforge ? l.concat(this.skyforge.crew.list) : l; }
   /** the second bodies of the TWINS that are still in (src/entities/Twins.js), and every body a player has */
   get partners() { const l = []; for (const f of this.fighters) if (f.twins && f.twins.alive) l.push(f.twins.b); return l; }
-  get bodies() { const p = this.partners; return p.length ? this.fighters.concat(p) : this.fighters; }
+  get bodies() { const p = this.partners, x = this.wild ? this.wild.extras : []; return p.length || x.length ? this.fighters.concat(p, x) : this.fighters; }
   /** the floor line under world x for something whose lowest point was at y: the arena's one floor, or in SKYFORGE whatever has been built there (far below the screen = nothing) */
   groundAt(x, y) { return this.skyforge ? this.skyforge.nav.floor(x, y) : this.arena.gy; }
 
@@ -93,8 +99,9 @@ export class GameScene extends Phaser.Scene {
     this.netSession = this.game.net || null;                           // online match (src/net/NetSession.js): the host runs the fight, the guest shows it
     this.guest = !!this.netSession && !this.netSession.host;
     const sky = !this.netSession && /^sky/.test(this.game.settings.bot || '');      // SKYFORGE: floating islands, draft, build, one life (src/skyforge/)
-    this.skyforge = null;
-    const hzBot = !this.netSession && /^horde/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : sky ? 'skyforge' : hzBot ? 'ruins' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
+    this.skyforge = null; this.wild = null; this.wildWorld = null; this.targetsExtra = null;
+    const mode0 = this.netSession ? '' : this.game.settings.bot || '', isBoss = /^boss/.test(mode0), daily = mode0 === 'daily', party = isBoss ? null : /^party/.test(mode0) ? (GAMES[this.game.settings.party] ? this.game.settings.party : 'wild') : daily ? 'wild' : null;      // (src/wild: the party games, the daily world, the boss)
+    const hzBot = !this.netSession && /^horde/.test(this.game.settings.bot || ''), st = STAGES[this.netSession ? this.netSession.stage : sky ? 'skyforge' : hzBot ? 'ruins' : party || isBoss ? 'wild' : this.game.settings.stage] || STAGES[DEFAULT_STAGE];      // the Horde is only played on the Moonlit Ruins, whatever map is picked      // chosen in the lobby (or ?stage= in the address)
     this.view = { w: this.scale.width, h: this.scale.height }; this.big = !!st.big; setupLayers(this);
     const skyMap = sky ? matchState(this.game, this.view).map : null, { w: W, h: H } = sky ? { w: skyMap.w, h: this.view.h } : this.big ? worldSize(this.view, !!this.netSession) : this.view;
     const gy = H - (st.floorH || (st.floorFrac ? Math.round(H * st.floorFrac) : FLOOR_H));    // ground top (the line you stand on)
@@ -144,6 +151,11 @@ export class GameScene extends Phaser.Scene {
       // MOONLIT RUINS: parallax sky / moon / pillars, the ground and the floating platforms, all from a seed (?seed=123 in the address to replay one; online games always use the same map)
       const q = Number(new URLSearchParams(location.search).get('seed'));
       this.ruins = buildRuins(this, W, H, gy, { view: this.view.w, margin: this.big ? GATE.width + 16 : 14, seed: this.netSession ? this.netSession.loadout.seed || 20260101 : q > 0 ? q : (Math.random() * 2 ** 31) >>> 0 });
+    } else if (st.look === 'wild') {
+      // a made-up world out of a seed (src/wild/world.js). Online it stands still, so every screen has the same one. ?world=CODE replays one
+      const code = new URLSearchParams(location.search).get('world'), seed = this.netSession ? this.netSession.loadout.seed || 20260101 : daily ? dailySeed() : code && !this.game.usedCode ? codeSeed(code) : anySeed();
+      const G0 = party && GAMES[party] ? GAMES[party] : null; this.wildWorld = new World(this, W, H, gy, { seed, still: !!this.netSession, low: floorOnScreen(this.view, this.arena), ...(isBoss ? { biome: 'notebook', shape: 'flat' } : G0 ? G0.opt : {}) });
+      if (G0 && G0.walls) { this.addSolid(-40, -200, 40, H + 260); this.addSolid(W, -200, 40, H + 260); }
     } else {
       // back wall: white tiles over the whole view. Tile seams land on y = gy + 24k, matching the floor.
       extendChamber(this, W, gy, FLOOR_H, T, INK);        // the tiles carry on well past the blast zones in all four directions
@@ -164,7 +176,7 @@ export class GameScene extends Phaser.Scene {
     const which = this.netSession ? 'online' : this.game.settings.bot === 'online' ? 'normal' : this.game.settings.bot === 'hordenet' ? 'horde' : this.game.settings.bot || 'normal';
     this.horde = null; this.isHorde = which === 'horde' || which === 'horde2' || (!!this.netSession && this.netSession.loadout.mode === 'horde');
     this.two = isTwo(which);                                          // local 2-player: a second human on the same keyboard, no brain
-    this.brain = sky || this.two || this.isHorde || this.netSession ? null : which === 'dummy' ? new DummyBrain() : which === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[which] ?? 0.5);
+    this.brain = sky || this.two || this.isHorde || this.netSession ? null : isBoss ? null : ((lv) => (lv === 'dummy' ? new DummyBrain() : lv === 'insane' ? new InsaneBrain() : new BotBrain({ easy: 0.2, normal: 0.5, hard: 0.85 }[lv] ?? 0.5)))(party ? this.game.settings.partyDiff || 'normal' : which);
     const lo = this.netSession ? this.netSession.loadout : null;       // online: everybody's colour, hat, item and fighter were swapped in the room: { players: [...], mode: 'ffa' | 'teams' }
     this.teams = !!lo && lo.mode === 'teams' && lo.players.length === 4;      // 2v2: players 1+2 against 3+4
     if (sky) { this.botRoll = null; this.fighters = makeFighters(this, this.game.sf, isles.isles, this.standY, gy); }
@@ -174,20 +186,23 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.skinIx = savedSkin();                       // your colour (remembered); the opponent gets another one
       // the opponent's look is rolled once; a REMATCH reuses exactly the same colour, fighter, hat and item (this.game.rematchLoad is set by Match.go)
+      const rival = !this.two && !isBoss && (/^(easy|normal|hard|insane)$/.test(which) || party) && !(this.game.rematchLoad && !this.game.rematchLoad.roll.rival) && (this.game.rematchLoad || rivalShows()) ? getRival() : null;      // every third match or so the bot is your rival (src/wild/meta.js)
       const re = this.game.rematchLoad && this.game.rematchLoad.bot === which ? this.game.rematchLoad : null; this.game.rematchLoad = null;
       const roll = re ? re.roll : { skin: [1, 2, 3, 4, 5, 6, 7, 0].filter((i) => i !== this.skinIx)[Math.floor(Math.random() * 7)], character: CHARACTER_LIST[Math.floor(Math.random() * CHARACTER_LIST.length)].id, hat: Math.random() < 0.7 ? HATS[Math.floor(Math.random() * HATS.length)] : null, item: ITEMS[Math.floor(Math.random() * ITEMS.length)] };
+      if (rival && !re) { const q = (n, l) => l[(rival.seed >> n) % l.length]; Object.assign(roll, { rival: rival.name, character: q(2, CHARACTER_LIST).id, hat: q(5, HATS), item: q(8, ITEMS), skin: rival.skin === this.skinIx ? (rival.skin + 1) % 8 : rival.skin }); }
+      this.rival = roll.rival && rival && rival.name === roll.rival ? rival : null;
       this.botRoll = roll; this.botWhich = which;
       this.botSkinIx = this.two ? savedSkin(2) : roll.skin;
       if ((this.two || lo) && this.botSkinIx === this.skinIx) this.botSkinIx = (this.skinIx + 1) % SKINS.length;      // never two of the same colour
       const p1 = new Fighter(this, Math.floor(W / 2) - 80, this.standY, { name: 'P1', colors: SKINS[this.skinIx], facing: 1, character: lo ? lo.p1.character : savedCharacter(1), hat: lo ? hatById(lo.p1.hat) : savedHat(), item: lo ? itemById(lo.p1.item) : savedItem(1), traits: lo ? cleanTraits(lo.p1.traits) : savedTraits(1) });      // your hat is picked in the lobby; the bot wears a random one (or none) each match
-      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : roll.character, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : roll.hat, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : roll.item, traits: lo ? cleanTraits(lo.p2.traits) : this.two ? savedTraits(2) : null });
-      this.fighters = this.isHorde && !this.two ? [p1] : [p1, p2];
-      if (this.isHorde && !this.two) p2.destroy();
+      const p2 = new Fighter(this, Math.floor(W / 2) + 80, this.standY, { name: this.two || lo ? 'P2' : which === 'dummy' ? 'DUMMY' : this.rival ? this.rival.name : 'BOT', colors: SKINS[this.botSkinIx], facing: -1, character: lo ? lo.p2.character : this.two ? savedCharacter(2) : roll.character, hat: lo ? hatById(lo.p2.hat) : this.two ? savedHat(2) : roll.hat, item: lo ? itemById(lo.p2.item) : this.two ? savedItem(2) : which === 'dummy' ? null : roll.item, traits: lo ? cleanTraits(lo.p2.traits) : this.two ? savedTraits(2) : null });
+      const alone = (this.isHorde || isBoss) && !this.two; this.fighters = alone ? [p1] : [p1, p2]; if (this.rival) p2.epi = `${this.rival.name} ${this.rival.epi}`;
+      if (alone) p2.destroy();
     }
     this.player = this.fighters[0]; this.bot = this.fighters[1];
     if (this.isHorde) this.fighters.forEach((f) => { f.hordePower = 1; });      // Horde: every human is on one team (team 0, set just below): no friendly fire
-    this.fighters.forEach((f, i) => { f.slot = i; f.team = this.isHorde ? 0 : this.teams ? (i < 2 ? 0 : 1) : f.uid; });      // (alone, every fighter is his own team)
-    if (this.fighters.length > 2 || this.isHorde) this.titleImg.setVisible(false);      // (the HUD of 3 or 4 fighters uses the whole top)
+    this.fighters.forEach((f, i) => { f.slot = i; f.team = this.isHorde || isBoss ? 0 : this.teams ? (i < 2 ? 0 : 1) : f.uid; });      // (alone, every fighter is his own team)
+    if (this.fighters.length > 2 || this.isHorde || isBoss) this.titleImg.setVisible(false);      // (the HUD of 3 or 4 fighters uses the whole top)
     this.slotBrains = {};                                              // online: a player who left is played by a bot from then on
     this.tags = this.fighters.length > 2 ? this.fighters.map((f) => this.add.image(0, 0, pixelText(this, 'P' + (f.slot + 1), this.teams ? (f.team ? [255, 150, 60] : [90, 160, 255]) : [244, 246, 250], 1, 1)).setOrigin(0.5, 1).setDepth(54)) : null;
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
@@ -201,7 +216,7 @@ export class GameScene extends Phaser.Scene {
     if (this.guest) this.fighters.forEach((f) => f.makePuppet());     // online guest: the fighters only show what the host says
     this.gates = this.big && !sky ? new Gates(this) : null; this.meIx = this.netSession ? Math.max(0, this.netSession.me || 0) : 0;
     this.camera = new LevelCamera(this, !this.big ? 'fixed' : this.two ? 'group' : 'follow'); this.camera.update(1 / 60);
-    this.match = new Match(this, this.fighters, { client: this.guest });
+    this.boss = isBoss; this.match = new Match(this, this.fighters, { client: this.guest });
     this.afx = new AnimFx(this);                                          // the sprite-sheet effects (parry ring, daze stars, glints, warnings...)
     if (this.isHorde) { this.nav = new Nav(this); this.horde = this.guest ? new HordeView(this) : new Horde(this); }
 
@@ -217,6 +232,7 @@ export class GameScene extends Phaser.Scene {
     this.events.on('postupdate', after); this.events.once('shutdown', () => this.events.off('postupdate', after));
     this.offscreen = this.big && this.fighters.length > 1 ? new Offscreen(this) : null;
     this.setupQol();
+    this.wild = new Wild(this, { stage: st === STAGES.skyforge ? 'skyforge' : Object.keys(STAGES).find((k) => STAGES[k] === st) || 'chamber', party, boss: isBoss, daily, rival: this.rival || null }); this.rival = null;
     if (this.netSession) { this.netSession.scene = this; if (this.netSession.host) this.netSession.attachHost(this); }
     // the screen size changed (rotation, resize): rebuild the room to the new size. (Online the arena has a fixed size, so there is nothing to rebuild.)
     this.game.keepSize = !this.netSession;      // the match keeps this size until it is left: fullscreen, a turn of the phone or a resized window never restart it (main.js)
@@ -305,7 +321,7 @@ export class GameScene extends Phaser.Scene {
     this.match.restarting = true; this.match.leave(); this.setSlow(1); if (this.sys.isPaused()) this.scene.resume(); this.scene.start('LobbyScene');
   }
   /** a fresh random item (ITEM EACH LIFE) */
-  rerollItem(f) { const it = ITEMS[Math.floor(Math.random() * ITEMS.length)]; if (!it) return; f.item = it; f.specialCd = 0; this.match.refreshItem(f); }
+  rerollItem(f) { f.junky = false; const it = ITEMS[Math.floor(Math.random() * ITEMS.length)]; if (!it) return; f.item = it; f.specialCd = 0; this.match.refreshItem(f); }
 
   /** the height of the floor under world x for something standing at height y (null = nothing there: an edge or a gap). OCTO's tentacles use it */
   floorAt(x, y) {
@@ -407,7 +423,7 @@ export class GameScene extends Phaser.Scene {
     }
     const [p1, p2] = this.fighters;
     if (this.horde) this.horde.update(dt, rdt);
-    this.dazeTick(dt); this.afx.frame();
+    this.dazeTick(dt); this.afx.frame(); this.wild.update(rdt, dt);
     if (this.skyforge) { const hold = this.skyforge.update(rdt, dt); if (hold) { this.twinStep(dt); this.updateTags(); return; } }
     if (this.netSession) this.updateNetTag();
     this.updateTags();
@@ -418,7 +434,7 @@ export class GameScene extends Phaser.Scene {
     const rk = over && Phaser.Input.Keyboard.JustDown(this.rKey), lk = over && Phaser.Input.Keyboard.JustDown(this.lKey);
     this.match.pressed = rk || over && (this.touch.hitPressed || this.touch.jumpPressed || (this.touch.p2 && (this.touch.p2.hitPressed || this.touch.p2.jumpPressed)) || kb.some((k) => k.hitPressed || k.jumpPressed));
     this.match.lobbyKey = lk || over && kb.some((k) => k.guardPressed);
-    if (this.brain) this.brain.think(p2, p1, dt, this.arena);
+    if (this.brain) { const foe = this.wild.aim(p2, p1); this.brain.think(p2, foe, dt, this.arena); if (dt > 0) this.wild.steer(this.brain, p2, foe); }
     for (const b of this.bombs) b.update(this.skyforge ? dt * this.skyforge.pace(b.x, b.y) : dt);      // (SKYFORGE's time bubble)
     this.bombs = this.bombs.filter((b) => { if (b.dead) b.destroy(); return !b.dead; });
     for (const p of this.patches) p.update(dt);
@@ -436,7 +452,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.twinStep(dt);
     if (this.gates) for (const f of this.fighters) this.gates.fighter(f);
-    const all = this.bodies; if (this.match.fighting && !frozen) for (const a of all) for (const v of all) if (a !== v && a.team !== v.team) this.resolve(a, v);
+    const all = this.bodies; if (this.match.fighting && !frozen) this.wild.fight.clashCheck(all); if (this.targetsExtra && this.match.fighting && !frozen) for (const a of all) for (const v of this.targetsExtra) this.resolve(a, v);
+    if (this.match.fighting && !frozen) for (const a of all) for (const v of all) if (a !== v && a.team !== v.team) this.resolve(a, v);
     this.showCombos(); this.qolTick(rdt);
     this.match.update(rdt);
     if (this.netSession) this.netSession.hostTick(this);
@@ -538,6 +555,7 @@ export class GameScene extends Phaser.Scene {
     if (res === 'hit' && att.character.moveset === 'ink') this.inkSpot(att, vic.x, vic.body.bottom);
     if (res === 'hit' && counter) { att.counterT = 0; this.popText(att.x, att.y - 34, 'COUNTER!', [255, 110, 90]); }      // BOXER
     if (res === 'hit') {
+      if (this.wild) this.wild.hit(att, vic, px, py, dir, dmg);
       att.combo.landed(); att.stats.hits++; att.stats.dealt += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, att.combo.count);
       const big = m.fx === 'big' || att.combo.count >= 4;
       this.fx(big ? 'big' : m.fx, px, py, dir);
@@ -698,7 +716,8 @@ export class GameScene extends Phaser.Scene {
       if (kind === 'pplat') { f.blastUsed = true; f.setVelocityY(Math.min(f.body.velocity.y, -340 * U)); this.addPaint({ owner: f, oi, mode: 'plat', x: Math.max(30, Math.min(W - 30, f.x + dir * 6)), y: Math.min(f.body.bottom + 3, (this.floorAt(f.x, f.body.bottom - 2) ?? 1e9) - 34), facing: dir, item: f.item }); }
       else { const x = f.x + dir * (kind === 'pwall' ? 34 : 56), y = this.floorAt(x, f.body.bottom - 8); if (y != null && y < f.body.bottom + (kind === 'pwall' ? 70 : 16) && x > 8 && x < W - 8) this.addPaint({ owner: f, oi, mode: kind === 'pwall' ? 'wall' : 'floor', x, y, facing: dir, item: f.item }); }
       this.spark(Math.round(f.x + dir * 26), Math.round(f.y), [[255, 134, 196], [84, 200, 232], [255, 223, 77]], 9);
-    } else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)
+    } else if (kind === 'tthrow' || kind === 'tup' || kind === 'tdown') useToy(this, f, kind, aim, moveX);      // (src/wild/toys.js)
+    else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)
       this.addStream({ owner: f, oi: this.fighters.indexOf(f), facing: dir, item: f.item });
       f.specialCd = 99;
       this.sfx.play('whoosh', { x: f.x, rate: 1.6, vol: 0.5 });
@@ -719,6 +738,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
   }
+  addToy(o) { const b = new Toy(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
   addYoYo(o) { const b = new YoYo(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
   addDoor(o) { const b = new RevDoor(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
   /** the revolving door touches a fighter. hit = { dmg, angle, mul, dir, big } */
@@ -827,6 +847,7 @@ export class GameScene extends Phaser.Scene {
       else this.fx('block', Math.round(v.x - dir * 4), Math.round(v.y - 6), dir);
     }
     if (this.skyforge) this.skyforge.works.blast(x, y, R, D, owner);
+    if (this.wildWorld) this.wildWorld.blast(x, y, R); if (this.wild) this.wild.alive.scare(x, y, 170);
     if (hurt) this.hitStop(0.09);
     if (!dmg) { this.cameras.main.shake(190, hurt ? 0.01 : 0.005); if (hurt) this.match.flash(0.22, 0.1); }
   }
@@ -849,8 +870,8 @@ export class GameScene extends Phaser.Scene {
       const item = ITEMS[ii] || null;
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 8 ? new Paint(this, { id, x, y, oi, mode: PAINT_MODES[aux] || 'floor', sim: false, facing, item }) : mine === 7 ? new FishHook(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', scale: aux || 1, sim: false, facing, item }); this.bombs.push(b); }
-      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4 || mine === 7) b.phase = aux & 3; if (mine === 5) b.aux = aux; if (mine === 6) b.aux_ = aux;
+      if (!b) { b = mine === 9 ? new Toy(this, { id, x, y, oi, mode: TOY_MODES[aux >> 3] || 'can', sim: false, facing, item }) : mine === 8 ? new Paint(this, { id, x, y, oi, mode: PAINT_MODES[aux] || 'floor', sim: false, facing, item }) : mine === 7 ? new FishHook(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', scale: aux || 1, sim: false, facing, item }); this.bombs.push(b); }
+      b.tx = x; b.ty = y; b.facing = facing; if (mine === 9) b.st = aux & 7; if (mine === 4 || mine === 7) b.phase = aux & 3; if (mine === 5) b.aux = aux; if (mine === 6) b.aux_ = aux;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });
   }

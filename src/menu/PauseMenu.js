@@ -1,3 +1,4 @@
+import { seedCode } from '../wild/seed.js';
 import { prefs, savePrefs } from './prefs.js';
 import { isPC } from '../input/device.js';
 import { ACTIONS, binds, setBind, resetBinds, bindName } from '../input/KeyboardControls.js';
@@ -141,11 +142,16 @@ export class PauseMenu {
       row('SOUND', 'ALL THE GAME SOUNDS (M KEY ON PC)', sfx && sfx.muted ? 'OFF' : 'ON', () => { if (sfx) sfx.setMuted(!sfx.muted); this.render(); }, { on: !(sfx && sfx.muted) });
       const vol = sfx && typeof sfx.volume === 'number' ? sfx.volume : 0.7;
       row('VOLUME', 'HOW LOUD THE SOUNDS ARE', `${Math.round(vol * 100)}%`, () => { if (sfx) sfx.setVolume(VOLUMES.find((x) => x > vol + 0.01) || VOLUMES[0]); this.render(); });
+      row('MUSIC', 'MADE UP LIVE FOR EVERY FIGHT', { off: 'OFF', on: 'ON', loud: 'LOUD' }[prefs.music] || 'ON', () => { prefs.music = cycle(['on', 'loud', 'off'], prefs.music); savePrefs(); this.render(); }, { on: prefs.music !== 'off' });
+      row('ANNOUNCER', 'A VOICE THAT SHOUTS ABOUT IT', prefs.voice === 'off' ? 'OFF' : 'ON', () => { prefs.voice = prefs.voice === 'off' ? 'on' : 'off'; savePrefs(); this.render(); }, { on: prefs.voice !== 'off' });
       row('VIBRATION', 'BUZZ WHEN YOU GET HIT', prefs.haptics ? 'ON' : 'OFF', () => { prefs.haptics = !prefs.haptics; savePrefs(); if (prefs.haptics && navigator.vibrate) navigator.vibrate(30); this.render(); }, { on: prefs.haptics });
       row('SCREEN SHAKE', 'HOW MUCH THE SCREEN SHAKES', LEVEL[prefs.shake], () => { prefs.shake = cycle(['full', 'low', 'off'], prefs.shake); savePrefs(); this.render(); });
       row('FLASHES', 'BRIGHT FLASHES ON BIG HITS', LEVEL[prefs.flash], () => { prefs.flash = cycle(['full', 'low', 'off'], prefs.flash); savePrefs(); this.render(); });
     } else {
-      const guest = online && !this.scene.netSession.host;
+      const guest = online && !this.scene.netSession.host, wd = this.scene && this.scene.wildWorld && !online ? seedCode(this.scene.wildWorld.g.seed) : '';
+      row('CHAOS', 'MONSTERS, GHOSTS, CLASHES, STRANGE RULES', prefs.chaos === 'calm' ? 'CALM' : 'FULL', () => { prefs.chaos = prefs.chaos === 'calm' ? 'full' : 'calm'; savePrefs(); this.render(); }, { on: prefs.chaos !== 'calm' });
+      row('PET', 'YOUR CREATURE FOLLOWS YOU', prefs.pet === 'off' ? 'OFF' : 'ON', () => { prefs.pet = prefs.pet === 'off' ? 'on' : 'off'; savePrefs(); this.render(); }, { on: prefs.pet !== 'off' });
+      if (wd) row('SHARE THIS WORLD', 'COPIES A LINK TO WORLD ' + wd, this.copied === wd ? 'COPIED' : 'COPY', () => { const u = `${location.origin}${location.pathname}?world=${wd}`; if (navigator.share && !isPC()) navigator.share({ title: 'RUCKUS WORLD ' + wd, url: u }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).catch(() => {}); this.copied = wd; this.render(); });
       if (guest) row('ITEM EACH LIFE', 'THE HOST CHOOSES THIS', 'HOST ONLY', () => {}, { dis: true });
       else row('ITEM EACH LIFE', 'KEEP YOURS, OR GET A RANDOM ONE', prefs.itemMode === 'random' ? 'RANDOM' : 'KEEP', () => { prefs.itemMode = prefs.itemMode === 'random' ? 'keep' : 'random'; savePrefs(); if (this.scene) this.scene.itemRandom = prefs.itemMode === 'random'; this.render(); });
     }
