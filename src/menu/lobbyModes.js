@@ -7,8 +7,8 @@ import { pixelText } from '../ui/PixelText.js';
 import { wrapText } from '../items/itemInfo.js';
 import { MAPS, saveSettings, isNet, isTwo } from './settings.js';
 
-const WHITE = [244, 246, 250], GOLD = [255, 214, 70], LAV = [205, 185, 255], GREY = [170, 176, 196], DARK = [24, 14, 52], DIM = [138, 132, 184], DIM2 = [106, 100, 144];
-const PANEL = 0x120a30, INK = 0x14121a, M = 10;
+const WHITE = [244, 246, 250], GOLD = [0, 180, 255], LAV = [255, 255, 255], GREY = [170, 176, 196], DARK = [8, 6, 10], DIM = [170, 176, 196], DIM2 = [106, 104, 118];
+const PANEL = 0x08060a, INK = 0x08060a, M = 10;
 
 export const DIFFS = ['easy', 'normal', 'hard', 'insane'];
 
@@ -30,21 +30,21 @@ export const GAME_MODES = [
   { id: 'versus', name: 'VERSUS', short: 'BOTS OR FRIENDS', sub: 'FIGHT BOTS OR FRIENDS', tag: '1-4 PLAYERS', col: 0xd0508c, dk: 0x8a2c5e, icon: 'lb_mode_versus', maps: true, diffs: true, def: 'normal',
     play: [
       { id: 'bot', name: 'VS BOT', sub: 'FIGHT A COMPUTER FIGHTER', icon: 'lb_play_bot', col: 0xd0508c, dk: 0x8a2c5e },
-      { id: 'two', name: '2 PLAYER', sub: 'SAME SCREEN TWO FIGHTERS', icon: 'lb_play_two', col: 0x7a58d0, dk: 0x4a3490, bot: 'p2' },
+      { id: 'two', name: '2 PLAYER', sub: 'SAME SCREEN TWO FIGHTERS', icon: 'lb_play_two', col: 0x00b4ff, dk: 0x222028, bot: 'p2' },
       { id: 'online', name: 'ONLINE', sub: 'HOST OR JOIN 2-4 PLAYERS', icon: 'lb_play_online', col: 0x2a9a9a, dk: 0x1a6060, bot: 'online' }] },
-  { id: 'horde', name: 'HORDE', short: 'SURVIVE THE WAVES', sub: 'SURVIVE THE WAVES', tag: '1-4 PLAYERS', col: 0x7a58d0, dk: 0x4a3490, icon: 'lb_mode_horde', best: true, def: 'horde',
+  { id: 'horde', name: 'HORDE', short: 'SURVIVE THE WAVES', sub: 'SURVIVE THE WAVES', tag: '1-4 PLAYERS', col: 0x00b4ff, dk: 0x222028, icon: 'lb_mode_horde', best: true, def: 'horde',
     play: [
-      { id: 'solo', name: 'SOLO', sub: 'HOLD OUT ALONE', icon: 'lb_play_solo', col: 0x7a58d0, dk: 0x4a3490, bot: 'horde' },
+      { id: 'solo', name: 'SOLO', sub: 'HOLD OUT ALONE', icon: 'lb_play_solo', col: 0x00b4ff, dk: 0x222028, bot: 'horde' },
       { id: 'coop', name: 'CO-OP', sub: 'TWO FIGHTERS ONE SCREEN', icon: 'lb_play_coop', col: 0xd0508c, dk: 0x8a2c5e, bot: 'horde2' },
       { id: 'online', name: 'ONLINE', sub: 'HOST OR JOIN 2-4 PLAYERS', icon: 'lb_play_online', col: 0x2a9a9a, dk: 0x1a6060, bot: 'hordenet' }] },
-  { id: 'skyforge', name: 'SKYFORGE', short: 'BUILD THEN FIGHT', sub: 'BUILD TRAPS THEN FIGHT', tag: '1-4 FIGHTERS', col: 0xd08a30, dk: 0x7a4420, icon: 'lb_mode_skyforge', sky: true, def: 'sky',
+  { id: 'skyforge', name: 'SKYFORGE', short: 'BUILD THEN FIGHT', sub: 'BUILD TRAPS THEN FIGHT', tag: '1-4 FIGHTERS', col: 0x00b4ff, dk: 0x7a4420, icon: 'lb_mode_skyforge', sky: true, def: 'sky',
     play: [
-      { id: 'solo', name: 'VS BOTS', sub: 'BUILD AGAINST THE COMPUTER', icon: 'lb_play_bot', col: 0xd08a30, dk: 0x7a4420, bot: 'sky' },
-      { id: 'two', name: '2 PLAYER', sub: 'SAME SCREEN SECRET BIDS', icon: 'lb_play_two', col: 0x7a58d0, dk: 0x4a3490, bot: 'sky2' },
+      { id: 'solo', name: 'VS BOTS', sub: 'BUILD AGAINST THE COMPUTER', icon: 'lb_play_bot', col: 0x00b4ff, dk: 0x7a4420, bot: 'sky' },
+      { id: 'two', name: '2 PLAYER', sub: 'SAME SCREEN SECRET BIDS', icon: 'lb_play_two', col: 0x00b4ff, dk: 0x222028, bot: 'sky2' },
       { id: 'test', name: 'TEST ROOM', sub: 'EVERY PART FREE TRY IT OUT', icon: 'lb_play_solo', col: 0x2a9a9a, dk: 0x1a6060, bot: 'skytest' },
       { id: 'online', name: 'ONLINE', sub: 'COMING LATER', icon: 'lb_play_online', locked: true }] },
   { id: 'training', name: 'TRAINING', short: 'DUMMY PRACTICE', sub: 'PRACTISE ON A DUMMY', tag: 'SOLO', col: 0x2a9a9a, dk: 0x1a6060, icon: 'lb_mode_training', def: 'dummy', bot: 'dummy' },
-  { id: 'soon', name: '? ? ?', short: 'COMING SOON', sub: 'MORE MODES COMING', tag: 'LOCKED', col: 0x4a4770, dk: 0x302e50, icon: 'lb_mode_locked', locked: true },
+  { id: 'soon', name: '? ? ?', short: 'COMING SOON', sub: 'MORE MODES COMING', tag: 'LOCKED', col: 0x222028, dk: 0x222028, icon: 'lb_mode_locked', locked: true },
 ];
 /** which mode a saved `bot` setting belongs to */
 export const modeOfBot = (bot) => (/^sky/.test(bot) ? 'skyforge' : bot === 'horde' || bot === 'horde2' || bot === 'hordenet' ? 'horde' : bot === 'dummy' ? 'training' : 'versus');
@@ -61,7 +61,7 @@ export const lobbyMenuMethods = {
     const key = `lbart_${col}_${dk}_${w}_${h}`; if (this.textures.exists(key)) return key;
     const tex = this.textures.createCanvas(key, w, h), c = tex.getContext(), b = hexArr(col), d = hexArr(dk), bands = 5;
     c.fillStyle = `rgb(${d})`; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < bands; i++) { const f = (1 - i / bands) * 0.9; c.fillStyle = `rgb(${[0, 1, 2].map((j) => Math.round(d[j] + (b[j] - d[j]) * f))})`; c.fillRect(0, Math.floor(i * h / bands), w, Math.ceil(h / bands) + 1); }
+    for (let i = 0; i < bands; i++) { const f = (1 - i / bands) * 0.9; c.fillStyle = `rgb(${[8, 6, 10].map((j) => Math.round(d[j] + (b[j] - d[j]) * f))})`; c.fillRect(0, Math.floor(i * h / bands), w, Math.ceil(h / bands) + 1); }
     c.fillStyle = `rgb(${b.map((v) => Math.min(255, Math.round(v * 1.18)))})`;
     for (let i = -h; i < w; i += 18) for (let k = 0; k < h; k++) { if (Math.floor(k / 9) % 2 === 0) c.fillRect(i + k, k, 2, 1); }
     c.fillStyle = `rgba(0,0,0,0.3)`; c.fillRect(0, h - 3, w, 3); tex.refresh(); return key;
@@ -69,24 +69,24 @@ export const lobbyMenuMethods = {
   /** the dark backdrop of a menu screen with faint diagonal stripes */
   lbBackdrop() {
     const W = this.W, H = this.H;
-    this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
+    this.ovRect(0, 0, W, H, 0x08060a, 1, 80);
     if (!this.textures.exists('lb_stripes')) { const t = this.textures.createCanvas('lb_stripes', 14, 14), c = t.getContext(); c.fillStyle = '#0f0824'; for (let y = 0; y < 14; y++) c.fillRect((y % 14), y, 3, 1), c.fillRect((y % 14) - 14, y, 3, 1); t.refresh(); }
     this.ovAdd(this.add.tileSprite(0, 0, W, H, 'lb_stripes').setOrigin(0, 0), 81);
   },
   lbText(x, y, str, col, sc = 1, sh = 0, ox = 0, oy = 0, dyn = true) { return this.ovText(x, y, str, col, sc, sh, ox, oy, dyn); },
   lbChip(x, y, w, h, label, on, locked = false, dyn = true) {
-    if (on) { this.ovRect(x, y + 2, w, h, 0xa88a00, 1, 83, dyn); this.ovRect(x, y, w, h, 0xffec28, 1, 84, dyn); this.lbText(x + w / 2, y + h / 2, label, DARK, 1, 0, 0.5, 0.5); }
-    else { this.ovRect(x, y + 2, w, h, 0x2a2548, 1, 83, dyn); this.ovRect(x, y, w, h, locked ? 0x2a2548 : 0x3a3566, 1, 84, dyn); this.lbText(x + w / 2, y + h / 2 + 1, label, locked ? DIM2 : WHITE, 1, locked ? 0 : 1, 0.5, 0.5); }
+    if (on) { this.ovRect(x, y + 2, w, h, 0x00b4ff, 1, 83, dyn); this.ovRect(x, y, w, h, 0x00b4ff, 1, 84, dyn); this.lbText(x + w / 2, y + h / 2, label, DARK, 1, 0, 0.5, 0.5); }
+    else { this.ovRect(x, y + 2, w, h, 0x08060a, 1, 83, dyn); this.ovRect(x, y, w, h, locked ? 0x08060a : 0x222028, 1, 84, dyn); this.lbText(x + w / 2, y + h / 2 + 1, label, locked ? DIM2 : WHITE, 1, locked ? 0 : 1, 0.5, 0.5); }
   },
   /** one tall card: a coloured picture with the icon, a name plate under it. `on` = the gold selection frame */
   lbCard(x, y, w, h, c) {
     const art = h - 46, dyn = true;
-    if (c.on) { this.ovRect(x - 3, y - 3, w + 6, h + 6, 0xffe45a, 1, 82, dyn); this.ovRect(x - 1, y - 1, w + 2, h + 2, INK, 1, 83, dyn); }
-    else this.ovRect(x - 1, y - 1, w + 2, h + 2, 0x5a52a0, 1, 82, dyn);
-    if (c.locked) { this.ovRect(x, y, w, art, 0x2c2a48, 1, 84, dyn); for (let yy = 0; yy < art; yy += 6) this.ovRect(x, y + yy, w, 1, 0x34325a, 1, 85, dyn); }
+    if (c.on) { this.ovRect(x - 3, y - 3, w + 6, h + 6, 0x00b4ff, 1, 82, dyn); this.ovRect(x - 1, y - 1, w + 2, h + 2, INK, 1, 83, dyn); }
+    else this.ovRect(x - 1, y - 1, w + 2, h + 2, 0x222028, 1, 82, dyn);
+    if (c.locked) { this.ovRect(x, y, w, art, 0x222028, 1, 84, dyn); for (let yy = 0; yy < art; yy += 6) this.ovRect(x, y + yy, w, 1, 0x222028, 1, 85, dyn); }
     else this.ovAdd(this.add.image(x, y, this.lbArt(c.col, c.dk, w, art)).setOrigin(0, 0), 84, dyn);
-    let im = null; if (c.icon && this.textures.exists(c.icon)) { im = this.ovAdd(this.add.image(x + Math.round(w / 2), y + Math.round(art / 2), c.icon), 85, dyn); if (c.dim) im.setTint(0x8a84b8); }
-    this.ovRect(x, y + art, w, h - art, c.on ? 0x57508f : c.locked ? 0x2a2548 : 0x3a3566, 1, 84, dyn); this.ovRect(x, y + art, w, 2, c.on ? 0x7a72c0 : 0x5a52a0, 1, 85, dyn);
+    let im = null; if (c.icon && this.textures.exists(c.icon)) { im = this.ovAdd(this.add.image(x + Math.round(w / 2), y + Math.round(art / 2), c.icon), 85, dyn); if (c.dim) im.setTint(0x00b4ff); }
+    this.ovRect(x, y + art, w, h - art, c.on ? 0x222028 : c.locked ? 0x08060a : 0x222028, 1, 84, dyn); this.ovRect(x, y + art, w, 2, c.on ? 0x00b4ff : 0x222028, 1, 85, dyn);
     this.lbText(x + w / 2, y + art + 7, c.name, c.locked ? DIM : WHITE, 2, c.locked ? 0 : 1, 0.5, 0);
     wrapText(c.sub, Math.floor((w - 8) / 4)).slice(0, 2).forEach((l, i) => this.lbText(x + w / 2, y + art + 21 + i * 8, l, c.locked ? DIM2 : LAV, 1, 0, 0.5, 0));
     if (c.tag && !c.locked) { this.ovRect(x + 3, y + 3, c.tag.length * 4 + 5, 9, PANEL, 1, 85, dyn); this.lbText(x + 5, y + 5, c.tag, GOLD, 1, 0, 0, 0); }
@@ -106,7 +106,7 @@ export const lobbyMenuMethods = {
     const x = M, w = 140, h = 90, y = this.H - M - h;
     this.panel(x, y, w, h); this.label(x + 9, y + 5, 'GAME MODE', GOLD);
     const bx = x + 8, by = y + 21, bw = w - 14, bh = 30;
-    this.add.rectangle(bx, by + 2, bw, bh, 0x2a2548).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, bh, 0x3a3566).setOrigin(0, 0).setDepth(62); this.add.rectangle(bx, by, bw, 1, 0x5a52a0).setOrigin(0, 0).setDepth(63);
+    this.add.rectangle(bx, by + 2, bw, bh, 0x08060a).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, bh, 0x222028).setOrigin(0, 0).setDepth(62); this.add.rectangle(bx, by, bw, 1, 0x222028).setOrigin(0, 0).setDepth(63);
     this.modeArt = this.add.image(bx + 2, by + 2, '__DEFAULT').setOrigin(0, 0).setDepth(63);
     this.modeIcon = this.add.image(bx + 2 + 13, by + 2 + 13, '__DEFAULT').setDepth(64);
     this.add.rectangle(bx + 2, by + 2, 26, 26).setOrigin(0, 0).setStrokeStyle(1, INK).setDepth(65);
@@ -114,8 +114,8 @@ export const lobbyMenuMethods = {
     this.add.image(bx + bw - 7, by + 15, pixelText(this, '>', GOLD, 2, 1)).setDepth(63);
     this.hit(bx - 2, by - 2, bw + 4, bh + 6, () => this.openModes());
     const rx = x + 6, ry = y + 58, rw = w - 12, rh = 24;
-    this.add.rectangle(rx, ry + 3, rw, rh, 0xa88a00).setOrigin(0, 0).setDepth(61);
-    this.ready = this.add.rectangle(rx, ry, rw, rh, 0xffec28).setOrigin(0, 0).setDepth(62);
+    this.add.rectangle(rx, ry + 3, rw, rh, 0x00b4ff).setOrigin(0, 0).setDepth(61);
+    this.ready = this.add.rectangle(rx, ry, rw, rh, 0x00b4ff).setOrigin(0, 0).setDepth(62);
     this.readyLbl = this.label(rx + rw / 2, ry + rh / 2, 'READY', DARK, 4, 0, 0.5, 0.5).setDepth(63);
     this.hit(rx - 2, ry - 2, rw + 4, rh + 6, () => this.readyTap());
   },
@@ -177,14 +177,14 @@ export const lobbyMenuMethods = {
     md.play.forEach((p, i) => o.hits.push({ x: o.x0 + i * (cw + gap), y: o.y, w: cw, h: o.ch, fn: () => { this.playPick(i); if (isNet(this.st.bot)) this.playStart(); } }));      // (ONLINE goes straight on to the HOST / JOIN screen)
     const bx = o.x0 + n * cw + (n - 1) * gap - 158, by = Math.min(H - M - 30, o.by + 20);
     if (md.diffs) DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => { if (!isNet(this.st.bot)) this.playDiff(d); } }));
-    if (md.sky) { DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => this.skySet('skyDiff', d) })); [2, 3, 4].forEach((n, i) => o.hits.push({ x: o.x0 + 54 + i * 32, y: o.by + 19, w: 32, h: 24, fn: () => this.skySet('skyN', n) })); }
+    if (md.sky) { DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => this.skySet('skyDiff', d) })); [8, 6, 10].forEach((n, i) => o.hits.push({ x: o.x0 + 54 + i * 32, y: o.by + 19, w: 32, h: 24, fn: () => this.skySet('skyN', n) })); }
     if (md.maps) { o.hits.push({ x: o.x0 + 25, y: o.by + 21, w: 22, h: 22, fn: () => { if (isNet(this.st.bot)) return; this.setMap(-1); this.lbPlay(); } }); o.hits.push({ x: o.x0 + 123, y: o.by + 21, w: 22, h: 22, fn: () => { if (isNet(this.st.bot)) return; this.setMap(1); this.lbPlay(); } }); }
     this.ovButtonBig(bx, by, 158, 26, '', () => this.playStart()); o.go = { x: bx + 79, y: by + 14 };
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });
     this.lbPlay(); this.sfx.play('color');
   },
   ovButtonBig(x, y, w, h, str, fn) {
-    this.ovRect(x, y + 3, w, h, 0xa88a00, 1, 83); this.ovRect(x, y, w, h, 0xffec28, 1, 84); if (str) this.ovText(x + w / 2, y + h / 2 + 1, str, DARK, 4, 0, 0.5, 0.5);
+    this.ovRect(x, y + 3, w, h, 0x00b4ff, 1, 83); this.ovRect(x, y, w, h, 0x00b4ff, 1, 84); if (str) this.ovText(x + w / 2, y + h / 2 + 1, str, DARK, 4, 0, 0.5, 0.5);
     this.ov.hits.push({ x: x - 2, y: y - 2, w: w + 4, h: h + 8, fn });
   },
   lbPlay() {
@@ -202,14 +202,14 @@ export const lobbyMenuMethods = {
       this.lbText(x0, by + 28, 'NO DRAFT AND NO POINTS', LAV, 1, 0);
     } else if (md.sky) {
       const N = this.st.skyN || 2, D = this.st.skyDiff || 'normal', bots = N > (isTwo(bot) ? 2 : 1); this.lbText(x0, by + 4, 'BOT LEVEL', bots ? GOLD : GREY, 1, 0); DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), bots && d === D, !bots));
-      this.lbText(x0, by + 28, 'FIGHTERS', GOLD, 1, 0); [2, 3, 4].forEach((n, i) => this.lbChip(x0 + 56 + i * 32, by + 23, 28, 16, String(n), n === N));
+      this.lbText(x0, by + 28, 'FIGHTERS', GOLD, 1, 0); [8, 6, 10].forEach((n, i) => this.lbChip(x0 + 56 + i * 32, by + 23, 28, 16, String(n), n === N));
     } else if (net) { /* the host picks the map on the next screen */ } else if (md.maps) {
       const m = MAPS.find((q) => q.id === this.st.stage) || MAPS[0];
       this.lbText(x0, by + 28, 'MAP', GOLD, 1, 0);
-      for (const [ax, ch] of [[x0 + 28, '<'], [x0 + 126, '>']]) { this.ovRect(ax, by + 24, 16, 16, 0x6a58b0, 1, 83, true); this.ovRect(ax, by + 22, 16, 16, 0xcdb9ff, 1, 84, true); this.lbText(ax + 8, by + 31, ch, DARK, 2, 0, 0.5, 0.5); }
-      this.ovRect(x0 + 48, by + 22, 74, 16, 0x3a3566, 1, 84, true); this.lbText(x0 + 85, by + 31, m.name, WHITE, 1, 1, 0.5, 0.5);
+      for (const [ax, ch] of [[x0 + 28, '<'], [x0 + 126, '>']]) { this.ovRect(ax, by + 24, 16, 16, 0x222028, 1, 83, true); this.ovRect(ax, by + 22, 16, 16, 0xffffff, 1, 84, true); this.lbText(ax + 8, by + 31, ch, DARK, 2, 0, 0.5, 0.5); }
+      this.ovRect(x0 + 48, by + 22, 74, 16, 0x222028, 1, 84, true); this.lbText(x0 + 85, by + 31, m.name, WHITE, 1, 1, 0.5, 0.5);
     } else {
-      this.lbText(x0, by + 28, 'MAP', GOLD, 1, 0); this.ovRect(x0 + 28, by + 22, 94, 16, 0x2a2548, 1, 84, true); this.lbText(x0 + 75, by + 31, 'RUINS ONLY', LAV, 1, 0, 0.5, 0.5);
+      this.lbText(x0, by + 28, 'MAP', GOLD, 1, 0); this.ovRect(x0 + 28, by + 22, 94, 16, 0x08060a, 1, 84, true); this.lbText(x0 + 75, by + 31, 'RUINS ONLY', LAV, 1, 0, 0.5, 0.5);
     }
     if (md.best) {
       const b = bestWave(bot);

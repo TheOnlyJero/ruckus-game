@@ -19,13 +19,13 @@ import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings, isNet, isTwo } from '../menu/settings.js';
 import { lobbyMenuMethods, preloadLobbyIcons } from '../menu/lobbyModes.js';
 
-const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], DARK = [24, 14, 52];
-const INK = 0x14121a, PANEL = 0x120a30, T = 24, M = 10;          // T: wall tile size, M: margin
+const WHITE = [244, 246, 250], GOLD = [0, 180, 255], GREY = [170, 176, 196], DARK = [8, 6, 10];
+const INK = 0x08060a, PANEL = 0x08060a, T = 24, M = 10;          // T: wall tile size, M: margin
 const COL_W = 140;                                              // the width of the panels in the left column
 
 /**
- * The lobby, laid out like a battle-game lobby: your fighter in the middle on a glowing pad, the map card on the left, the colour locker
- * on the right, the bot and the big READY button bottom left. The room behind is the white test chamber.
+ * The lobby, laid out like a battle-game lobby: your fighter in the middle, the map card on the left, the colour locker
+ * on the right, the bot and the big READY button bottom left. Black, white and one blue (buildBackdrop).
  * Mouse / touch: tap things. Keyboard: left / right = map, up / down = colour, B = bot, Enter / J / X / Space = READY.
  * It only edits `game.settings` (map, bot) and your saved colour; GameScene reads them when the match starts.
  */
@@ -52,11 +52,7 @@ export class LobbyScene extends Phaser.Scene {
     this.cameras.main.setScroll(0, 0);
 
     const W = this.W = this.scale.width, H = this.H = this.scale.height, gy = H - FLOOR_H;
-    // --- the test room: white tiles, shaded floor, dark line where they meet ---
-    const back = this.add.tileSprite(0, 0, W, gy, 'wall_tile').setOrigin(0, 0).setDepth(-20);
-    back.tilePositionY = ((-gy % T) + T) % T;
-    this.add.tileSprite(0, gy, W, FLOOR_H, 'ground_tile').setOrigin(0, 0).setDepth(-5);
-    this.add.rectangle(0, gy - 2, W, 2, INK).setOrigin(0, 0).setDepth(-4);
+    this.buildBackdrop();
 
     this.buildHeader(); this.buildLocker(); this.buildItemPanel(); this.buildTraitsPanel(); this.buildCustomPanel(); this.buildModePanel(); this.buildHero(); this.buildFighterPick();
     if (was && this.two) this.ed = was.ed;
@@ -67,15 +63,29 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ pieces
+  /** the room behind, in ink and one colour: a dotted chequered paper, slabs of black with a blue edge, and the black floor the fighter stands on */
+  buildBackdrop() {
+    const W = this.W, H = this.H, floor = H - 34, key = 'lobby_ink', BLUE = '#00b4ff', BLACK = '#08060a';
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const tex = this.textures.createCanvas(key, W, H), c = tex.getContext();
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#e4e4ea'; for (let y = 0; y < H; y += 14) for (let x = (y / 14) % 2 * 14; x < W; x += 28) c.fillRect(x, y, 14, 14);
+    c.fillStyle = '#ffffff'; for (let y = 0; y < H; y += 2) for (let x = (y / 2 % 2) * 2; x < W; x += 4) c.fillRect(x, y, 1, 1);
+    const slab = (col, ...p) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.fill(); };
+    slab(BLUE, [0, 0], [W * 0.55, 0], [W * 0.42, 34], [0, 62]); slab(BLACK, [0, 0], [W * 0.52, 0], [W * 0.4, 28], [0, 52]);
+    slab(BLUE, [W, 0], [W, H], [W - 150, H], [W - 118, 0]); slab(BLACK, [W, 0], [W, H], [W - 138, H], [W - 108, 0]);
+    slab(BLUE, [0, floor - 4], [W, floor - 12], [W, floor - 6], [0, floor + 2]); slab(BLACK, [0, floor + 2], [W, floor - 6], [W, H], [0, H]);
+    tex.refresh(); this.add.image(0, 0, key).setOrigin(0, 0).setDepth(-20);
+  }
   label(x, y, str, col = WHITE, scale = 2, shadow = 2, ox = 0, oy = 0) { return this.add.image(x, y, pixelText(this, str, col, scale, shadow)).setOrigin(ox, oy).setDepth(62); }
   panel(x, y, w, h) {
-    this.add.rectangle(x, y, w, h, PANEL, 1).setOrigin(0, 0).setDepth(60);      // (solid: a see-through panel looked washed out on the white room)
-    this.add.rectangle(x, y, 3, h, 0xffe45a).setOrigin(0, 0).setDepth(61);
+    this.add.rectangle(x, y, w, h, PANEL, 1).setOrigin(0, 0).setDepth(60);      // (solid: a see-through panel looks washed out)
+    this.add.rectangle(x, y, 3, h, 0x00b4ff).setOrigin(0, 0).setDepth(61);
   }
   /** a tappable rectangle. fn runs on tap. */
   hit(x, y, w, h, fn) { this.hits.push({ x, y, w, h, fn }); }
   arrow(x, y, ch, fn) {            // a small square button with < or >
-    const objs = [this.add.rectangle(x, y + 2, 16, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61), this.add.rectangle(x, y, 16, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62), this.add.image(x + 8, y + 8, pixelText(this, ch, DARK, 2, 0)).setDepth(63)];
+    const objs = [this.add.rectangle(x, y + 2, 16, 16, 0x222028).setOrigin(0, 0).setDepth(61), this.add.rectangle(x, y, 16, 16, 0xffffff).setOrigin(0, 0).setDepth(62), this.add.image(x + 8, y + 8, pixelText(this, ch, DARK, 2, 0)).setDepth(63)];
     this.hit(x - 3, y - 3, 22, 22, fn); return objs;
   }
 
@@ -83,7 +93,7 @@ export class LobbyScene extends Phaser.Scene {
     this.label(M, 7, 'RUCKUS', GOLD, 3);
     this.label(M + 78, 12, 'LOBBY', GREY, 2, 0);
     const bw = 72, bx = this.W - M - bw, by = 5;                // SETTINGS: the same settings screen as in the pause menu
-    this.add.rectangle(bx, by + 2, bw, 16, 0x6a58b0).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, 16, 0xcdb9ff).setOrigin(0, 0).setDepth(62);
+    this.add.rectangle(bx, by + 2, bw, 16, 0x222028).setOrigin(0, 0).setDepth(61); this.add.rectangle(bx, by, bw, 16, 0xffffff).setOrigin(0, 0).setDepth(62);
     this.label(bx + bw / 2, by + 8, 'SETTINGS', DARK, 2, 0, 0.5, 0.5).setDepth(63);
     this.hit(bx - 3, by - 3, bw + 6, 22, () => { const pm = this.game.pauseMenu; if (pm) pm.openSettings(); });
   }
@@ -110,9 +120,9 @@ export class LobbyScene extends Phaser.Scene {
     this.itemLbl = this.label(x + 9, y + 5, 'ITEM', GOLD);
     const tx = x + Math.round((w - TILE) / 2) + 1, ty = y + 19;
     this.add.rectangle(tx - 2, ty - 2, TILE + 4, TILE + 4, INK).setOrigin(0, 0).setDepth(61);
-    this.add.rectangle(tx, ty, TILE, TILE, 0x3a3566).setOrigin(0, 0).setDepth(62);
-    this.add.rectangle(tx, ty + TILE - 12, TILE, 12, 0x2a2548).setOrigin(0, 0).setDepth(62);                 // a darker floor to the tile
-    this.add.rectangle(tx, ty, TILE, 2, 0x5a52a0).setOrigin(0, 0).setDepth(62);                              // and a light top edge
+    this.add.rectangle(tx, ty, TILE, TILE, 0x222028).setOrigin(0, 0).setDepth(62);
+    this.add.rectangle(tx, ty + TILE - 12, TILE, 12, 0x08060a).setOrigin(0, 0).setDepth(62);                 // a darker floor to the tile
+    this.add.rectangle(tx, ty, TILE, 2, 0x222028).setOrigin(0, 0).setDepth(62);                              // and a light top edge
     this.itemIcon = this.add.image(tx + TILE / 2, ty + TILE / 2 + 1, '__DEFAULT').setDepth(63).setVisible(false);
     this.itemNone = this.label(tx + TILE / 2, ty + TILE / 2, '-', GREY, 3, 0, 0.5, 0.5);
     this.arrow(x + 7, ty + TILE / 2 - 8, '<', () => this.setItem(-1));
@@ -152,7 +162,7 @@ export class LobbyScene extends Phaser.Scene {
   /** a little fist at (x, y) */
   drawFist(g, x, y, col) {
     g.clear(); g.fillStyle(INK, 1); g.fillRect(x - 1, y - 1, 14, 12);
-    g.fillStyle(col, 1); g.fillRect(x, y, 12, 10); g.fillStyle(INK, 0.55); for (const dx of [3, 6, 9]) g.fillRect(x + dx, y, 1, 4);
+    g.fillStyle(col, 1); g.fillRect(x, y, 12, 10); g.fillStyle(INK, 0.55); for (const dx of [8, 6, 10]) g.fillRect(x + dx, y, 1, 4);
     g.fillStyle(0xffffff, 0.5); g.fillRect(x + 1, y + 6, 4, 2);
   }
   /** the picture on an item's tile: the item itself, as it is in the game (its first held frame) at 2x, made once */
@@ -172,44 +182,25 @@ export class LobbyScene extends Phaser.Scene {
     this.arrow(x + w - 21, y + 3, '>', () => this.setChar(1));
     this.charName = this.label(x + w / 2, y + 11, 'STICK', WHITE, 2, 0, 0.5, 0.5);
   }
-  /** the fighters on their glowing pads: one in the middle, or two side by side in 2-player (the locker edits the one with the arrow over it) */
+  /** the fighters on the floor line: one in the middle, or two side by side in 2-player (the locker edits the one with the arrow over it) */
   buildHero() {
-    const W = this.W, H = this.H, py = H - 40, S0 = Math.min(4.4, Math.max(2.4, (H - 100) / 50)), key = this.padTexture();
+    const W = this.W, H = this.H, py = H - 40, S0 = Math.min(4.4, Math.max(2.4, (H - 100) / 50));
     const S = this.S = this.two ? Math.max(2.2, S0 * 0.8) : S0, FRAME = Math.round(S * 80), FEET = Math.round(S * 73.75), feetY = this.heroY = py - 1;
     this.heroes = (this.two ? [Math.round(W / 2) - 66, Math.round(W / 2) + 66] : [Math.round(W / 2)]).map((cx, i) => {
-      const pad = this.add.image(cx, py, key).setDepth(10).setScale(this.two ? 0.8 : 1);
-      this.tweens.add({ targets: pad, alpha: { from: 1, to: 0.82 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       // the fighter: the same rig and animator as in the match, drawn big
       const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size * (ch.wings ? 0.66 : 1), shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] }); if (ch.wings) anim.renderer.wing = { open: 0.8 }; anim.floatIdle = !!ch.float;
       const tk = `lobby_actor${i}`; if (this.textures.exists(tk)) this.textures.remove(tk);
       const tex = this.textures.createCanvas(tk, FRAME, FRAME), actor = this.add.image(cx, feetY - (FEET - FRAME / 2), tk).setDepth(20);
       // name tag above the head
       const tagBase = Math.round(feetY - 47 * S - 26);
-      const tagBg = this.add.rectangle(0, 0, 50, 14, PANEL, 1).setStrokeStyle(1, 0xffe45a);
-      const tagDot = this.add.rectangle(-17, 0, 7, 7, 0xffffff).setStrokeStyle(1, 0x140a30);
-      const tagTxt = this.label(5, 0, `P${i + 1}`, WHITE, 2, 0, 0.5, 0.5), tagArrow = this.add.triangle(0, 12, 0, 0, 10, 0, 5, 5, 0xffe45a);
+      const tagBg = this.add.rectangle(0, 0, 50, 14, PANEL, 1).setStrokeStyle(1, 0x00b4ff);
+      const tagDot = this.add.rectangle(-17, 0, 7, 7, 0xffffff).setStrokeStyle(1, 0x08060a);
+      const tagTxt = this.label(5, 0, `P${i + 1}`, WHITE, 2, 0, 0.5, 0.5), tagArrow = this.add.triangle(0, 12, 0, 0, 10, 0, 5, 5, 0x00b4ff);
       const tag = this.add.container(cx, tagBase, [tagBg, tagDot, tagTxt, tagArrow]).setDepth(31);
       if (this.two) this.hit(cx - 56, py - Math.round(S * 52), 112, Math.round(S * 56), () => this.pick(i));      // tap a fighter to edit that one
-      return { i, cx, anim, tex, actor, tag, tagDot, tagArrow, tagBase, pad, FRAME };
+      return { i, cx, anim, tex, actor, tag, tagDot, tagArrow, tagBase, FRAME };
     });
     this.drawActor(0);
-  }
-
-  padTexture() {
-    const key = 'lobby_pad';
-    if (this.textures.exists(key)) return key;
-    const rx = 60, ry = 11, w = rx * 2 + 8, h = ry * 2 + 12, tex = this.textures.createCanvas(key, w, h), c = tex.getContext(), cx = w / 2, cy = ry + 4, TH = 5;
-    const d = (x, y, oy) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy - oy) / ry) ** 2;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const top = d(x, y, 0), under = d(x, y, -TH);
-      let col = null;
-      if (top <= 0.8) col = y < cy - 3 ? 'rgb(240,246,255)' : 'rgb(222,232,246)';
-      else if (top <= 1) col = 'rgb(96,222,255)';
-      else if (under <= 1 && y > cy) col = under > 0.85 ? 'rgb(40,56,96)' : 'rgb(66,88,132)';
-      else if (top <= 1.22) col = 'rgba(120,230,255,0.4)';
-      if (col) { c.fillStyle = col; c.fillRect(x, y, 1, 1); }
-    }
-    tex.refresh(); return key;
   }
 
   // ------------------------------------------------------------------ state
@@ -239,7 +230,7 @@ export class LobbyScene extends Phaser.Scene {
     this.traitLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} TRAITS` : 'TRAITS', GOLD, 2, 2));
     { const ac = traitCategory('arcColor'), opt = ac.options.find((o) => o.id === tr.arcColor) || ac.options[0], g = this.customGlyph, hat = this.hats[this.ed];
       g.clear(); g.fillStyle(INK, 1); g.fillRect(this.cgx - 1, this.cgy - 1, 13, 10); g.fillStyle(hex(opt.col), 1); g.fillRect(this.cgx, this.cgy, 11, 8); g.fillStyle(0xffffff, 0.5); g.fillRect(this.cgx + 2, this.cgy + 2, 3, 2);
-      g.fillStyle(INK, 1); g.fillRect(this.cHatX - 1, this.cgy - 1, 13, 10); g.fillStyle(hat ? hex(RARITY_COLOR[hat.rarity]) : 0x3a3566, 1); g.fillRect(this.cHatX, this.cgy, 11, 8); g.fillStyle(INK, 1); g.fillRect(this.cHatX + 2, this.cgy + 4, 7, 2); g.fillRect(this.cHatX + 3, this.cgy + 1, 5, 3);
+      g.fillStyle(INK, 1); g.fillRect(this.cHatX - 1, this.cgy - 1, 13, 10); g.fillStyle(hat ? hex(RARITY_COLOR[hat.rarity]) : 0x222028, 1); g.fillRect(this.cHatX, this.cgy, 11, 8); g.fillStyle(INK, 1); g.fillRect(this.cHatX + 2, this.cgy + 4, 7, 2); g.fillRect(this.cHatX + 3, this.cgy + 1, 5, 3);
       this.customName.setTexture(pixelText(this, opt.name, tr.arcColor && tr.arcColor !== 'auto' ? opt.col : WHITE, 1, 0));
       this.hatShort.setTexture(pixelText(this, hat ? hat.name.split(' ')[0].slice(0, 6) : 'NONE', hat ? RARITY_COLOR[hat.rarity] : WHITE, 1, 0)); this.hatShort.x = this.cHatX + 15; }
     for (const [cat, nameImg, glyph, gx, draw] of [['shield', this.traitName, this.traitGlyph, this.gx, this.drawShield], ['style', this.styleName, this.styleGlyph, this.sgx, this.drawFist]]) {
@@ -293,16 +284,16 @@ export class LobbyScene extends Phaser.Scene {
   ovAdd(o, depth, dyn = false) { o.setDepth(depth); (dyn ? this.ov.dyn : this.ov.objs).push(o); return o; }
   ovRect(x, y, w, h, col, a = 1, depth = 82, dyn = false) { return this.ovAdd(this.add.rectangle(x, y, w, h, col, a).setOrigin(0, 0), depth, dyn); }
   ovText(x, y, str, col = WHITE, scale = 1, shadow = 0, ox = 0, oy = 0, dyn = false) { return this.ovAdd(this.add.image(x, y, pixelText(this, safeText(str), col, scale, shadow)).setOrigin(ox, oy), 85, dyn); }
-  ovPanel(x, y, w, h) { this.ovRect(x, y, w, h, PANEL, 1, 82); this.ovRect(x, y, 3, h, 0xffe45a, 1, 83); }
+  ovPanel(x, y, w, h) { this.ovRect(x, y, w, h, PANEL, 1, 82); this.ovRect(x, y, 3, h, 0x00b4ff, 1, 83); }
   ovButton(x, y, w, h, str, fn) {
-    this.ovRect(x, y + 2, w, h, 0x6a58b0, 1, 82); this.ovRect(x, y, w, h, 0xcdb9ff, 1, 83); this.ovText(x + w / 2, y + h / 2 + 1, str, DARK, 2, 0, 0.5, 0.5);
+    this.ovRect(x, y + 2, w, h, 0x222028, 1, 82); this.ovRect(x, y, w, h, 0xffffff, 1, 83); this.ovText(x + w / 2, y + h / 2 + 1, str, DARK, 2, 0, 0.5, 0.5);
     this.ov.hits.push({ x: x - 3, y: y - 3, w: w + 6, h: h + 8, fn });
   }
 
   /** the whole list: a big picture and the quick description of the item you are on (left), every item as a tile (right) */
   buildItemList() {
     const W = this.W, H = this.H, o = this.ov, py = 30, ph = H - py - M;
-    this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
+    this.ovRect(0, 0, W, H, 0x08060a, 1, 80);
     this.ovText(M, 7, this.two ? `P${this.ed + 1} ITEMS` : 'ITEMS', GOLD, 3, 2);
     this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
     // left: the detail card
@@ -316,8 +307,8 @@ export class LobbyScene extends Phaser.Scene {
     o.cols = cols; o.tiles = [];
     for (let i = 0; i < n; i++) {
       const tx = gx + (i % cols) * (tile + gap), ty = py + 24 + Math.floor(i / cols) * (tile + gap + 14), item = i === 0 ? null : ITEMS[i - 1];
-      this.ovRect(tx - 2, ty - 2, tile + 4, tile + 4, INK, 1, 82); this.ovRect(tx, ty, tile, tile, 0x3a3566, 1, 83);
-      this.ovRect(tx, ty + tile - 12, tile, 12, 0x2a2548, 1, 83); this.ovRect(tx, ty, tile, 2, 0x5a52a0, 1, 83);
+      this.ovRect(tx - 2, ty - 2, tile + 4, tile + 4, INK, 1, 82); this.ovRect(tx, ty, tile, tile, 0x222028, 1, 83);
+      this.ovRect(tx, ty + tile - 12, tile, 12, 0x08060a, 1, 83); this.ovRect(tx, ty, tile, 2, 0x222028, 1, 83);
       if (item) { const v = item.frames[0], Z = v.h * 2 > tile - 8 ? 1 : 2, im = this.ovAdd(this.add.image(tx + tile / 2, ty + tile / 2 + 1, this.itemIconFor(item)), 84); im.setScale(Math.min(1, (tile - 8) / (v.h * Z), (tile - 8) / (v.w * Z))); }
       else this.ovText(tx + tile / 2, ty + tile / 2, '-', GREY, 3, 0, 0.5, 0.5);
       let nm = item ? item.name : 'NONE'; if (nm.length * 4 - 1 > tile + gap) nm = nm.split(' ')[0];       // too wide for its tile: the first word
@@ -342,8 +333,8 @@ export class LobbyScene extends Phaser.Scene {
     const top = o.py + 6 + 5 * sc + 8, SH = Math.max(40, Math.min(112, o.py + o.ph - 8 - textH - 6 - top));
     // the picture on a little stage, like the item tile in the lobby
     const sx = x + 8, sw = DW - 16;
-    this.ovRect(sx - 2, top - 2, sw + 4, SH + 4, INK, 1, 83, true); this.ovRect(sx, top, sw, SH, 0x3a3566, 1, 84, true);
-    this.ovRect(sx, top + SH - 14, sw, 14, 0x2a2548, 1, 84, true); this.ovRect(sx, top, sw, 2, 0x5a52a0, 1, 84, true);
+    this.ovRect(sx - 2, top - 2, sw + 4, SH + 4, INK, 1, 83, true); this.ovRect(sx, top, sw, SH, 0x222028, 1, 84, true);
+    this.ovRect(sx, top + SH - 14, sw, 14, 0x08060a, 1, 84, true); this.ovRect(sx, top, sw, 2, 0x222028, 1, 84, true);
     if (item) {
       const v = item.frames[0], Z = Math.max(1, Math.min(5, Math.floor((SH - 14) / v.h), Math.floor((sw - 16) / v.w)));
       this.ovAdd(this.add.image(sx + sw / 2, top + SH / 2 - 2, this.bigIcon(item, Z)), 85, true);
@@ -381,7 +372,7 @@ export class LobbyScene extends Phaser.Scene {
   }
   buildTraitScreen() {
     const W = this.W, H = this.H, o = this.ov, py = 30, ph = H - py - M;
-    this.ovRect(0, 0, W, H, 0x0a0618, 1, 80);
+    this.ovRect(0, 0, W, H, 0x08060a, 1, 80);
     this.ovText(M, 7, (this.two ? `P${this.ed + 1} ` : '') + (o.group === 'custom' ? 'CUSTOM' : 'TRAITS'), GOLD, 3, 2);
     this.ovButton(W - M - 60, 6, 60, 18, 'BACK', () => this.closeItems());
     o.py = py; o.ph = ph; o.LW = 100;
@@ -392,7 +383,7 @@ export class LobbyScene extends Phaser.Scene {
     if (o.group === 'custom') {      // the PREVIEW box (top right of the options): your slash or your hat, on your fighter close up; tap it to see just the slash / hat
       const PW = o.PW = Math.min(Math.round(o.rw * 0.38), 124), PH = o.PH = Math.min(Math.round(PW * 0.95), o.ph - 34);
       o.pv = { x: o.rx + o.rw - PW - 9, y: o.py + 22, w: PW, h: PH, mode: 0, t: 0, acc: 0, key: '' };
-      this.ovRect(o.pv.x - 2, o.pv.y - 2, PW + 4, PH + 4, 0xffffff, 1, 83); this.ovRect(o.pv.x, o.pv.y, PW, PH, 0x57508f, 1, 84); this.ovRect(o.pv.x, o.pv.y + Math.round(PH * 0.88), PW, PH - Math.round(PH * 0.88), 0x403a73, 1, 85);      // (a lighter backdrop with a floor strip, so the dark fighter reads)
+      this.ovRect(o.pv.x - 2, o.pv.y - 2, PW + 4, PH + 4, 0xffffff, 1, 83); this.ovRect(o.pv.x, o.pv.y, PW, PH, 0x222028, 1, 84); this.ovRect(o.pv.x, o.pv.y + Math.round(PH * 0.88), PW, PH - Math.round(PH * 0.88), 0x222028, 1, 85);      // (a lighter backdrop with a floor strip, so the dark fighter reads)
       if (this.textures.exists('cust_pv')) this.textures.remove('cust_pv');
       o.pv.tex = this.textures.createCanvas('cust_pv', PW, PH); o.pv.img = this.ovAdd(this.add.image(o.pv.x, o.pv.y, 'cust_pv').setOrigin(0, 0), 86);
       const mg = this.make.graphics({ add: false }); mg.fillStyle(0xffffff).fillRect(o.pv.x, o.pv.y, PW, PH); o.pv.mask = mg.createGeometryMask(); o.pv.mg = mg;
@@ -407,7 +398,7 @@ export class LobbyScene extends Phaser.Scene {
     const cats = o.cats, cur = cats[o.cat];
     cats.forEach((c, i) => {      // the category buttons: the chosen one is lit, each shows what you have in it
       const y = o.py + 22 + i * 30, on = i === o.cat, opt = c.options.find((q) => q.id === this.slotVal(c.id));
-      this.ovRect(M + 6, y, o.LW - 12, 26, on ? 0x5a52a0 : 0x2a2548, 1, 83, true); if (on) this.ovRect(M + 6, y, 3, 26, 0xffe45a, 1, 84, true);
+      this.ovRect(M + 6, y, o.LW - 12, 26, on ? 0x222028 : 0x08060a, 1, 83, true); if (on) this.ovRect(M + 6, y, 3, 26, 0x00b4ff, 1, 84, true);
       this.ovText(M + 14, y + 4, c.name, WHITE, 2, 0, 0, 0, true); this.ovText(M + 14, y + 17, opt ? opt.name : '', on ? (opt ? opt.col : WHITE) : GREY, 1, 0, 0, 0, true);
     });
     const x = o.rx + 9, innerW = o.rw - 18 - (o.PW ? o.PW + 6 : 0), n = cur.options.length, cols = n > 3 ? (n > 6 ? 3 : 2) : 1, gap = 5, cw = Math.floor((innerW - gap * (cols - 1)) / cols), maxC = Math.floor((cw - 14) / 4);
@@ -415,7 +406,7 @@ export class LobbyScene extends Phaser.Scene {
     const top = o.py + 24, room = o.py + o.ph - 6 - top, rows = Math.ceil(n / cols), ch = Math.floor((room - gap * (rows - 1)) / rows);
     cur.options.forEach((op, i) => {      // the options as cards (two columns when there are many)
       const on = this.slotVal(cur.id) === op.id, lines = wrapText(op.text, maxC), tips = op.tips || [], cx = x + (i % cols) * (cw + gap), y = top + Math.floor(i / cols) * (ch + gap), col = op.col || WHITE;
-      this.ovRect(cx - 2, y - 2, cw + 4, ch + 4, on ? 0xffffff : INK, 1, 83, true); this.ovRect(cx, y, cw, ch, on ? 0x4a4488 : 0x3a3566, 1, 84, true); this.ovRect(cx, y, 3, ch, (col[0] << 16) | (col[1] << 8) | col[2], 1, 85, true);
+      this.ovRect(cx - 2, y - 2, cw + 4, ch + 4, on ? 0xffffff : INK, 1, 83, true); this.ovRect(cx, y, cw, ch, on ? 0x222028 : 0x222028, 1, 84, true); this.ovRect(cx, y, 3, ch, (col[0] << 16) | (col[1] << 8) | col[2], 1, 85, true);
       this.ovText(cx + 8, y + 4, op.name, on ? col : WHITE, op.name.length * 12 > cw - 14 ? 1 : 2, 0, 0, 0, true);
       if (on) this.ovText(cx + cw - 6, y + 6, 'EQUIPPED', GOLD, 1, 0, 1, 0, true);
       let ty = y + 18; for (const l of lines) { this.ovText(cx + 8, ty, l, WHITE, 1, 0, 0, 0, true); ty += 8; }
@@ -424,7 +415,7 @@ export class LobbyScene extends Phaser.Scene {
     });
   }
   /** the HAT slot of the custom screen: the same hats as the colour panel's < > (NONE first), shown as cards */
-  hatCategory() { return { id: 'hat', name: 'HAT', blurb: 'WHAT YOU WEAR ON YOUR HEAD.', options: [{ id: 'none', name: 'NONE', col: [205, 185, 255], text: '' }, ...HATS.map((h) => ({ id: h.id, name: h.name, col: RARITY_COLOR[h.rarity], text: '' }))] }; }
+  hatCategory() { return { id: 'hat', name: 'HAT', blurb: 'WHAT YOU WEAR ON YOUR HEAD.', options: [{ id: 'none', name: 'NONE', col: [255, 255, 255], text: '' }, ...HATS.map((h) => ({ id: h.id, name: h.name, col: RARITY_COLOR[h.rarity], text: '' }))] }; }
   /** what a slot of the traits / custom screens holds now (the hat lives apart from the traits) */
   slotVal(id) { if (id === 'hat') { const h = this.hats[this.ed]; return h ? h.id : 'none'; } return this.traits[this.ed][id]; }
   equipTrait(cat, id) {
