@@ -89,6 +89,7 @@ export class NetSession {
       wrap(scene.afx, 'play', (n, x, y, o = {}) => ['afx', n, r1(x), r1(y), { rot: o.rot, flipX: o.flipX, flipY: o.flipY, depth: o.depth }]);
     }
     wrap(scene, 'shatterFx', (x, y) => ['shatterFx', x, y]);
+    wrap(scene, 'doodle', (i, m, x, y, d, p) => ['doodle', i, m, x, y, d, p]);
   }
   /** the snapshot: both fighters and the state of the match */
   hostTick(scene) {
@@ -150,6 +151,7 @@ export class NetSession {
     else if (k === 'stars') { if (scene.horde) scene.horde.clearStars(); }
     else if (k === 'afx') scene.afx.play(...a);
     else if (k === 'shatterFx') scene.shatterFx(...a);
+    else if (k === 'doodle') scene.doodle(...a);
   }
 
   /** leave the match: close the connection, go back to the normal full-screen arena */

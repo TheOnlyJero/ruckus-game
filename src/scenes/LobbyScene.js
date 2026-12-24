@@ -221,6 +221,7 @@ export class LobbyScene extends Phaser.Scene {
       h.tagArrow.setVisible(on || !this.two); h.tag.setAlpha(on || !this.two ? 1 : 0.55); h.actor.setAlpha(on || !this.two ? 1 : 0.7);
     }
     if (this.charName) this.charName.setTexture(pixelText(this, CHARACTERS[this.chars[this.ed]].name, WHITE, 2, 0));
+    if (this.tipO) { const tip = CHARACTERS[this.chars[this.ed]].tip; this.tipO.forEach((o, i) => { o.setVisible(!!tip); if (tip && i) o.setTexture(pixelText(this, tip[i - 1], WHITE, 1, 0)); }); }
     const sx = this.swatches[this.skins[this.ed]], sk = SKINS[this.skins[this.ed]], hat = this.hats[this.ed];
     this.ring.setPosition(sx.sx - 2, sx.sy - 2);
     this.skinName.setTexture(pixelText(this, sk.name, WHITE, 2, 0));

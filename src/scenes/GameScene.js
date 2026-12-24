@@ -626,6 +626,8 @@ export class GameScene extends Phaser.Scene {
     }
   }
   parryPop(x, y) { this.popText(x, y, 'PARRY!', [120, 240, 255]); }
+  /** CRAYON's drawing comes alive (src/wild/wax.js) */
+  doodle(i, m, x, y, dir, p) { const f = this.bodies[i]; if (f && f.wax) f.wax.add(m, x, y, dir, p); }
   /** a word that pops up over a fighter and fades (PARRY!, COUNTER!, GRAB!) */
   popText(x, y, str, col) {
     const t = this.add.image(Math.round(x), Math.round(y), pixelText(this, str, col, 2, 2)).setDepth(90).setScale(0.6);

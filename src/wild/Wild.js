@@ -14,6 +14,7 @@ import { STAGE_EVENTS, startEvent } from './events.js';
 import { MUTATORS, GAMES } from './rules.js';
 import { QUIRKS, makeJunk } from './junk.js';
 import { power, powerHit } from './powers.js';
+import { Wax } from './wax.js';
 import { Music } from './music.js';
 import { Doodler } from './boss.js';
 import { award, count, drawPet, petSeed, rivalLine, rivalResult, say } from './meta.js';
@@ -68,6 +69,10 @@ export class Wild {
   aim(me, foe) { return this.game && this.game.aim ? this.game.aim(me, foe) || foe : foe; }
   /** keeps a bot off the holes of a made-up world, and takes it up to a platform when it wants to climb */
   steer(b, me, foe) {
+    if (me.wax && !me.dead && me.stun <= 0 && foe && !foe.climb) {      // CRAYON: jump over them to draw round them
+      const on = me.body.blocked.down || me.body.touching.down, dx = foe.x - me.x, dy = Math.abs(foe.y - me.y); if (on) me.leap = 0; if (on && me.wax.left >= 1 && !me.move && dy < 24 && Math.abs(dx) > 26 && Math.abs(dx) < 70 && Math.random() < 0.03) { me.leap = Math.sign(dx); b._jump = true; b.jumpUntil = b.t + 0.4; }
+      if (me.leap) { b.moveX = me.leap; b._hit = false; b.guardHeld = false; b.jumpHeld = b.t < b.jumpUntil; }
+    }
     const s = this.s, W = s.wildWorld; if (!W || me.dead || me.stun > 0) return; const g = me.body.blocked.down || me.body.touching.down, bot = me.body.bottom, d = Math.sign(b.moveX) || me.facing, A = s.arena;
     if (foe && foe.climb && g) { if (Math.abs(foe.x - me.x) < 34 && !(b.t < b.jumpUntil)) { b._jump = true; b.jumpUntil = b.t + 0.35; } b._hit = false; b.moveX = Math.sign(foe.x - me.x) * (Math.abs(foe.x - me.x) > 8 ? 1 : 0.1); }
     if (W.g.shape === 'flat') return; const fl = s.floorAt(me.x + d * 22, bot - 4);
@@ -103,6 +108,7 @@ export class Wild {
     const live = s.fighters.filter((f) => !f.dead), mid = live.length ? live.reduce((n, f) => n + f.x, 0) / live.length : s.arena.w / 2; if (s.wildWorld) s.wildWorld.update(go ? dt : 0, mid - s.arena.w / 2);
     this.fight.update(rdt, dt); this.alive.update(rdt, dt); this.petTick(dt); if (this.replay) this.replay.record(rdt); if (this.boss) this.boss.update(dt);
     for (const f of s.bodies) { if (f.dead || f.puppet) continue; f.lastPc = f.percent; const r = f.animator && f.animator.renderer; if (r) { const v = f.body.velocity.x * f.facing; r.sway = (r.sway || 0) * (1 - Math.min(1, rdt * 9)) + (-Math.max(-300, Math.min(300, v)) * 0.0011 + Math.max(-1, Math.min(1, f.body.velocity.y / 700)) * 0.16) * Math.min(1, rdt * 9); } }
+    if (dt > 0) for (const f of s.bodies) if (f.character && f.character.id === 'crayon' && f.animator) { if (!f.wax || f.wax.s !== s) f.wax = new Wax(s, f); f.wax.step(dt, !s.guest); }      // (CRAYON draws: on both sides of the net)
     if (!s.guest && dt > 0) {
       const G = this.lowG || this.baseG; if (G !== this.grav) this.grav = G; if (!s.skyforge && (G !== 1 || this.wasG)) { this.wasG = G !== 1; for (const f of s.bodies) if (!f.puppet && f.body) f.body.setGravityY(PLAYER.gravity * G); }
       for (const f of s.bodies) if (!f.dead) { power(this, f, dt); if (go) for (const q of this.muts) if (MUTATORS[q].step) MUTATORS[q].step(this, f, dt); } if (go) for (const q of this.muts) if (MUTATORS[q].tick) MUTATORS[q].tick(this, dt); if (this.game && go) this.game.update(dt); if (s.horde) this.horde(dt);

@@ -11,6 +11,7 @@ Everything in `src/wild/`. `Wild.js` is the director: GameScene asks it every fr
 | `events.js` | colossus, worm, evil twin, screen flip, volcano, meteors, lightning, stampede |
 | `rules.js` | strange rules per match, party games |
 | `junk.js`, `toys.js`, `powers.js` | made-up weapons; jar, button, vending machine, chalk (net kind 9); Horde perks |
+| `wax.js` | CRAYON's power: a jump leaves a wax line, landing closes the shape, whoever is inside gets coloured in and it comes alive. Tall = rocket, round = bomb, wide = car (`close()`). Two drawings of wax, it grows back. No button, no item slot |
 | `boss.js` | THE DOODLER |
 | `meta.js`, `lobby.js`, `music.js` | rival, trophies, pet, announcer, lobby, made-up music |
 
@@ -22,6 +23,9 @@ Everything in `src/wild/`. `Wild.js` is the director: GameScene asks it every fr
 - **Objects, pets, critters: start from a real picture, then bring it into OUR look.** Our look = `assets/enemies/*.png` and the first items (bomb, molotov, boomerang, yo-yo): 1 pixel black outline (items: very dark purple), one shared dusty palette, light from the top left, real shapes. **Items are SIMPLE: 2 or 3 flat tones per part, about 6 to 10 colours in all, one glint.** NOT: pastel, blush, big cute eyes, brown outlines, long gradients, speckles or many colours (the owner turned all of these down).
 - `tools/content/house.py` has that look as code (palette ramps, outline, shrink, shade). `tools/content/import_cc0.py <folder>` runs everything: small sprites from the CC0 packs, big pictures through `make_big.js`, baby pets out of our own enemy sheets. It writes `cc0art.js`, `petart.js` and the rows of 7 items.
 - The rubber chicken is our own drawing (`tools/content/reference/chicken.png`). The rest comes from the sources in the credits of `README.md`.
+
+## Fighter powers
+A fighter's power never uses the item slot (the owner asked for this). Two short lines `tip: ['...', '...']` in the character file show it in the lobby.
 
 ## Not built yet
 Story mode, a lobby you can walk in, fused weapons, islands that fight each other, emotes, K.O. effect slots.

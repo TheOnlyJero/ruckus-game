@@ -3,6 +3,7 @@
 export default {
   id: 'frogking',
   name: 'TINY KING',
+  tip: ['LAND ON HEADS', 'TO SQUISH AND BOUNCE'],      // his power in two short lines (the lobby shows it)
   stats: { speed: 0.98, jump: 1.22, weight: 1.02, power: 0.96 },
   shape: { fx: 'frogking' },
 };

@@ -25,10 +25,10 @@ const torso = (J) => { let ux = J.shoulder[0] - J.hip[0], uy = J.shoulder[1] - J
 const STEEL = [214, 222, 236], GOLD = [255, 204, 60];
 const FX = {
   /** CRAYON: a thick wax body with a paper sleeve, and a pointed tip for a head */
-  crayon(b, J, C) {
-    const t = torso(J), n = C.near, f = mixc(C.near, W, 0.3), g = mixc(C.near, W, 0.14), hd = J.head, s = J.shoulder, ux = hd[0] - s[0], uy = hd[1] - s[1], q = Math.hypot(ux, uy) || 1, vx = ux / q, vy = uy / q, P = (a, w) => [s[0] + vx * a - vy * w, s[1] + vy * a + vx * w];
-    b.poly([t.at(-0.1, -4), t.at(1, -4.3), P(4, -4.3), P(4, 4.3), t.at(1, 4.3), t.at(-0.1, 4)], n); b.poly([P(3.6, -4.3), P(6, -3.6), P(13.6, -1.1), P(14.4, 0), P(13.6, 1.1), P(6, 3.6), P(3.6, 4.3)], n);
-    b.poly([t.at(0.12, -4.2), t.at(0.84, -4.3), t.at(0.84, 4.3), t.at(0.12, 4.2)], f); for (const a of [0.24, 0.72]) b.line(t.at(a, -3.7), t.at(a, 3.7), 1, n); b.poly([P(12, -1.7), P(14.4, 0), P(12, 1.7)], g); const a = J.arms[0]; b.line(a.root, a.elbow, 3.4, n); b.line(a.elbow, a.hand, 3.4, n);
+  crayon(b, J, C, r) {
+    const t = torso(J), n = C.near, f = mixc(C.near, W, 0.3), g = mixc(C.near, W, 0.14), hd = J.head, s = J.shoulder, ux = hd[0] - s[0], uy = hd[1] - s[1], q = Math.hypot(ux, uy) || 1, vx = ux / q, vy = uy / q, P = (a, w) => [s[0] + vx * a - vy * w, s[1] + vy * a + vx * w], T = 9.4 + 5 * (r.wax ?? 1), bl = 1.1 + 1.7 * (1 - (r.wax ?? 1));      // (his tip wears down as he draws: wax.js)
+    b.poly([t.at(-0.1, -4), t.at(1, -4.3), P(4, -4.3), P(4, 4.3), t.at(1, 4.3), t.at(-0.1, 4)], n); b.poly([P(3.6, -4.3), P(6, -3.6), P(T - 0.8, -bl), P(T, 0), P(T - 0.8, bl), P(6, 3.6), P(3.6, 4.3)], n);
+    b.poly([t.at(0.12, -4.2), t.at(0.84, -4.3), t.at(0.84, 4.3), t.at(0.12, 4.2)], f); for (const a of [0.24, 0.72]) b.line(t.at(a, -3.7), t.at(a, 3.7), 1, n); b.poly([P(T - 2.4, -bl - 0.6), P(T, 0), P(T - 2.4, bl + 0.6)], g); const a = J.arms[0]; b.line(a.root, a.elbow, 3.4, n); b.line(a.elbow, a.hand, 3.4, n);
   },
   /** GLITCH: the plain stickman, torn sideways, with a red and a blue edge */
   glitch(b, J, C, r) {

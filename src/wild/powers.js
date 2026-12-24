@@ -1,10 +1,9 @@
 /** What the made-up fighters can do beyond their moves. Host only; called every step for every body, and on hits. */
 import { UNITS } from '../config.js';
-import { makeJunk } from './junk.js';
+import { waxHit } from './wax.js';
 
 export function power(w, f, dt) {
   const s = w.s, id = f.character.id; if (f.dead || f.puppet) return;
-  if (id === 'crayon') { if (f.doodle && f.itemReady && !f.move && !s.netSession) { f.doodle = false; f.item = makeJunk(); s.match.refreshItem(f); s.popText(f.x, f.y - 38, f.item.name.split(' ').slice(0, 2).join(' '), [255, 255, 255]); s.spark(Math.round(f.x), Math.round(f.y), [f.colors.near, f.colors.far, [255, 255, 255]], 14); } if (f.move && f.move.special) f.doodle = true; }
   if (id === 'glitch') {      // a trail of where he was; the lag itself is in struck()
     const q = f.lag || (f.lag = []); q.push([f.x, f.y]); if (q.length > 42) q.shift(); f.lagCd = Math.max(0, (f.lagCd || 0) - dt); if (f.lagT > 0 && (f.lagT -= dt) <= 0 && !f.dead) { const [x, y] = f.lagTo; s.spark(Math.round(f.x), Math.round(f.y), [[255, 40, 90], [40, 230, 255], [255, 255, 255]], 16); f.body.reset(x, y); f.setPosition(x, y); f.stun = 0; f.invuln = Math.max(f.invuln, 0.35); s.popText(x, y - 38, 'LAG', [40, 230, 255]); s.sfx.play('critPop', { x, rate: 0.6 }); }
   }
@@ -14,5 +13,6 @@ export function power(w, f, dt) {
 /** v was hit by o */
 export function powerHit(w, v, o, hit) {
   const s = w.s; if (v.character && v.character.id === 'glitch' && !(v.lagCd > 0) && v.lag && v.lag.length > 30 && hit.dmg > 3) { v.lagCd = 6; v.lagT = 0.28; v.lagTo = v.lag[0]; }
+  if (o && o.wax && hit.melee) waxHit(o);
   if (o && o.character && o.character.id === 'fridge' && v.setVelocityX && hit.melee) { v.iceT = Math.max(v.iceT || 0, 1.6); s.spark(Math.round(v.x), Math.round(v.y), [[190, 236, 255], [255, 255, 255]], 6); }
 }
