@@ -2,6 +2,7 @@ import { vfx } from '../fx/Effects.js';
 import { Loading } from '../menu/Loading.js';
 import { CHARACTER, STOCKS, UNITS } from '../config.js';
 import { setupLayers } from '../camera/layers.js';
+import { drawImpact, hasImpactStyle, IMPACT_MS } from '../fx/impactStyles.js';
 import { LevelCamera, floorOnScreen } from '../camera/LevelCamera.js';
 import { Offscreen } from '../ui/Offscreen.js';
 import { Gates, GATE, worldSize } from '../levels/bigLevel.js';
@@ -320,11 +321,12 @@ export class GameScene extends Phaser.Scene {
    * It is drawn on the HUD layer, in SCREEN pixels (under the numbers), so it always covers the whole screen, however far the camera has zoomed out or moved.
    * Respects the FLASHES setting: off = none, low = shorter, no white (inverted) frames.
    */
-  impactFrame(x, y, dir = 1, kind = 'heavy') {
+  impactFrame(x, y, dir = 1, kind = 'heavy', who = null) {      // who = { s: style id, a: attacker's seat, v: victim's seat, n: damage %, c: combo }
     if (this.big && !this.camera.sees(x, null, 40)) return;                       // (somewhere else on the big level)
     if (kind === true) kind = 'final'; else if (!kind) kind = 'heavy';
     const lv = strength(prefs.flash); if (lv === 0) return;
     if (this.impactOn) { if (kind !== 'final') return; this.impactKill(); }       // the final K.O. always wins over a hit frame that is still showing
+    if (who && hasImpactStyle(who.s)) { this.styledImpact(x, y, dir, kind, who, lv); return; }
     const K = IMPACT_KINDS[kind] || IMPACT_KINDS.heavy;
     let stages = K.stages; if (lv < 1) stages = stages.filter((s) => s.bg !== 0xffffff).map((s) => ({ ...s, ms: s.ms * 0.7 }));
     if (!stages.length) stages = IMPACT_KINDS.heavy.stages;
@@ -353,6 +355,35 @@ export class GameScene extends Phaser.Scene {
     };
     const total = stages.reduce((n, s) => n + s.ms, 0); this.hitStop(total / 1000);
     let i = 0; const next = () => { clear(); if (i >= stages.length) { this.impactOn = false; return; } const S = stages[i++]; draw(S); timer = setTimeout(next, S.ms); };
+    next();
+  }
+  /** who an impact frame is about: the style is the one the attacker picked */
+  impactWho(att, vic) {
+    const seat = (b) => this.fighters.findIndex((f) => f === b || (f.twins && f.twins.b === b));      // (either of the TWINS counts as his player)
+    return { s: (att && att.traits && att.traits.impact) || 'classic', a: seat(att), v: seat(vic), n: Math.round((vic && vic.percent) || 0), c: (att && att.combo && att.combo.count) || 0 };
+  }
+  /** the picked impact frame (src/fx/impactStyles.js), painted over the whole screen and redrawn every few milliseconds */
+  styledImpact(x, y, dir, kind, who, lv) {
+    const W = this.scale.width, H = this.scale.height, Q = this.camera.rect, Z = this.camera.z, key = 'impact_fx';
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const tex = this.textures.createCanvas(key, W, H), ctx = tex.getContext(), img = this.add.image(0, 0, key).setOrigin(0, 0).setDepth(45);
+    img.cameraFilter = this.cameras.main.id;
+    const pic = (f) => (f && this.textures.exists(f.texKey) ? { img: this.textures.get(f.texKey).getSourceImage(), flip: f.flipX } : null);
+    const att = this.fighters[who.a], vic = this.fighters[who.v];
+    const real = this.fighters.filter((f) => !f.dead && f.visible).map((f) => ({ ...pic(f), x: (f.x - Q.x) * Z, y: (f.y - Q.y) * Z, s: Z }));
+    const snap = (p) => { if (!p) return null; const t = document.createElement('canvas'); t.width = p.img.width; t.height = p.img.height; t.getContext('2d').drawImage(p.img, 0, 0); return { ...p, img: t }; };
+    const o = {
+      style: who.s, kind, W, H, dir, n: who.n, combo: who.c, dim: lv < 1, x: Math.max(20, Math.min(W - 20, (x - Q.x) * Z)), y: Math.max(20, Math.min(H - 20, (y - Q.y) * Z)),
+      att: snap(pic(att)), vic: snap(pic(vic)), real: real.map((p) => ({ ...p, ...snap(p) })),
+      text: (str, rgb, k) => this.textures.get(pixelText(this, str, rgb, k, 0)).getSourceImage(),
+    };
+    const total = IMPACT_MS[kind] * (lv < 1 ? 0.7 : 1), STEP = 70; let t = 0, timer = 0, seed = Math.floor(Math.random() * 1e6);
+    const clear = () => { clearTimeout(timer); img.destroy(); this.impactOn = false; };
+    this.impactOn = true; this.impactKill = clear; this.hitStop(total / 1000);
+    const next = () => {
+      if (t >= total || !img.scene) { clear(); return; }
+      drawImpact(ctx, { ...o, k: t / total, seed: seed += 97 }); tex.refresh(); t += STEP; timer = setTimeout(next, Math.min(STEP, total));
+    };
     next();
   }
   /** an invisible collision box (solid) */
@@ -523,7 +554,7 @@ export class GameScene extends Phaser.Scene {
         const kind = pc >= 200 || (m.fx === 'big' && pc >= 150 && mul >= 1.1) ? 'mega'                                   // a monster launch
           : m.crit && pc >= 40 ? 'crit'                                                                                    // a crit (diamond sword plunge...): the inverted white frame
           : (pc >= 110 && mul >= 1.1) || pc >= 160 || (m.fx === 'big' && att.combo.count >= 5 && pc >= 70) ? 'heavy' : null;   // a normal launch
-        if (kind) { this.impactCd = this.time.now + (kind === 'crit' ? 900 : 1800); this.impactFrame(px, py, dir, kind); }
+        if (kind) { this.impactCd = this.time.now + (kind === 'crit' ? 900 : 1800); this.impactFrame(px, py, dir, kind, this.impactWho(att, vic)); }
       }
       const fin = att.isFinisherMove(m);
       if (fin || (att.isHeavyMove(m) && heavy > 0.4)) this.critBurst(px, py, dir, fin);
@@ -559,7 +590,7 @@ export class GameScene extends Phaser.Scene {
     this.afx.play('parry_ring', px, py, { depth: 48 });
     this.match.slow(0.3, 0.34);                                         // a brief slow-mo pop on the reward
     this.parryPop(vic.x, vic.y - 30);
-    this.impactCd = this.time.now + 1200; this.impactFrame(px, py, dir, 'crit');
+    this.impactCd = this.time.now + 1200; this.impactFrame(px, py, dir, 'crit', this.impactWho(vic, att));
   }
   /** THORNS (host): the attacker hit a thorns shield. He takes 5%, is shoved away and loses his swing */
   thornsFx(vic, att, dir) {

@@ -46,6 +46,17 @@ export const TRAIT_CATEGORIES = [
       { id: 'inferno', name: 'INFERNO', col: [255, 138, 30], text: 'A BLAZING FLAME SLASH THAT BURSTS ON HIT.' },
     ],
   },
+  {
+    id: 'impact', name: 'IMPACT', cosmetic: true, blurb: 'YOUR BIG HITS.',
+    options: [
+      { id: 'classic', name: 'CLASSIC', col: [205, 185, 255], text: 'SPEED LINES AND FLAT SILHOUETTES.' },
+      { id: 'ink', name: 'INK', col: [0, 180, 255], text: 'A COMIC CLOSE-UP IN INK AND BLUE.' },
+      { id: 'slash', name: 'SLASH', col: [255, 80, 110], text: 'A RED POSTER CUT IN TWO.' },
+      { id: 'manga', name: 'MANGA', col: [170, 176, 196], text: 'A SHADOW IN A BEAM WITH ONE EYE OPEN.' },
+      { id: 'void', name: 'VOID', col: [255, 255, 255], text: 'THIN LINES ON BLACK, WITH YOUR COMBO.' },
+      { id: 'sketch', name: 'SKETCH', col: [255, 211, 74], text: 'A SCRIBBLED PENCIL CRATER.' },
+    ],
+  },
 ];
 export const TRAIT_DEFAULTS = Object.fromEntries(TRAIT_CATEGORIES.map((c) => [c.id, c.options[0].id]));
 export const traitCategory = (cat) => TRAIT_CATEGORIES.find((c) => c.id === cat) || null;

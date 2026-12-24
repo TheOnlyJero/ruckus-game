@@ -1,6 +1,6 @@
 // Made by tools/make_pwa.js. Do not edit by hand.
 self.PRECACHE = {
- "version": "7ecd2f9dd9",
+ "version": "a4ac6e3ce0",
  "files": [
   "index.html",
   "style.css",
@@ -52,6 +52,7 @@ self.PRECACHE = {
   "src/entities/Twins.js",
   "src/fx/AnimFx.js",
   "src/fx/Effects.js",
+  "src/fx/impactStyles.js",
   "src/fx/infernoSprite.js",
   "src/horde/Enemy.js",
   "src/horde/Horde.js",

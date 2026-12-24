@@ -217,7 +217,7 @@ export class Match {
     const ex = clamp(f.x, 0, this.A.w), ey = clamp(f.y, Math.max(0, this.s.camera.rect.y), this.A.h), mid = this.s.camera.cx;
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);
-    { const fin = !this.s.horde && !this.s.skyforge && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; this.s.impactFrame(ex, ey, ex < mid ? 1 : -1, fin ? 'final' : 'ko'); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
+    { const fin = !this.s.horde && !this.s.skyforge && this.f.filter((o) => o.stocks > 0 && o !== f).length <= 1; const by = this.f.includes(f.lastAtt) ? f.lastAtt : this.f.find((o) => o !== f && o.team !== f.team); this.s.impactFrame(ex, ey, ex < mid ? 1 : -1, fin ? 'final' : 'ko', this.s.impactWho(by, f)); }      // every K.O. gets an impact frame; the match-ending one is the big 3-frame one
     const alive = this.f.filter((o) => o.stocks > 0), sides = new Set(alive.map((o) => o.team));      // the match is over when one fighter (or one team) is left
     if (this.s.horde) {                                                           // HORDE: it ends when every human is out of stocks, not when one side is left
       if (alive.length === 0) this.hordeOver(f);

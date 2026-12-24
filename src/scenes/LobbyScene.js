@@ -14,6 +14,7 @@ import { ITEMS, savedItem, saveItem } from '../items/items.js';
 import { ITEM_INFO, NO_ITEM_INFO, UNKNOWN_ITEM_INFO, safeText, wrapText } from '../items/itemInfo.js';
 import { vfx as playVfx, FX_COLORS, ARC_STYLES } from '../fx/Effects.js';
 import { TRAIT_CATEGORIES, traitCategory, savedTraits, saveTrait } from '../traits/traits.js';
+import { drawImpact } from '../fx/impactStyles.js';
 import { TouchControls } from '../input/TouchControls.js';
 import { Sfx } from '../audio/Sfx.js';
 import { MAPS, BOTS, saveSettings, isNet, isTwo } from '../menu/settings.js';
@@ -430,6 +431,7 @@ export class LobbyScene extends Phaser.Scene {
   previewTick(dt) {
     const o = this.ov, pv = o && o.pv; if (!pv) return;
     const cur = o.cats[o.cat], hatMode = cur.id === 'hat', e = this.ed, tr = this.traits[e], ch = CHARACTERS[this.chars[e]], hat = this.hats[e];
+    if (cur.id === 'impact') { this.impactPreview(dt); return; }
     const key = `${hatMode}|${pv.mode}|${this.chars[e]}|${this.skins[e]}|${hat ? hat.id : ''}|${tr.style}`;
     const PW = pv.w, PH = pv.h, ctx = pv.tex.getContext();
     if (key !== pv.key) {      // something changed: build the pieces again
@@ -468,6 +470,36 @@ export class LobbyScene extends Phaser.Scene {
       stampHat(img, hat, PW / 2, PH / 2 + 2, (PH * 0.62) / reach, 0.08 * Math.sin(pv.t * 1.7), 0, yaw); ctx.putImageData(img, 0, 0);
     }
     pv.tex.refresh();
+  }
+  /** the preview box for IMPACT: your fighter's frame, played again and again */
+  impactPreview(dt) {
+    const o = this.ov, pv = o.pv, e = this.ed, ch = CHARACTERS[this.chars[e]], style = this.traits[e].impact, PW = pv.w, PH = pv.h, ctx = pv.tex.getContext();
+    const key = `impact|${this.chars[e]}|${this.skins[e]}|${this.hats[e] ? this.hats[e].id : ''}|${style}`;
+    if (key !== pv.key) {
+      pv.key = key; pv.t = 0; pv.acc = 1;
+      const shot = (move) => {
+        const a = new StickmanAnimator({ size: 96, scale: 1.5 * ch.size, shape: ch.shape, feetRow: 88, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[e]] });
+        a.renderer.hat = this.hats[e]; a.floatIdle = false; if (ch.wings) a.renderer.wing = { open: 0.8 };
+        let img; for (let i = 0; i < 8; i++) img = a.update(1 / 30, { speed: 0, vy: 0, onGround: true, move, at: move ? move.t[0] + 0.01 : 0 });
+        const t = document.createElement('canvas'); t.width = t.height = 96; t.getContext('2d').putImageData(img, 0, 0); return t;
+      };
+      pv.att = shot(MOVES.cross); pv.vic = shot(null);
+    }
+    const want = style === 'classic' ? 'THE SPEED LINE FRAME' : 'PLAYS ON YOUR BIG HITS'; if (pv.lblTxt !== want) { pv.lblTxt = want; pv.lbl.setTexture(pixelText(this, want, GREY, 1, 0)); }
+    pv.t += dt; pv.acc += dt; if (pv.acc < 0.07) return; pv.acc = 0;
+    // drawn twice the box's width on a wide canvas like the screen's, then halved into the middle of the box: what you see here is what the fight shows
+    const big = pv.big || (pv.big = document.createElement('canvas')), W = PW * 2, H = PW; if (big.width !== W) { big.width = W; big.height = H; }
+    const g = big.getContext('2d'), k = (pv.t % 1.4) / 1.4, x = W * 0.56, y = H * 0.56, s = H / 150;
+    if (!drawImpact(g, { style, kind: 'ko', k, seed: Math.floor(pv.t * 14) * 97, W, H, x, y, dir: 1, n: 120, combo: 5, att: { img: pv.att }, vic: { img: pv.vic, flip: true },
+      real: [{ img: pv.att, x: W * 0.36, y: H * 0.56, s }, { img: pv.vic, flip: true, x, y, s }], text: (str, rgb, m) => this.textures.get(pixelText(this, str, rgb, m, 0)).getSourceImage() })) this.classicPreview(g, W, H, x, y);
+    ctx.fillStyle = '#08060a'; ctx.fillRect(0, 0, PW, PH); ctx.drawImage(big, 0, Math.round((PH - PW / 2) / 2), PW, PW / 2);
+    pv.tex.refresh();
+  }
+  /** a small copy of the CLASSIC frame for the box */
+  classicPreview(c, W, H, x, y) {
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.strokeStyle = c.fillStyle = '#fff';
+    for (let i = 0; i < 60; i++) { const a = Math.random() < 0.6 ? (Math.random() - 0.5) : Math.random() * 6.3, r0 = 10 + Math.random() * 22, r1 = r0 + 20 + Math.random() * W; c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); c.stroke(); }
+    c.fillRect(0, y - 1, W, 2); c.fillRect(x - 1, 0, 2, H); c.beginPath(); c.arc(x, y, 9, 0, 6.3); c.fill();
   }
   traitKeys(J, k) {
     const U = J(k.up) | J(k.w), D = J(k.down) | J(k.s), L = J(k.left) | J(k.a), R = J(k.right) | J(k.d), C = J(k.trait) | J(k.esc) | J(k.enter) | J(k.j) | J(k.x) | J(k.space);

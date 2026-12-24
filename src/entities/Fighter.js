@@ -345,6 +345,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   receive(hit) {
     if (this.dead || this.invuln > 0) return 'none';
     if (hit.src && hit.src !== this && hit.src.team === this.team) return 'none';      // teams: no friendly fire
+    if (hit.src && hit.src !== this) this.lastAtt = hit.src;      // (who to credit a K.O.'s impact frame to)
     if (hit.melee && !hit.grab && this.move && this.move.sway && this.swayCd <= 0 && this.stun <= 0 && this.moveAt < this.move.t[0]) {      // DRUNKEN: he happens to lean the other way
       this.swayCd = 4; this.invuln = Math.max(this.invuln, 0.12); this.scene.popText(this.x, this.y - 32, 'SWAY!', [120, 230, 170]); this.scene.sfx.play('whoosh', { x: this.x, rate: 1.5 }); return 'none';
     }
@@ -482,7 +483,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
-    this.offT = 0; this.absorb = 0; this.swayCd = 0; this.moodT = 0; this.setPuddle(false); this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
+    this.offT = 0; this.absorb = 0; this.swayCd = 0; this.moodT = 0; this.setPuddle(false); this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.lastAtt = null; this.combo.blocked();
   }
   destroy(fromScene) { if (this.drops) { this.drops.destroy(); this.drops = null; } if (this.twins) { const b = this.twins.b; this.twins = null; b.destroy(fromScene); } if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.fg) this.fg.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

@@ -76,7 +76,7 @@ export class NetSession {
     wrap(scene.cameras.main, 'shake', (dur, i) => ['shake', dur, i]);
     wrap(scene, 'parryPop', (x, y) => ['parryPop', x, y]);
     wrap(scene, 'popText', (x, y, t, c) => ['popText', x, y, t, c]);
-    wrap(scene, 'impactFrame', (x, y, d, b) => ['impact', x, y, d, b]);
+    wrap(scene, 'impactFrame', (x, y, d, b, w) => ['impact', x, y, d, b, w]);
     wrap(scene.match, 'banner', (t, c, s, h, y) => ['banner', t, c, s, h, y]);
     wrap(scene.match, 'flash', (a, d, c) => ['flash', a, d, c]);
     wrap(scene.match, 'slow', (f, d) => ['slow', f, d]);
