@@ -1,3 +1,4 @@
+import { InkDrops } from '../character/InkDrops.js';
 import { PLAYER, CHARACTER, UNITS, COMBAT } from '../config.js';
 import { Combo } from '../combat/Combo.js';
 import { MOVES, MOVESETS, moveByName, movesetFor } from '../combat/moves.js';
@@ -196,6 +197,10 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const g = this.fg; g.clear();
     if (this.dead || !this.visible) return;
     const m = this.move, t = sc.time.now / 1000;
+    if (this.character.shape && this.character.shape.ink) {                                  // INK: drops that fall, fly and splash (only for the eye)
+      const d = this.drops || (this.drops = new InkDrops(sc, this.depth + 0.3)), pup = this.puppet, on = pup ? this.ground : this.body.blocked.down || this.body.touching.down;
+      d.follow(this, dt, on, pup ? this.vx : this.body.velocity.x, pup ? this.vy : this.body.velocity.y, this.handPos()); d.update(dt, this.colors, (x, y) => sc.floorAt(x, y));
+    }
     // --- ABSORB: what he has saved up glows round his fist. The SLEEPY CAT snores
     if (this.absorb > 0) { const h = this.handPos(), k = this.absorb / 14, r = 2 + Math.round(4 * k + Math.sin(t * 14)); g.fillStyle(0xff8cdc, 0.3).fillCircle(Math.round(h[0]), Math.round(h[1]), r + 3); g.fillStyle(0xff8cdc, 0.9).fillCircle(Math.round(h[0]), Math.round(h[1]), r); g.fillStyle(0xffffff, 1).fillRect(Math.round(h[0]) - 1, Math.round(h[1]) - 1, 2, 2); }
     if (this.hat && this.hat.id === 'sleepycat' && this.moodT <= 0 && !m && !this.puddled) { const u = (t * 0.55 + this.uid * 0.3) % 1, zx = Math.round(this.x + this.facing * (11 + 5 * u)), zy = Math.round(this.y - 30 * this.size - 12 - 12 * u); if (u < 0.85) { g.fillStyle(0xffffff, 0.9 * (1 - u)); g.fillRect(zx, zy, 4, 1).fillRect(zx + 2, zy + 1, 1, 1).fillRect(zx + 1, zy + 2, 1, 1).fillRect(zx, zy + 3, 4, 1); } }
@@ -473,11 +478,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** out of the match for a moment (knocked out) */
-  die() { this.absorb = 0; if (this.puddled) this.setPuddle(false); this.animator.melt = false; if (this.fg) this.fg.clear(); this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
+  die() { this.absorb = 0; if (this.puddled) this.setPuddle(false); this.animator.melt = false; if (this.fg) this.fg.clear(); if (this.drops) this.drops.clear(); this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
     this.offT = 0; this.absorb = 0; this.swayCd = 0; this.moodT = 0; this.setPuddle(false); this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
-  destroy(fromScene) { if (this.twins) { const b = this.twins.b; this.twins = null; b.destroy(fromScene); } if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.fg) this.fg.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
+  destroy(fromScene) { if (this.drops) { this.drops.destroy(); this.drops = null; } if (this.twins) { const b = this.twins.b; this.twins = null; b.destroy(fromScene); } if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.fg) this.fg.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

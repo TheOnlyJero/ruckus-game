@@ -1,3 +1,4 @@
+import { InkDrops } from '../character/InkDrops.js';
 import { Loading } from '../menu/Loading.js';
 import { preloadHordeIcons } from '../fx/AnimFx.js';
 import { FLOOR_H } from '../levels/arena.js';
@@ -174,7 +175,7 @@ export class LobbyScene extends Phaser.Scene {
   /** the fighters on their glowing pads: one in the middle, or two side by side in 2-player (the locker edits the one with the arrow over it) */
   buildHero() {
     const W = this.W, H = this.H, py = H - 40, S0 = Math.min(4.4, Math.max(2.4, (H - 100) / 50)), key = this.padTexture();
-    const S = this.S = this.two ? Math.max(2.2, S0 * 0.8) : S0, FRAME = Math.round(S * 80), FEET = Math.round(S * 73.75), feetY = py - 1;
+    const S = this.S = this.two ? Math.max(2.2, S0 * 0.8) : S0, FRAME = Math.round(S * 80), FEET = Math.round(S * 73.75), feetY = this.heroY = py - 1;
     this.heroes = (this.two ? [Math.round(W / 2) - 66, Math.round(W / 2) + 66] : [Math.round(W / 2)]).map((cx, i) => {
       const pad = this.add.image(cx, py, key).setDepth(10).setScale(this.two ? 0.8 : 1);
       this.tweens.add({ targets: pad, alpha: { from: 1, to: 0.82 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -500,6 +501,8 @@ export class LobbyScene extends Phaser.Scene {
     const flame = Math.floor(this.time.now / 90) % 4;                                  // the bomb's fuse flickers
     for (const h of this.heroes) {
       h.anim.renderer.itemFrame = flame; h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); h.tex.refresh(); const two = !!CHARACTERS[this.chars[h.i]].twins, d = two ? Math.round(this.S * (this.two ? 7 : 11)) : 0; h.actor.x = h.cx + d;
+      { const ch = CHARACTERS[this.chars[h.i]], ink = !!(ch.shape && ch.shape.ink); if (ink && !h.drops) h.drops = new InkDrops(this, 21, Math.max(1, Math.round(this.S * 0.5)));      // (INK drips)
+        if (h.drops) { if (ink) { h.drops.idle(h.cx, this.heroY - 24 * this.S, dt); h.drops.update(dt, SKINS[this.skins[h.i]], () => this.heroY); } else h.drops.clear(); } }
       if (two && !h.mate) h.mate = this.add.image(h.cx, h.actor.y, h.tex.key).setDepth(19).setFlipX(true);      // (TWINS: the second one next to him)
       if (h.mate) h.mate.setVisible(two).setPosition(h.cx - d, h.actor.y).setAlpha(h.actor.alpha * 0.92).setTint(0xc8c8e0);
     }
