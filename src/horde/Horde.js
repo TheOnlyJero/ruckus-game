@@ -4,7 +4,7 @@ import { pixelText } from '../ui/PixelText.js';
 import { Enemy, registerEnemyAnims } from './Enemy.js';
 import { waveList, ENEMY_TYPES, PER_PLAYER } from './enemies.js';
 
-const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY = [190, 196, 210], GREEN = [120, 255, 140];
+const WHITE = [244, 246, 250], GOLD = [0, 180, 255], RED = [255, 84, 56], GREY = [190, 196, 210], GREEN = [120, 255, 140];
 const SPAWN_VIEW = 310;                     // online, big level: half the width of the widest phone picture, so nobody sees an enemy pop up
 const BREATHER = 4.2;                       // seconds of calm between two waves
 const KEY = (mode) => `ruckus_horde_${mode}`;      // solo / coop / online: each keeps its own best wave

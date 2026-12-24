@@ -65,7 +65,7 @@ export class LobbyScene extends Phaser.Scene {
   // ------------------------------------------------------------------ pieces
   /** the room behind, in ink and one colour: a dotted chequered paper, slabs of black with a blue edge, and the black floor the fighter stands on */
   buildBackdrop() {
-    const W = this.W, H = this.H, floor = H - 34, key = 'lobby_ink', BLUE = '#00b4ff', BLACK = '#08060a';
+    const W = this.W, H = this.H, floor = H - FLOOR_H, key = 'lobby_ink', BLUE = '#00b4ff', BLACK = '#08060a';
     if (this.textures.exists(key)) this.textures.remove(key);
     const tex = this.textures.createCanvas(key, W, H), c = tex.getContext();
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
@@ -162,7 +162,7 @@ export class LobbyScene extends Phaser.Scene {
   /** a little fist at (x, y) */
   drawFist(g, x, y, col) {
     g.clear(); g.fillStyle(INK, 1); g.fillRect(x - 1, y - 1, 14, 12);
-    g.fillStyle(col, 1); g.fillRect(x, y, 12, 10); g.fillStyle(INK, 0.55); for (const dx of [8, 6, 10]) g.fillRect(x + dx, y, 1, 4);
+    g.fillStyle(col, 1); g.fillRect(x, y, 12, 10); g.fillStyle(INK, 0.55); for (const dx of [3, 6, 9]) g.fillRect(x + dx, y, 1, 4);
     g.fillStyle(0xffffff, 0.5); g.fillRect(x + 1, y + 6, 4, 2);
   }
   /** the picture on an item's tile: the item itself, as it is in the game (its first held frame) at 2x, made once */
@@ -191,6 +191,8 @@ export class LobbyScene extends Phaser.Scene {
       const ch = CHARACTERS[this.chars[i]], anim = new StickmanAnimator({ size: FRAME, scale: S * ch.size * (ch.wings ? 0.66 : 1), shape: ch.shape, feetRow: FEET, K: 3, thick: 1, headMul: 1, cover: 0.5, colors: SKINS[this.skins[i]] }); if (ch.wings) anim.renderer.wing = { open: 0.8 }; anim.floatIdle = !!ch.float;
       const tk = `lobby_actor${i}`; if (this.textures.exists(tk)) this.textures.remove(tk);
       const tex = this.textures.createCanvas(tk, FRAME, FRAME), actor = this.add.image(cx, feetY - (FEET - FRAME / 2), tk).setDepth(20);
+      // a sticker edge round him (white, with a blue drop behind), so a dark fighter stands clear in front of the black floor
+      const edge = [[2, 6, 0x00b4ff], [6, 2, 0x00b4ff], [-3, 0, 0xffffff], [3, 0, 0xffffff], [0, -3, 0xffffff], [0, 3, 0xffffff]].map(([dx, dy, col], k) => ({ dx, dy, img: this.add.image(cx + dx, actor.y + dy, tk).setDepth(k < 2 ? 17 : 18).setTintFill(col) }));
       // name tag above the head
       const tagBase = Math.round(feetY - 47 * S - 26);
       const tagBg = this.add.rectangle(0, 0, 50, 14, PANEL, 1).setStrokeStyle(1, 0x00b4ff);
@@ -198,7 +200,7 @@ export class LobbyScene extends Phaser.Scene {
       const tagTxt = this.label(5, 0, `P${i + 1}`, WHITE, 2, 0, 0.5, 0.5), tagArrow = this.add.triangle(0, 12, 0, 0, 10, 0, 5, 5, 0x00b4ff);
       const tag = this.add.container(cx, tagBase, [tagBg, tagDot, tagTxt, tagArrow]).setDepth(31);
       if (this.two) this.hit(cx - 56, py - Math.round(S * 52), 112, Math.round(S * 56), () => this.pick(i));      // tap a fighter to edit that one
-      return { i, cx, anim, tex, actor, tag, tagDot, tagArrow, tagBase, FRAME };
+      return { i, cx, anim, tex, actor, edge, tag, tagDot, tagArrow, tagBase, FRAME };
     });
     this.drawActor(0);
   }
@@ -496,6 +498,7 @@ export class LobbyScene extends Phaser.Scene {
         if (h.drops) { if (ink) { h.drops.idle(h.cx, this.heroY - 24 * this.S, dt); h.drops.update(dt, SKINS[this.skins[h.i]], () => this.heroY); } else h.drops.clear(); } }
       if (two && !h.mate) h.mate = this.add.image(h.cx, h.actor.y, h.tex.key).setDepth(19).setFlipX(true);      // (TWINS: the second one next to him)
       if (h.mate) h.mate.setVisible(two).setPosition(h.cx - d, h.actor.y).setAlpha(h.actor.alpha * 0.92).setTint(0xc8c8e0);
+      for (const e of h.edge) e.img.setPosition(h.actor.x + e.dx, h.actor.y + e.dy).setAlpha(h.actor.alpha);
     }
   }
 

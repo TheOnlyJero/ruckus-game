@@ -61,7 +61,7 @@ export const lobbyMenuMethods = {
     const key = `lbart_${col}_${dk}_${w}_${h}`; if (this.textures.exists(key)) return key;
     const tex = this.textures.createCanvas(key, w, h), c = tex.getContext(), b = hexArr(col), d = hexArr(dk), bands = 5;
     c.fillStyle = `rgb(${d})`; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < bands; i++) { const f = (1 - i / bands) * 0.9; c.fillStyle = `rgb(${[8, 6, 10].map((j) => Math.round(d[j] + (b[j] - d[j]) * f))})`; c.fillRect(0, Math.floor(i * h / bands), w, Math.ceil(h / bands) + 1); }
+    for (let i = 0; i < bands; i++) { const f = (1 - i / bands) * 0.9; c.fillStyle = `rgb(${[0, 1, 2].map((j) => Math.round(d[j] + (b[j] - d[j]) * f))})`; c.fillRect(0, Math.floor(i * h / bands), w, Math.ceil(h / bands) + 1); }
     c.fillStyle = `rgb(${b.map((v) => Math.min(255, Math.round(v * 1.18)))})`;
     for (let i = -h; i < w; i += 18) for (let k = 0; k < h; k++) { if (Math.floor(k / 9) % 2 === 0) c.fillRect(i + k, k, 2, 1); }
     c.fillStyle = `rgba(0,0,0,0.3)`; c.fillRect(0, h - 3, w, 3); tex.refresh(); return key;
@@ -177,7 +177,7 @@ export const lobbyMenuMethods = {
     md.play.forEach((p, i) => o.hits.push({ x: o.x0 + i * (cw + gap), y: o.y, w: cw, h: o.ch, fn: () => { this.playPick(i); if (isNet(this.st.bot)) this.playStart(); } }));      // (ONLINE goes straight on to the HOST / JOIN screen)
     const bx = o.x0 + n * cw + (n - 1) * gap - 158, by = Math.min(H - M - 30, o.by + 20);
     if (md.diffs) DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => { if (!isNet(this.st.bot)) this.playDiff(d); } }));
-    if (md.sky) { DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => this.skySet('skyDiff', d) })); [8, 6, 10].forEach((n, i) => o.hits.push({ x: o.x0 + 54 + i * 32, y: o.by + 19, w: 32, h: 24, fn: () => this.skySet('skyN', n) })); }
+    if (md.sky) { DIFFS.forEach((d, i) => o.hits.push({ x: o.x0 + 56 + i * 62, y: o.by - 2, w: 58, h: 18, fn: () => this.skySet('skyDiff', d) })); [2, 3, 4].forEach((n, i) => o.hits.push({ x: o.x0 + 54 + i * 32, y: o.by + 19, w: 32, h: 24, fn: () => this.skySet('skyN', n) })); }
     if (md.maps) { o.hits.push({ x: o.x0 + 25, y: o.by + 21, w: 22, h: 22, fn: () => { if (isNet(this.st.bot)) return; this.setMap(-1); this.lbPlay(); } }); o.hits.push({ x: o.x0 + 123, y: o.by + 21, w: 22, h: 22, fn: () => { if (isNet(this.st.bot)) return; this.setMap(1); this.lbPlay(); } }); }
     this.ovButtonBig(bx, by, 158, 26, '', () => this.playStart()); o.go = { x: bx + 79, y: by + 14 };
     o.hits.push({ x: 0, y: 0, w: W, h: H, fn: () => {} });
@@ -202,7 +202,7 @@ export const lobbyMenuMethods = {
       this.lbText(x0, by + 28, 'NO DRAFT AND NO POINTS', LAV, 1, 0);
     } else if (md.sky) {
       const N = this.st.skyN || 2, D = this.st.skyDiff || 'normal', bots = N > (isTwo(bot) ? 2 : 1); this.lbText(x0, by + 4, 'BOT LEVEL', bots ? GOLD : GREY, 1, 0); DIFFS.forEach((d, i) => this.lbChip(x0 + 56 + i * 62, by, 58, 14, d.toUpperCase(), bots && d === D, !bots));
-      this.lbText(x0, by + 28, 'FIGHTERS', GOLD, 1, 0); [8, 6, 10].forEach((n, i) => this.lbChip(x0 + 56 + i * 32, by + 23, 28, 16, String(n), n === N));
+      this.lbText(x0, by + 28, 'FIGHTERS', GOLD, 1, 0); [2, 3, 4].forEach((n, i) => this.lbChip(x0 + 56 + i * 32, by + 23, 28, 16, String(n), n === N));
     } else if (net) { /* the host picks the map on the next screen */ } else if (md.maps) {
       const m = MAPS.find((q) => q.id === this.st.stage) || MAPS[0];
       this.lbText(x0, by + 28, 'MAP', GOLD, 1, 0);

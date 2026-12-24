@@ -23,7 +23,7 @@ import { TestBar, ENDLESS } from './testroom.js';
 import { PLAYER } from '../config.js';
 import { isPC } from '../input/device.js';
 
-const GOLD = [255, 214, 70], RED = [255, 84, 56], VIOLET = [190, 130, 255];
+const GOLD = [0, 180, 255], RED = [255, 84, 56], VIOLET = [0, 180, 255];
 const VOID_SPEED = 9, BOT_PARTS = { easy: 8, normal: 10, hard: 13, insane: 16 }, FOOLED = { easy: 1, normal: 0.75, hard: 0.4, insane: 0.15 }, SMART = { easy: 0, normal: 0.4, hard: 0.8, insane: 1 };      // px per second; parts a bot places per round at most
 
 const LEDGE = 10;      // how far under a floor's top your feet may be and still step up onto it (px)
@@ -151,7 +151,7 @@ export class Skyforge {
   free(f) { f.body.setAllowGravity(true); f.skate = f.ride = f.swing = f.zip = f.bubbled = null; f.boxT = f.holdT = f.glueT = f.dizzyT = f.flungT = f.frozen = 0; }
 
   /** fighter f used his item: an echo cannon near him copies it */
-  used(f, kind) { if (this.phase !== 'clash' || kind === 'smelee') return; for (const o of this.works.list) if (o.p.kind === 'echo' && !o.broken && Math.hypot(o.cx - f.x, o.cy - f.y) < 130) { if (o.heard !== kind) this.s.popText(o.cx, o.r.y - 8, 'HEARD IT!', [205, 185, 255]); o.heard = kind; } }
+  used(f, kind) { if (this.phase !== 'clash' || kind === 'smelee') return; for (const o of this.works.list) if (o.p.kind === 'echo' && !o.broken && Math.hypot(o.cx - f.x, o.cy - f.y) < 130) { if (o.heard !== kind) this.s.popText(o.cx, o.r.y - 8, 'HEARD IT!', [255, 255, 255]); o.heard = kind; } }
 
   /** the item button of fighter f, asked first by what has been built (a trapdoor, a swap totem). true = used up */
   use(f) { return this.phase === 'clash' && this.started && this.works.use(f); }

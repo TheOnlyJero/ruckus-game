@@ -3,7 +3,7 @@ import { StickmanRenderer, solvePose } from '../character/Rig.js';
 import { WING_PAD } from '../character/Rig.js';
 import { SKINS } from '../character/characters.js';
 
-const WHITE = [255, 255, 255], DARK = [24, 14, 52];
+const WHITE = [255, 255, 255], DARK = [8, 6, 10];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const SKY = [[16, 12, 70], [36, 18, 120], [76, 24, 160], [128, 34, 178], [196, 44, 170], [244, 76, 160]];     // deep blue-violet -> hot pink
 const STREAK = [[255, 64, 168], [224, 44, 200], [255, 150, 214], [120, 200, 255], [255, 255, 255], [70, 110, 255], [255, 64, 168], [190, 70, 255]];
@@ -75,14 +75,14 @@ export class Victory {
     const BW = 196, BH = 38, SK = 9, bt = fresh(scene, 'vic_banner', BW + SK, BH), bc = bt.getContext();
     for (let y = 0; y < BH; y++) {
       const off = Math.round((BH - 1 - y) * SK / BH), x0 = off, x1 = off + BW;
-      bc.fillStyle = y < 2 ? 'rgb(190,225,255)' : y < 7 ? 'rgb(70,120,255)' : y < 26 ? 'rgb(36,44,170)' : 'rgb(22,26,120)'; bc.fillRect(x0, y, BW, 1);
+      bc.fillStyle = y < 2 ? 'rgb(255,255,255)' : y < 7 ? 'rgb(0,180,255)' : y < 26 ? 'rgb(8,6,10)' : 'rgb(0,110,180)'; bc.fillRect(x0, y, BW, 1);
       bc.fillStyle = 'rgb(235,245,255)'; bc.fillRect(x0, y, 1, 1); bc.fillRect(x1 - 1, y, 1, 1);
     }
     bt.refresh();
     const R2 = 21, rt = fresh(scene, 'vic_ring', R2 * 2 + 2, R2 * 2 + 2), rc = rt.getContext();
     for (let y = -R2; y <= R2; y++) for (let x = -R2; x <= R2; x++) {
       const d = Math.hypot(x, y); if (d > R2) continue;
-      rc.fillStyle = d > R2 - 2 ? 'rgb(255,170,240)' : d > R2 - 4 ? 'rgb(150,60,220)' : 'rgb(40,44,170)'; rc.fillRect(R2 + x, R2 + y, 1, 1);
+      rc.fillStyle = d > R2 - 2 ? 'rgb(255,255,255)' : d > R2 - 4 ? 'rgb(0,180,255)' : 'rgb(8,6,10)'; rc.fillRect(R2 + x, R2 + y, 1, 1);
     }
     rt.refresh();
     const bx = Math.round(W / 2 - (BW + 28) / 2 + 28), by = 10, ringX = bx - 4;
@@ -91,7 +91,7 @@ export class Victory {
       add(scene.uiAdd.image(ringX, by + BH / 2, 'vic_ring').setDepth(D + 21)),
       add(scene.uiAdd.image(ringX, by + BH / 2 + 1, pixelText(scene, match.rankText || '1', WHITE, match.rankText && match.rankText.length > 1 ? 5 : 7, 2)).setDepth(D + 22)),
       add(scene.uiAdd.image(bx + 30 + 80, by + 14, pixelText(scene, match.titleText || 'CHAMPION', WHITE, 3, 2)).setDepth(D + 22)),
-      add(scene.uiAdd.image(bx + 30 + 80, by + 31, pixelText(scene, (match.winLabel || `${winner.fname} WINS`), [255, 226, 96], 2, 0)).setDepth(D + 22)),
+      add(scene.uiAdd.image(bx + 30 + 80, by + 31, pixelText(scene, (match.winLabel || `${winner.fname} WINS`), WHITE, 2, 0)).setDepth(D + 22)),
     ];
     this.banner.forEach((o, i) => { o.setAlpha(0); scene.tweens.add({ targets: o, alpha: 1, scale: { from: 1.7, to: 1 }, delay: 350 + i * 40, duration: 220, ease: 'Quad.easeOut' }); });
 
@@ -99,8 +99,8 @@ export class Victory {
     const st = winner.stats, lines = match.statLines || [`HITS ${st.hits}`, `BEST COMBO ${st.maxCombo}`, `DAMAGE ${Math.round(st.dealt)}`];
     const icons = match.statIcons && match.statIcons.every((k) => scene.textures.exists(k)) ? match.statIcons : null;      // (Horde: an icon beside each line, so the rows are taller)
     const rowH = icons ? 24 : 13, boxH = icons ? lines.length * rowH + 6 : 46, boxW = icons ? 136 : 110, tx = icons ? 44 : 17;
-    add(scene.uiAdd.rectangle(8, H - 8 - boxH, boxW, boxH, 0x120a30, 0.72).setOrigin(0, 0).setDepth(D + 20));
-    add(scene.uiAdd.rectangle(8, H - 8 - boxH, 3, boxH, 0xffe45a).setOrigin(0, 0).setDepth(D + 21));
+    add(scene.uiAdd.rectangle(8, H - 8 - boxH, boxW, boxH, 0x08060a, 0.82).setOrigin(0, 0).setDepth(D + 20));
+    add(scene.uiAdd.rectangle(8, H - 8 - boxH, 3, boxH, 0x00b4ff).setOrigin(0, 0).setDepth(D + 21));
     lines.forEach((l, i) => {
       const y0 = H - 8 - boxH + (icons ? 3 : 5) + i * rowH;
       if (icons) add(scene.uiAdd.image(28, y0 + rowH / 2, icons[i]).setDepth(D + 22));
@@ -115,9 +115,9 @@ export class Victory {
       const lb = add(scene.uiAdd.image(b.x + b.w / 2, b.y + 9, pixelText(scene, label, DARK, 2, 0)).setOrigin(0.5, 0.5).setDepth(D + 22)); r.lbl = lb;
       return r;
     };
-    this.rBtn = mk(this.btn.rematch, 0xffec28, 0xa88a00, 'REMATCH');
+    this.rBtn = mk(this.btn.rematch, 0x00b4ff, 0x006eb4, 'REMATCH');
     if (scene.textures.exists('hz_rematch')) add(scene.uiAdd.image(this.btn.rematch.x + 13, this.btn.rematch.y + 9, 'hz_rematch').setDepth(D + 23));      // the rematch icon on the button's left end
-    this.lBtn = mk(this.btn.lobby, 0xcdb9ff, 0x6a58b0, 'BACK TO LOBBY');
+    this.lBtn = mk(this.btn.lobby, 0xffffff, 0x222028, 'BACK TO LOBBY');
     this.hint = add(scene.uiAdd.image(this.btn.rematch.x - 4, H - 48 + 9, pixelText(scene, '<', WHITE, 2, 0)).setOrigin(1, 0.5).setDepth(D + 22).setVisible(false));
 
     // --- confetti ---

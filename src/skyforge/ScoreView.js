@@ -12,7 +12,7 @@ export class ScoreView extends Layer {
     this.text(W / 2, y0 - 42, any ? `ROUND ${st.round}` : this.sf.quiet ? 'NOBODY FOUGHT' : 'DRAW!', any ? GOLD : RED, 5, 0.5);
     for (let i = 0; i < n; i++) {
       const y = y0 + i * h, g = this.gain[i], now = st.scores[i], pts = this.shown ? now : now - g.points, pw = 22; this.panel(x, y, w, h - 4); this.text(x + 10, y + 7, this.sf.name(i), this.sf.tint(i), 2);
-      for (let k = 0; k < TARGET; k++) { const px = x + 62 + k * (pw + 3), f = Math.max(0, Math.min(1, pts - k)), gone = this.shown && g.points < 0 && k < now - g.points && !f; this.rect(px, y + 7, pw, 12, gone ? 0x7a2030 : 0x2a2548, 1, 66); if (f) this.rect(px, y + 7, Math.round(pw * f), 12, k >= now - g.points ? 0x78ff8c : 0xffd646, 1, 67); }
+      for (let k = 0; k < TARGET; k++) { const px = x + 62 + k * (pw + 3), f = Math.max(0, Math.min(1, pts - k)), gone = this.shown && g.points < 0 && k < now - g.points && !f; this.rect(px, y + 7, pw, 12, gone ? 0x7a2030 : 0x08060a, 1, 66); if (f) this.rect(px, y + 7, Math.round(pw * f), 12, k >= now - g.points ? 0x78ff8c : 0x00b4ff, 1, 67); }
       this.text(x + 62 + TARGET * (pw + 3) + 6, y + 8, pts, WHITE, 2); if ((g.points || g.lost) && this.shown) { const l = g.why.find((q) => q === 'DOUBLE!' || q === 'NOTHING') || g.why[0]; this.text(x + w - 8, y + 5, `${g.points} PT`, g.lost ? RED : GREEN, 2, 1); this.text(x + w - 8, y + 17, l, LAV, 1, 1); }
     }
     this.text(W / 2, y0 + n * h + 6, `FIRST TO ${TARGET} POINTS`, GREY, 1, 0.5); this.zone(0, 0, W, H, () => { if (this.t > 0.9) this.go(); });

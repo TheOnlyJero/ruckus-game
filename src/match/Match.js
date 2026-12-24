@@ -4,7 +4,7 @@ import { LEVEL } from '../levels/bigLevel.js';
 import { Victory } from './Victory.js';
 import { itemFrameTexture } from '../items/Bomb.js';
 
-const WHITE = [244, 246, 250], GOLD = [255, 214, 70], RED = [255, 84, 56], GREY = [190, 196, 210];
+const WHITE = [244, 246, 250], GOLD = [0, 180, 255], RED = [255, 84, 56], GREY = [190, 196, 210];
 const pctColor = (p) => (p < 30 ? WHITE : p < 60 ? [255, 226, 96] : p < 100 ? [255, 150, 50] : RED);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 

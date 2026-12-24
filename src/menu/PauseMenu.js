@@ -6,12 +6,12 @@ const CSS = `
 #pausebtn{position:fixed;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;z-index:20;border:0;border-radius:6px;background:rgba(20,18,36,.55);color:#fff;font:bold 16px monospace;letter-spacing:1px;cursor:pointer;opacity:.55;display:none}
 #pausebtn:active{opacity:1}
 #pausemenu{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(10,6,24,.8);font-family:monospace;-webkit-tap-highlight-color:transparent}
-#pausemenu .box{width:min(92vw,440px);max-height:94vh;overflow:auto;padding:12px 14px 14px;border-left:4px solid #ffe45a;background:#120a30;box-shadow:0 0 0 2px #1c1248}
-#pausemenu h2{margin:0;color:#ffd646;font-size:18px;letter-spacing:2px;text-align:center}
+#pausemenu .box{width:min(92vw,440px);max-height:94vh;overflow:auto;padding:12px 14px 14px;border-left:4px solid #00b4ff;background:#08060a;box-shadow:0 0 0 2px #08060a}
+#pausemenu h2{margin:0;color:#00b4ff;font-size:18px;letter-spacing:2px;text-align:center}
 #pausemenu p{margin:6px 0 0;color:#aab0c4;font-size:11px;text-align:center}
-#pausemenu button,#editbar button{display:block;width:100%;margin:5px 0;padding:9px 6px;border:0;border-bottom:3px solid #6a58b0;background:#cdb9ff;color:#18103a;font:bold 13px monospace;letter-spacing:1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#pausemenu button,#editbar button{display:block;width:100%;margin:5px 0;padding:9px 6px;border:0;border-bottom:3px solid #222028;background:#ffffff;color:#08060a;font:bold 13px monospace;letter-spacing:1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #pausemenu button:active,#editbar button:active{transform:translateY(2px);border-bottom-width:1px}
-#pausemenu button.hot{background:#ffec28;border-bottom-color:#a88a00}
+#pausemenu button.hot{background:#00b4ff;border-bottom-color:#00b4ff}
 #pausemenu button.bad{background:#ff9a8a;border-bottom-color:#a04436}
 #pausemenu .main{display:grid;grid-template-columns:1fr;gap:0;margin-top:8px}
 #pausemenu .head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -19,17 +19,17 @@ const CSS = `
 #pausemenu .head button{width:auto;flex:none;margin:0;padding:6px 10px;font-size:12px}
 #pausemenu .head i{flex:none;width:58px}
 #pausemenu .tabs{display:flex;gap:6px;margin-bottom:8px}
-#pausemenu .tabs button{flex:1;margin:0;padding:8px 2px;font-size:12px;background:#4a3d86;border-bottom-color:#2c2358;color:#d9ccff}
-#pausemenu .tabs button.on{background:#ffec28;border-bottom-color:#a88a00;color:#18103a}
+#pausemenu .tabs button{flex:1;margin:0;padding:8px 2px;font-size:12px;background:#222028;border-bottom-color:#08060a;color:#d9ccff}
+#pausemenu .tabs button.on{background:#00b4ff;border-bottom-color:#00b4ff;color:#08060a}
 #pausemenu .rows{display:grid;grid-template-columns:1fr;gap:6px}
 #pausemenu button.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:8px 8px 8px 10px;text-align:left}
 #pausemenu .row .l{display:block;font-size:13px;line-height:1.15}
-#pausemenu .row small{display:block;margin-top:3px;font-size:10px;font-weight:normal;letter-spacing:0;color:#4f4478}
-#pausemenu .row .v{flex:none;min-width:58px;padding:5px 8px;background:#18103a;color:#ffd646;font-size:12px;text-align:center}
-#pausemenu .row .v.on{background:#ffec28;color:#18103a}
-#pausemenu button.row.dis{background:#6f6490;border-bottom-color:#4a3d86;color:#cfc6ee;cursor:default}
-#pausemenu .row.dis small{color:#b3a8d8}
-#pausemenu .row.dis .v{background:#3d3366;color:#cfc6ee}
+#pausemenu .row small{display:block;margin-top:3px;font-size:10px;font-weight:normal;letter-spacing:0;color:#222028}
+#pausemenu .row .v{flex:none;min-width:58px;padding:5px 8px;background:#08060a;color:#00b4ff;font-size:12px;text-align:center}
+#pausemenu .row .v.on{background:#00b4ff;color:#08060a}
+#pausemenu button.row.dis{background:#222028;border-bottom-color:#222028;color:#cfc6ee;cursor:default}
+#pausemenu .row.dis small{color:#ffffff}
+#pausemenu .row.dis .v{background:#222028;color:#cfc6ee}
 @media (max-height:430px){
 #pausemenu .box{width:min(94vw,500px);padding:8px 10px 10px}
 #pausemenu h2{font-size:15px}

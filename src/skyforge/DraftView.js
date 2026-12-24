@@ -109,7 +109,7 @@ export class DraftView extends Layer {
         const cols = Math.min(3, n), hx = w * W / 2, x1 = Math.round(hx + (W / 2 - cols * 50 + 10) / 2); this.text(hx + W / 4, y + 34, `P${w + 1}`, this.sf.tint(w), 3, 0.5); if (this.sf.keys) this.text(hx + W / 4, H - 22, w ? 'ARROWS AND K' : 'A D AND F', GREY, 1, 0.5);
         this.free.forEach((c, k) => { const x = x1 + (k % cols) * 50, yy = y + 62 + Math.floor(k / cols) * 54, p = partById(c.id), a = c.by >= 0 ? 0.25 : 1; this.img(x, yy, key(this.sf.keys && this.cur[w] === k ? 'ui/slot_selected' : 'ui/slot')).setScale(1.25).setAlpha(a); this.img(x + 20, yy + 20, key(iconOf(p)), 0.5, 0.5, 67).setAlpha(a); this.img(x + 2, yy + 2, key('ui/rarity_' + p.rarity), 0, 0, 68); tag(c, x + 20, yy + 13); this.zone(x - 4, yy - 4, 48, 50, () => this.grab(w, k)); });
       }
-      this.rect(W / 2 - 1, y + 30, 2, H - y - 40, 0x5a52a0);
+      this.rect(W / 2 - 1, y + 30, 2, H - y - 40, 0x222028);
     }
   }
 }

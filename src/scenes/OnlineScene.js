@@ -15,9 +15,9 @@ import { MAPS, saveSettings } from '../menu/settings.js';
 import { STAGES } from '../levels/arena.js';
 import { CODE_TAG, loadQr, qrCanvas, startScan, ensureCamera } from '../net/localCode.js';
 
-const WHITE = [244, 246, 250], GOLD = [255, 214, 70], GREY = [170, 176, 196], LAV = [205, 185, 255], DARK = [24, 14, 52], RED = [255, 110, 90];
-const INK = 0x14121a, PANEL = 0x120a30, M = 10, HZ = 'HZ ';      // HZ: a Horde room says so in front of its name (the relay passes the name on as it is, so it needs no update)
-const SEAT = [[0xd0508c, 0x8a2c5e], [0x7a58d0, 0x4a3490], [0x2a9a9a, 0x1a6060], [0xc08a28, 0x7a5416]], TEAM = [[0x3f78d8, 0x24458c], [0xd87a30, 0x8a4818]];      // the card colours of the seats
+const WHITE = [244, 246, 250], GOLD = [0, 180, 255], GREY = [170, 176, 196], LAV = [255, 255, 255], DARK = [8, 6, 10], RED = [255, 110, 90];
+const INK = 0x08060a, PANEL = 0x08060a, M = 10, HZ = 'HZ ';      // HZ: a Horde room says so in front of its name (the relay passes the name on as it is, so it needs no update)
+const SEAT = [[0xd0508c, 0x8a2c5e], [0x00b4ff, 0x222028], [0x2a9a9a, 0x1a6060], [0x00b4ff, 0x006eb4]], TEAM = [[0x00b4ff, 0x222028], [0x00b4ff, 0x006eb4]];      // the card colours of the seats
 const LOCAL_STATES = ['lmenu', 'lwork', 'lwait', 'lhost', 'lshow', 'lscan'];
 
 /**
@@ -79,7 +79,7 @@ export class OnlineScene extends Phaser.Scene {
   /** the top row: the title, and BACK */
   top(title) {
     this.ovText(M, 7, title, GOLD, 3, 2); const x = this.W - M - 60;
-    this.ovRect(x, 8, 60, 18, 0x6a58b0, 1, 83); this.ovRect(x, 6, 60, 18, 0xcdb9ff, 1, 84); this.ovText(x + 30, 16, 'BACK', DARK, 2, 0, 0.5, 0.5);
+    this.ovRect(x, 8, 60, 18, 0x222028, 1, 83); this.ovRect(x, 6, 60, 18, 0xffffff, 1, 84); this.ovText(x + 30, 16, 'BACK', DARK, 2, 0, 0.5, 0.5);
     this.hits.push({ x: x - 3, y: 3, w: 66, h: 26, fn: () => this.goBack() });
   }
   /** a row of cards across the middle. list: lbCard's options + fn (tap). Returns where they are */
@@ -91,21 +91,21 @@ export class OnlineScene extends Phaser.Scene {
   /** the big yellow button, its right edge at x1 */
   big(x1, y, str, fn, on = true) {
     const w = 158, h = 26, x = x1 - w;
-    this.ovRect(x, y + 3, w, h, on ? 0xa88a00 : 0x2a2548, 1, 83); this.ovRect(x, y, w, h, on ? 0xffec28 : 0x3a3566, 1, 84); this.ovText(x + w / 2, y + h / 2 + 1, str, on ? DARK : GREY, 4, 0, 0.5, 0.5);
+    this.ovRect(x, y + 3, w, h, on ? 0x00b4ff : 0x08060a, 1, 83); this.ovRect(x, y, w, h, on ? 0x00b4ff : 0x222028, 1, 84); this.ovText(x + w / 2, y + h / 2 + 1, str, on ? DARK : GREY, 4, 0, 0.5, 0.5);
     if (on) this.hits.push({ x: x - 2, y: y - 2, w: w + 4, h: h + 8, fn });
   }
   chip(x, y, w, label, on, locked, fn) { this.lbChip(x, y, w, 14, label, on, locked); if (!locked) this.hits.push({ x: x - 2, y: y - 3, w: w + 4, h: 20, fn }); }
   title() { return this.kind === 'horde' ? 'HORDE' : 'VERSUS'; }
   button(cx, y, w, h, str, fn, hot = false) {
     const x = Math.round(cx - w / 2);
-    this.add_(this.add.rectangle(x, y + 3, w, h, hot ? 0xa88a00 : 0x6a58b0).setOrigin(0, 0).setDepth(61));
-    this.add_(this.add.rectangle(x, y, w, h, hot ? 0xffec28 : 0xcdb9ff).setOrigin(0, 0).setDepth(62));
+    this.add_(this.add.rectangle(x, y + 3, w, h, hot ? 0x00b4ff : 0x222028).setOrigin(0, 0).setDepth(61));
+    this.add_(this.add.rectangle(x, y, w, h, hot ? 0x00b4ff : 0xffffff).setOrigin(0, 0).setDepth(62));
     this.text(cx, y + h / 2, str, DARK, h > 24 ? 3 : 2, 0, 0.5, 0.5);
     this.hits.push({ x: x - 2, y: y - 2, w: w + 4, h: h + 8, fn });
   }
   panel(w, h) {
     const x = Math.round((this.W - w) / 2), y = Math.round(34 + (this.H - 34 - h) / 2 - 6);
-    this.add_(this.add.rectangle(x, y, w, h, PANEL, 1).setOrigin(0, 0).setDepth(60)); this.add_(this.add.rectangle(x, y, 3, h, 0xffe45a).setOrigin(0, 0).setDepth(61));
+    this.add_(this.add.rectangle(x, y, w, h, PANEL, 1).setOrigin(0, 0).setDepth(60)); this.add_(this.add.rectangle(x, y, 3, h, 0x00b4ff).setOrigin(0, 0).setDepth(61));
     return { x, y, cx: Math.round(this.W / 2) };
   }
 
@@ -134,7 +134,7 @@ export class OnlineScene extends Phaser.Scene {
     this.opts = [() => this.setup(), () => this.join(), () => this.enterLocal()];
     const c = this.cards([
       { name: 'HOST', sub: 'MAKE A ROOM', tag: '2-4 PLAYERS', icon: 'lb_net_host', col: 0xd0508c, dk: 0x8a2c5e, fn: this.opts[0] },
-      { name: 'JOIN', sub: 'SEE THE OPEN ROOMS', tag: '2-4 PLAYERS', icon: 'lb_net_join', col: 0x7a58d0, dk: 0x4a3490, fn: this.opts[1] },
+      { name: 'JOIN', sub: 'SEE THE OPEN ROOMS', tag: '2-4 PLAYERS', icon: 'lb_net_join', col: 0x00b4ff, dk: 0x222028, fn: this.opts[1] },
       { name: 'NO INTERNET', sub: 'TWO PHONES SIDE BY SIDE', tag: '2 PLAYERS', icon: 'lb_net_local', col: 0x2a9a9a, dk: 0x1a6060, fn: this.opts[2] }], 156, this.sel);
     if (info) this.ovText(cx, c.by + 2, info, RED, 2, 1, 0.5, 0);
     else { this.ovText(cx, c.by + 2, 'HOST AND JOIN WORK ON THE SAME WI-FI AND ON DIFFERENT WI-FI', LAV, 1, 0, 0.5, 0); this.ovText(cx, c.by + 13, horde ? 'EVERY EXTRA PLAYER BRINGS MORE AND TOUGHER ENEMIES' : 'ONE PLAYER HOSTS. THE OTHERS JOIN.', GREY, 1, 0, 0.5, 0); }
@@ -152,11 +152,11 @@ export class OnlineScene extends Phaser.Scene {
       this.chip(x + 106, y, 58, '2 VS 2', this.mode === 'teams', this.max < 4, () => { this.mode = 'teams'; this.sfx.play('color'); this.show('setup'); });
     }
     this.ovText(x, y + 28, 'MAP', GOLD, 1, 0);
-    if (horde) { this.ovRect(x + 28, y + 22, 94, 16, 0x2a2548, 1, 84); this.ovText(x + 75, y + 31, 'RUINS ONLY', LAV, 1, 0, 0.5, 0.5); }
+    if (horde) { this.ovRect(x + 28, y + 22, 94, 16, 0x08060a, 1, 84); this.ovText(x + 75, y + 31, 'RUINS ONLY', LAV, 1, 0, 0.5, 0.5); }
     else {
       const m = MAPS.find((q) => q.id === this.game.settings.stage) || MAPS[0];
-      [[x + 28, '<', -1], [x + 126, '>', 1]].forEach(([ax, ch, d]) => { this.ovRect(ax, y + 24, 16, 16, 0x6a58b0, 1, 83); this.ovRect(ax, y + 22, 16, 16, 0xcdb9ff, 1, 84); this.ovText(ax + 8, y + 31, ch, DARK, 2, 0, 0.5, 0.5); this.hits.push({ x: ax - 3, y: y + 19, w: 22, h: 24, fn: () => this.stepMap(d) }); });
-      this.ovRect(x + 48, y + 22, 74, 16, 0x3a3566, 1, 84); this.ovText(x + 85, y + 31, m.name, WHITE, 1, 1, 0.5, 0.5);
+      [[x + 28, '<', -1], [x + 126, '>', 1]].forEach(([ax, ch, d]) => { this.ovRect(ax, y + 24, 16, 16, 0x222028, 1, 83); this.ovRect(ax, y + 22, 16, 16, 0xffffff, 1, 84); this.ovText(ax + 8, y + 31, ch, DARK, 2, 0, 0.5, 0.5); this.hits.push({ x: ax - 3, y: y + 19, w: 22, h: 24, fn: () => this.stepMap(d) }); });
+      this.ovRect(x + 48, y + 22, 74, 16, 0x222028, 1, 84); this.ovText(x + 85, y + 31, m.name, WHITE, 1, 1, 0.5, 0.5);
     }
     this.big(c.x1, y + 16, 'CREATE', () => this.host());
   }
@@ -173,8 +173,8 @@ export class OnlineScene extends Phaser.Scene {
     this.sel = Math.min(this.sel, list.length - 1);
     list.forEach((r, i) => {
       const y = 38 + i * 48, on = i === this.sel, md = GAME_MODES.find((m) => m.id === (r.horde ? 'horde' : 'versus'));
-      if (on) { this.ovRect(x - 3, y - 3, w + 6, 46, 0xffe45a, 1, 81); this.ovRect(x - 1, y - 1, w + 2, 42, INK, 1, 82); }
-      this.ovRect(x, y, w, 40, on ? 0x57508f : 0x3a3566, 1, 83); this.ovRect(x, y + 38, w, 2, 0x2a2548, 1, 84);
+      if (on) { this.ovRect(x - 3, y - 3, w + 6, 46, 0x00b4ff, 1, 81); this.ovRect(x - 1, y - 1, w + 2, 42, INK, 1, 82); }
+      this.ovRect(x, y, w, 40, on ? 0x222028 : 0x222028, 1, 83); this.ovRect(x, y + 38, w, 2, 0x08060a, 1, 84);
       this.ovAdd(this.add.image(x + 6, y + 6, this.lbArt(md.col, md.dk, 28, 28)).setOrigin(0, 0), 84); this.ovAdd(this.add.image(x + 20, y + 20, md.icon + '_s'), 85);
       this.ovText(x + 44, y + 8, `${r.label} ROOM`, WHITE, 2, 1); this.ovText(x + 44, y + 25, `${md.name}   ${r.code}`, LAV, 1, 0);
       this.ovText(x + w - 12, y + 8, `${r.count ?? 1}/${r.max ?? 2}`, GOLD, 2, 1, 1, 0); this.ovText(x + w - 12, y + 25, r.near ? 'SAME WI-FI' : 'TAP TO JOIN', r.near ? [120, 255, 140] : GREY, 1, 0, 1, 0);
@@ -288,7 +288,7 @@ export class OnlineScene extends Phaser.Scene {
     } else if (state === 'lscan') {
       const host = this.lmode === 'host', p = this.panel(372, 200), qx = p.x + 14, qy = p.y + 28, rx = qx + 168 + 14, rc = Math.round(rx + (p.x + 372 - 12 - rx) / 2);
       this.text(p.cx, p.y + 8, host ? 'STEP 2: SCAN THEIR CODE' : 'STEP 1: SCAN THE HOST CODE', GOLD, 2);
-      this.camCv = document.createElement('canvas'); this.camCv.width = 168; this.camCv.height = 126; const cx = this.camCv.getContext('2d'); cx.fillStyle = '#0a0618'; cx.fillRect(0, 0, 168, 126);
+      this.camCv = document.createElement('canvas'); this.camCv.width = 168; this.camCv.height = 126; const cx = this.camCv.getContext('2d'); cx.fillStyle = '#08060a'; cx.fillRect(0, 0, 168, 126);
       this.camTex = this.textures.addCanvas('lcam', this.camCv);
       this.add_(this.add.rectangle(qx - 2, qy - 2, 172, 130, INK).setOrigin(0, 0).setDepth(61)); this.add_(this.add.image(qx, qy, 'lcam').setOrigin(0, 0).setDepth(63));
       (host ? ['SCAN THE CODE ON', 'YOUR FRIENDS PHONE.'] : ['THE HOST SHOWS A CODE.', 'POINT THE CAMERA AT IT.']).forEach((l, i) => this.text(rc, p.y + 30 + i * 11, l, GREY, 1, 0));
