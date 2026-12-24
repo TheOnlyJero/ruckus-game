@@ -45,7 +45,8 @@ export class Match {
       const pips = [], py = small ? 36 : 43;
       for (let k = 0; k < f.stocks; k++) pips.push(s.uiAdd.image(left ? x + k * 11 : x - 9 - k * 11, py, this.icon(f.colors.near)).setOrigin(0, 0).setDepth(60));
       const it = f.item ? s.uiAdd.image(left ? x + 1 : x - 1, py + 11, itemFrameTexture(s, f.item, 0).key).setOrigin(o, 0).setDepth(60).setScale(f.item.hudScale || 1) : null;      // the item: lit when it is ready, dim while it grows back
-      return { name, pct, pips, it, shown: -1, shake: 0, small, left, x };
+      const tw = f.twins ? s.uiAdd.image(left ? x + (small ? 34 : 62) : x - (small ? 34 : 62), small ? 21 : 25, pixelText(s, '0%', WHITE, small ? 1 : 2)).setOrigin(o, 0).setDepth(60) : null;      // (the second twin's own damage)
+      return { name, pct, pips, it, tw, twp: -1, shown: -1, shake: 0, small, left, x };
     });
   }
   updateHud(rdt) {
@@ -56,6 +57,7 @@ export class Match {
       h.shake = Math.max(0, h.shake - rdt);
       h.pct.y = 19 + (h.shake > 0 ? (Math.floor(h.shake * 40) % 2 ? -2 : 2) : 0);
       h.pips.forEach((pip, k) => pip.setAlpha(k < f.stocks ? 1 : 0.22));
+      if (h.tw) { const q = f.twins.alive ? Math.min(999, Math.round(f.twins.b.percent)) : -2; h.tw.setX(h.left ? h.x + h.pct.width + 6 : h.x - h.pct.width - 6); if (q !== h.twp) { h.twp = q; h.tw.setTexture(pixelText(this.s, q < 0 ? 'OUT' : `${q}%`, q < 0 ? GREY : pctColor(q), h.small ? 1 : 2)); } }
       if (h.it) h.it.setAlpha(f.itemReady ? 1 : 0.25);
     });
   }
@@ -196,7 +198,7 @@ export class Match {
       x = o ? o.x + (o.x > W / 2 ? -1 : 1) * LEVEL.respawnDist : at; x = clamp(x, 90, W - 90); f.gateX = null;
     }
     if (this.s.itemRandom && !this.s.guest) this.s.rerollItem(f);
-    f.respawn(Math.round(x), 10); f.facing = x < W / 2 ? 1 : -1; f.setFlipX(f.facing < 0);
+    f.respawn(Math.round(x), 10); f.facing = x < W / 2 ? 1 : -1; f.setFlipX(f.facing < 0); if (f.twins) f.twins.back();
     this.s.sfx.play('respawn', { x: f.x });
   }
   /** BIG LEVEL: too much damage. No need to be thrown out: he goes up in a blast where he stands, and that is a lost stock */
@@ -211,6 +213,7 @@ export class Match {
     this.slow(0.2, 1.7); this.s.hitStop(0.2); this.banner('GAME OVER', RED, 8, 1.3, 0.34); this.flash(0.9, 0.3); this.s.sfx.play('koFinal'); this.s.horde.onOver();
   }
   knockOut(f) {
+    if (f.twins && f.twins.takeOver()) return;      // (TWINS: the other one fights on, no stock is lost)
     const ex = clamp(f.x, 0, this.A.w), ey = clamp(f.y, Math.max(0, this.s.camera.rect.y), this.A.h), mid = this.s.camera.cx;
     f.stocks--; f.die(); f.respawnT = 1.1;
     this.koBurst(ex, ey);

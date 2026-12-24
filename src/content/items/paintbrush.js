@@ -1,0 +1,33 @@
+// Drawn by tools/content/make_new.py (change it there, or paint over the rows here).
+export default {
+  id: 'paintbrush',
+  name: 'PAINTBRUSH',
+  kind: 'SPECIAL',
+  behave: 'brush',
+  pal: { a: '#2a1624', b: '#ffa0cc', c: '#fff0d8', d: '#f8589c', e: '#f4f6fa', f: '#f4bc3c', g: '#b6c0d6', h: '#d8c0b0', i: '#f0c078', j: '#c8844c', k: '#c4307c', l: '#8e5236', m: '#7e8aac' },
+  hand: [
+    { ax: 8, ay: 7, rows: [
+      '.............................aaaaaaa....',
+      '..........................aaabbbbbbbaa..',
+      '..................aaaaaaaaccbbbbbbdddba.',
+      '..................aefggfacccbbbdddddddda',
+      '..................aefggfaccbbdddddddddda',
+      '.aaaaaaaaaaaaaaaaaagfggfacchbddddddddda.',
+      'aiiiiiiiiiiiiiiiiiagfggfacccdddddddddda.',
+      'ajajjjjjjjjjjjjjjjagfggfaccccddddddddda.',
+      'ajjjjjjjjjjjjjjjjjagfggfacchdddddddddka.',
+      'alllllllllllllllllamfmmfacccdddddddddka.',
+      '.aaaaaaaaaaaaaaaaaamfmmfaccdddddddddkka.',
+      '..................amfmmfahhdddddddkkka..',
+      '..................aaaaaaaahhkkkkkkkkka..',
+      '..........................aaakaaakkaa...',
+      '............................aka.aka.....',
+      '............................ada..a......',
+      '.............................a..........',
+    ] },
+  ],
+  rot: true,
+  baseRot: 0,
+  backScale: 0.8,
+  hudScale: 0.7,
+};

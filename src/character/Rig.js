@@ -69,6 +69,7 @@ export class StickmanRenderer {
 
   map(pt) { // design units -> supersampled pixels
     const { F, S, Fy, K } = this;
+    if (this.puddle > 0.01) { const q = this.puddle; pt = [DESIGN.centreX + (pt[0] - DESIGN.centreX) * (1 + 0.5 * q), 60 - (60 - pt[1]) * (1 - 0.94 * q)]; }      // INK melts: everything sinks into the floor
     return [(F / 2 + (pt[0] - DESIGN.centreX) * S) * K, (Fy + (pt[1] - 60) * S) * K];
   }
 
@@ -164,6 +165,24 @@ export class StickmanRenderer {
     ctx.lineWidth = 2.2 * this.thick * this.S * this.K; ctx.lineJoin = 'round'; ctx.stroke();      // (rounds the corners)
   }
 
+  /** INK: runny feet in a small puddle, drips off the arms, a curl on the head. t = his own clock */
+  inkBody(n, J, t) {
+    const q = this.puddle || 0, fr = (v) => v - Math.floor(v), low = Math.max(J.legs[0].foot[1], J.legs[1].foot[1]), hx = J.hip[0];
+    for (const l of J.legs) this.disc(n, l.foot, 2.9);
+    if (low > 56 && (this.inkGround ?? true) || q > 0.2) { const w = 7.5 + 1.2 * Math.sin(t * 3) + 5 * q, x = (J.legs[0].foot[0] + J.legs[1].foot[0]) / 2; this.stroke(n, [[x - w, 59.2], [x + w + 1, 59.2]], 2.2 + 3.4 * q); this.disc(n, [x + w + 4.4 + Math.sin(t * 2), 59.6], 0.9); }
+    if (q > 0.5) { for (let i = 0; i < 3; i++) this.disc(n, [hx - 8 + i * 8, 60 - 30 * (0.5 + 0.5 * Math.sin(t * 11 + i * 2))], 2.2); return; }
+    const drip = (p, k, len) => { const u = fr(t * 0.55 + k), l = Math.min(1, u * 1.6) * len; this.stroke(n, [p, [p[0], p[1] + l]], 1.7); if (u > 0.62) this.disc(n, [p[0], p[1] + len + (u - 0.62) * 34], 1.2); };
+    drip(J.arms[0].elbow, 0.1, 4.5); drip(J.arms[1].hand, 0.55, 5); drip([J.hip[0] - 3, J.hip[1] - 2], 0.8, 5);
+    const h = J.head, s = Math.sin(t * 2.4); this.stroke(n, [[h[0] - 1, h[1] - 3.6], [h[0] - 3.4, h[1] - 7.6], [h[0] - 6.6 - s * 0.6, h[1] - 7.4 + s * 0.5]], 2.4); this.disc(n, [h[0] - 7.4 - s * 0.6, h[1] - 6.2 + s * 0.5], 1.5);
+  }
+  /** the wet shine: a few light pixels on the side the light comes from */
+  inkShine(J) {
+    const c = this.colors.near.map((v) => Math.round(v + (255 - v) * 0.62)), d = this.colors.near.map((v, i) => Math.round(v + ([150, 130, 230][i] - v) * 0.45)), F = this.F, o = this.out.data, nm = this.nearMask, u = Math.max(1, Math.round(this.S));
+    const put = (p, dx, dy, w, h, col) => { const m = this.map(p), x0 = Math.round(m[0] / this.K + dx * this.S), y0 = Math.round(m[1] / this.K + dy * this.S); for (let y = y0; y < y0 + h * u; y++) for (let x = x0; x < x0 + w * u; x++) { if (x < 0 || y < 0 || x >= F || y >= F || !o[(y * F + x) * 4 + 3]) continue; const i = (y * F + x) * 4; o[i] = col[0]; o[i + 1] = col[1]; o[i + 2] = col[2]; } };
+    void nm; if (this.puddle > 0.5) { put([DESIGN.centreX, 58], -8, -1, 7, 1, c); put([DESIGN.centreX, 58], 2, -1, 3, 1, d); return; }
+    put(J.head, -3, -3, 2, 1, c); put(J.head, -4, -2, 1, 2, c); put(J.head, 1, 3, 2, 1, d); const q = [(J.shoulder[0] + J.hip[0]) / 2, (J.shoulder[1] + J.hip[1]) / 2]; put(q, -2, -4, 1, 4, c); put(q, -2, 1, 1, 1, c); put(q, 1, 0, 1, 4, d);
+  }
+
   /** seen from the front a wide body has its arms out at the sides of the V and its legs apart; from the side they stay in line. Moves every joint of a limb sideways (across the torso) */
   spread(J, sp) {
     const fr = Math.abs(Math.sin(J.headYaw || 0));
@@ -197,7 +216,8 @@ export class StickmanRenderer {
     if (sp && sp.delt) this.disc(n, J.arms[0].root, sp.delt);
     if (sp && sp.fist) this.disc(n, J.arms[0].hand, sp.fist);
     this.stroke(n, [J.head, J.shoulder], D.neckW);
-    const h = this.map(J.head), hc = this.cxHead; hc.beginPath(); hc.arc(h[0], h[1], D.headR * this.headMul * this.S * K, 0, Math.PI * 2); hc.fill();
+    const ink = !!(sp && sp.ink); if (ink) { this.inkT = (this.inkT || 0) + 1 / 60; this.inkBody(n, J, this.inkT); }
+    const h = this.map(J.head), hc = this.cxHead; hc.beginPath(); hc.arc(h[0], h[1], D.headR * (1 - 0.5 * (this.puddle || 0)) * this.headMul * this.S * K, 0, Math.PI * 2); hc.fill();
 
     const far = this.cxFar.getImageData(0, 0, F * K, F * K).data, near = this.cxNear.getImageData(0, 0, F * K, F * K).data, hd = this.cxHead.getImageData(0, 0, F * K, F * K).data;
     const nm = this.nearMask || (this.nearMask = new Uint8Array(F * F)); nm.fill(0);
@@ -211,6 +231,7 @@ export class StickmanRenderer {
       else if (sf >= need) { o[p] = this.colors.far[0]; o[p + 1] = this.colors.far[1]; o[p + 2] = this.colors.far[2]; o[p + 3] = 255; }
       else o[p + 3] = 0;
     }
+    if (ink) this.inkShine(J);
     if (this.wing && this.wingSeparate) {      // the fighter keeps the wings on a bigger picture of their own (not cut off at the edge, and behind every other fighter when they are on his back)
       const WP = this.wingPad || WING_PAD, W = F + 2 * WP, wb = this.wbuf || (this.wbuf = new ImageData(W, W)); wb.data.fill(0);
       if (this.item && !this.itemHeld && !this.wing.front) {      // what he carries on his back goes BEHIND the wings: it is drawn on the wings' picture first
@@ -223,7 +244,7 @@ export class StickmanRenderer {
     else if (this.wing && !this.wing.front) this.stampWings(J0, false);      // wings on the back: only into empty pixels, so they sit behind him
     if (this.item && !(this.wingSeparate && this.itemOnWings)) this.stampItem(J0);      // the item goes on the back (or in the hand), under the hat
     if (this.wing && this.wing.front && !this.wingSeparate) this.stampWings(J0, true);      // wings wrapped round the front go over the body
-    if (this.hat) stampHat(this.out, this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
+    if (this.hat) stampHat(this.out, (this.hatMood && this.hat.states && this.hat.states[this.hatMood]) || this.hat, h[0] / K, h[1] / K, this.S * this.headMul, J.headLean || 0, J.headPitch || 0, J.headYaw || 0);      // the hat goes on last, on top of everything
     return this.out;
   }
 }

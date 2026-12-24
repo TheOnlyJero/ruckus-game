@@ -24,7 +24,7 @@ function steer(e, wx, wy, sp, dt) { const k = Math.min(1, dt * 2.6); e.vx += (cl
 /** it touches a player: that is the hit (each player once per `hit` set) */
 function touchHit(e, hit, mul = 1) {
   const H = e.scene.horde; let res = null;
-  for (const p of H.humans) {
+  for (const p of H.bodies || H.humans) {
     if (p.dead || hit[p.uid] || !overlap(e, p, 3)) continue; hit[p.uid] = true;
     res = H.hurtPlayer(e, p, { dmg: mul }, Math.sign(p.x - e.x) || e.facing);
   }
@@ -57,7 +57,7 @@ const plane = {
         e.vanish(); return;
       }
     } else {
-      for (const p of H.humans) {
+      for (const p of H.bodies || H.humans) {
         if (p.dead || (s.hitCd > 0) || !overlap(e, p, 2)) continue;
         const res = H.hurtPlayer(e, p, { dmg: 1 }, f);
         if (res === 'parried') e.s.mode = 'fly'; else { sc.spark(Math.round(e.x), Math.round(e.y - 6), [[255, 255, 255], [200, 200, 230]], 8); s.hitCd = 0.7; }      // it survives the hit and flies on
@@ -127,7 +127,7 @@ const eyeboss = {
         e.vx *= 0.9; e.vy *= 0.9; const T = 1.5, q = Math.min(1, s.t / T), fxp = s.x0 + (s.x1 - s.x0) * q, pp = e.pupilPos(), x0 = pp.x, y0 = pp.y;        // the beam starts at the pupil
         const ang = Math.atan2(a.gy - y0, fxp - x0), x1 = x0 + Math.cos(ang) * 460, y1 = y0 + Math.sin(ang) * 460, ey = Math.min(y1, a.gy + 2), ex = x0 + (x1 - x0) * ((ey - y0) / (y1 - y0 || 1));
         H.beam(x0, y0, Math.atan2(ey - y0, ex - x0), Math.hypot(ex - x0, ey - y0), Math.floor(s.t * 16));      // muzzle + tiled mid + tip (assets/fx/eye)
-        for (const p of H.humans) {
+        for (const p of H.bodies || H.humans) {
           if (p.dead || s.hit[p.uid]) continue; const b = p.body; let on = false;
           for (let i = 0; i <= 48 && !on; i++) { const x = x0 + (ex - x0) * i / 48, y = y0 + (ey - y0) * i / 48; if (x > b.left - 4 && x < b.right + 4 && y > b.top - 4 && y < b.bottom + 4) on = true; }
           if (on) { s.hit[p.uid] = true; H.hurtPlayer(e, p, { dmg: 1.1 }, Math.sign(p.x - e.x) || 1); }
@@ -296,7 +296,7 @@ const bomber = {
     if (!e.hasBomb || Math.hypot(e.vx, e.vy) < 150) return;
     const H = e.scene.horde;
     for (const o of H.enemies) if (o !== e && !o.dying && !o.dead && o.ai !== 'plane' && overlap(e, o, 0)) { boom(e); return; }
-    for (const p of H.humans) if (!p.dead && overlap(e, p, 0)) { boom(e); return; }
+    for (const p of H.bodies || H.humans) if (!p.dead && overlap(e, p, 0)) { boom(e); return; }
   },
   /** called when it is K.O.'d: a short fuse goes off right there, a long one leaves the live bomb on the floor */
   died(e) {

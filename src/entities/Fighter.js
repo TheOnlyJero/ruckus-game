@@ -32,10 +32,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this); scene.physics.add.existing(this);
     this.character = CHARACTERS[character]; this.stat = this.character.stats; this.size = this.character.size || 1; this.uid = UID; this.fname = name; this.colors = colors; this.hat = hat; this.item = item; this.traits = { shield: 'normal', style: 'normal', ...(traits || {}) }; this.set = movesetFor(this.character, this.traits.style); this.styleSpeed = this.set.speed || 1; this.wings = !!this.character.wings; this.airJumps = 0; this.flapT = 0; this.wingT = 0; this.lastVy = 0; this.counterT = 0; this.guardT = 0; this.parryOpen = 0; this.parryCd = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.bubbleT = 0; this.bubblePop = 0; this.rollT = 0; this.rollCd = 0; this.rollDir = 1; this.texKey = key; this.tex = tex;
     this.animator = new StickmanAnimator({ size: F, scale: CHARACTER.scale * this.size, shape: this.character.shape, feetRow: CHARACTER.feetRow, thick: CHARACTER.thick, headMul: CHARACTER.headMul, cover: CHARACTER.cover, colors, hat });
-    this.animator.floatIdle = !!this.character.float;
+    this.animator.floatIdle = !!this.character.float; this.animator.drunk = this.traits.style === 'drunken'; this.absorb = 0; this.absorbT = 0; this.swayCd = 0; this.inkFast = 0; this.puddled = false; this.moodT = 0; this.bodyH = 0;
     if (this.character.wings) this.initWingLayer(scene, F);      // (the ANGEL hovers when he stands)
     const bw = Math.round(PLAYER.bodyW * (this.size > 1 ? this.size * 1.3 : 1)), bh = Math.round(PLAYER.bodyH * this.size);      // a bigger fighter is a bigger target
     this.body.setSize(bw, bh).setOffset((F - bw) / 2, CHARACTER.feetRow - bh);
+    this.bodyW = bw; this.bodyH = bh;
     this.body.setGravityY(PLAYER.gravity);
     this.setCollideWorldBounds(false);                 // leaving the blast zone costs a stock (the match decides)
     this.coyote = 0; this.buffered = 0; this.facing = facing; this.setFlipX(facing < 0);
@@ -57,7 +58,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       if (Math.abs(c.moveX) > Math.abs(moveX)) moveX = c.moveX;
       held = held || c.jumpHeld; pressed = c.jumpPressed || pressed;
     }
+    if (this.twins) this.twins.record({ moveX, moveY, jumpHeld: held, jumpPressed: pressed, hitPressed: hitP, hitHeld: hitH, guardHeld: guardH });      // (the second twin does the same a moment later)
     if (this.dead) return;
+    this.absorbT = Math.max(0, this.absorbT - dt); if (this.absorbT <= 0) this.absorb = 0; this.swayCd = Math.max(0, this.swayCd - dt); this.inkFast = Math.max(0, this.inkFast - dt);
     this.stun = Math.max(0, this.stun - dt); this.invuln = Math.max(0, this.invuln - dt); this.flash = Math.max(0, this.flash - dt);
     this.chainT = Math.max(0, (this.chainT || 0) - dt); if (this.chainT <= 0) this.chain = 0;          // how many hits in a row he has taken (each hit keeps the chain alive for a second)
     if (this.stun > 0 && (this.chain || 0) >= 5 && guardH) this.breakFree();                           // comboed 5+ times: holding guard breaks out of it
@@ -119,7 +122,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       this.scene.sfx.swing(this.move, this.x);
       this.moveT = 0; this.moveSpeed = this.combo.speed * (this.character.attack || 1) * this.styleSpeed; this.moveId++; this.hitBuf = 0; this.lunged = false;
     }
-    this.moveAt = this.move ? this.moveT / this.moveSpeed : 0;         // time in the move at normal speed (what the pose uses)
+    this.moveAt = this.move ? this.moveT / this.moveSpeed : 0; this.setPuddle(this.isMelted());         // time in the move at normal speed (what the pose uses)
 
     if (hurt) {
       // knocked back: no control, just sliding (a little friction on the ground)
@@ -127,7 +130,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     } else {
       // --- horizontal: eased toward the target speed, never snapped ---
       const busy = this.move && onGround ? 0.3 : this.guarding && onGround ? COMBAT.guardMove : 1;
-      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed * (this.webT > 0 ? 0.45 : 1) * (this.glueT > 0 ? 0.4 : 1) * (this.hordeSpeed || 1);      // (hordeSpeed: the Horde SPEED pickup)      // (WEBBED by a big spider: slow)
+      let target = Math.sign(moveX) * speedFor(Math.abs(moveX)) * busy * this.stat.speed * (this.webT > 0 ? 0.45 : 1) * (this.glueT > 0 ? 0.4 : 1) * (this.hordeSpeed || 1) * (this.inkFast > 0 ? 1.3 : 1);      // (hordeSpeed: the Horde SPEED pickup)      // (WEBBED by a big spider: slow)
       this.carryT = Math.max(0, (this.carryT || 0) - dt);
       if (this.carryT > 0 && Math.sign(moveX) === Math.sign(this.carryV) && Math.abs(moveX) > 0.05) target = Math.sign(moveX) * Math.max(Math.abs(target), Math.abs(this.carryV));      // the speed of the turn is kept for a moment, not eased back down to a walk
       this.runT = Math.max(0, (this.runT || 0) - dt);
@@ -167,7 +170,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.setRotation(this.rollT > 0 ? (1 - this.rollT / 0.26) * Math.PI * 2 * this.rollDir : 0);      // a roll tumbles
 
     // --- look ---
-    this.itemLook();
+    this.itemLook(); this.hatMood(dt, hurt);
     this.ghostTick(dt);
     this.wingLook(dt, onGround, b.velocity.y, hurt);
     const img = this.animator.update(dt, { speed: Math.abs(b.velocity.x), vy: b.velocity.y, onGround, move: this.move, at: this.moveAt, guard: this.guarding, hurt: hurt ? this.hurtPose : false, world: this.worldInfo(b.velocity.x, b.bottom) });
@@ -193,6 +196,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     const g = this.fg; g.clear();
     if (this.dead || !this.visible) return;
     const m = this.move, t = sc.time.now / 1000;
+    // --- ABSORB: what he has saved up glows round his fist. The SLEEPY CAT snores
+    if (this.absorb > 0) { const h = this.handPos(), k = this.absorb / 14, r = 2 + Math.round(4 * k + Math.sin(t * 14)); g.fillStyle(0xff8cdc, 0.3).fillCircle(Math.round(h[0]), Math.round(h[1]), r + 3); g.fillStyle(0xff8cdc, 0.9).fillCircle(Math.round(h[0]), Math.round(h[1]), r); g.fillStyle(0xffffff, 1).fillRect(Math.round(h[0]) - 1, Math.round(h[1]) - 1, 2, 2); }
+    if (this.hat && this.hat.id === 'sleepycat' && this.moodT <= 0 && !m && !this.puddled) { const u = (t * 0.55 + this.uid * 0.3) % 1, zx = Math.round(this.x + this.facing * (11 + 5 * u)), zy = Math.round(this.y - 30 * this.size - 12 - 12 * u); if (u < 0.85) { g.fillStyle(0xffffff, 0.9 * (1 - u)); g.fillRect(zx, zy, 4, 1).fillRect(zx + 2, zy + 1, 1, 1).fillRect(zx + 1, zy + 2, 1, 1).fillRect(zx, zy + 3, 4, 1); } }
     // --- telegraph
     if (m && !m.special && (this.isFinisherMove(m) || this.isHeavyMove(m)) && this.moveAt < m.t[0]) {
       const k = Math.max(0, Math.min(1, this.moveAt / m.t[0])), fin = this.isFinisherMove(m), col = fin ? 0xffd23c : 0xffffff;
@@ -295,6 +301,19 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
     this.specialAim = m.special.endsWith('throw') ? (up ? -1 : down ? 1 : 0) : 0;
     this.move = m; this.moveT = 0; this.moveSpeed = 1; this.moveId++; this.hitBuf = 0; this.specialBuf = 0; this.lunged = true; this.spawned = false; this.guarding = false;
   }
+  // ---- INK's puddle
+  isMelted() { const m = this.move; return !!m && !!m.puddle && this.moveAt >= m.t[0] * 0.5 && this.moveAt < m.t[0] + m.t[1]; }
+  /** a puddle is as low as the floor: what does not reach down there goes over him */
+  setPuddle(on) {
+    this.animator.melt = on; if (this.puddled === on || !this.body) return; this.puddled = on; const F = CHARACTER.frame, h = on ? 11 : this.bodyH;
+    this.body.setSize(this.bodyW, h).setOffset((F - this.bodyW) / 2, CHARACTER.feetRow - h); const b = this.body, d = (on ? 1 : -1) * (this.bodyH - 11); b.position.y += d; b.prev.y += d; b.prevFrame.y += d; b.updateCenter();      // (his feet stay where they are, in this very frame)
+    if (on) this.scene.spark(Math.round(this.x), Math.round(this.body.bottom - 3), [[18, 14, 36], [60, 48, 102], [140, 132, 208]], 9);
+  }
+  /** hats that react: the knight's visor comes down while he guards, the cat wakes up when he is hit */
+  hatMood(dt, hurt) {
+    const h = this.hat; if (!h || !h.states) return; if (hurt && !this.wasHurt && h.states.hurt) { if (this.moodT <= 0 && !this.puppet) this.scene.sfx.play('hiss', { x: this.x }); this.moodT = 1.5; } this.wasHurt = hurt; this.moodT = Math.max(0, this.moodT - dt);
+    this.animator.renderer.hatMood = this.moodT > 0 && h.states.hurt ? 'hurt' : this.guarding && h.states.guard ? 'guard' : null;
+  }
   /** what the item looks like right now: on his back when it is ready, in his hand from the start of the move until it is thrown or placed, gone while it grows back */
   itemLook() {
     const r = this.animator.renderer, m = this.move, held = !!(m && m.special && (this.moveAt < m.spawnAt || m.keepHeld));
@@ -321,6 +340,9 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   receive(hit) {
     if (this.dead || this.invuln > 0) return 'none';
     if (hit.src && hit.src !== this && hit.src.team === this.team) return 'none';      // teams: no friendly fire
+    if (hit.melee && !hit.grab && this.move && this.move.sway && this.swayCd <= 0 && this.stun <= 0 && this.moveAt < this.move.t[0]) {      // DRUNKEN: he happens to lean the other way
+      this.swayCd = 4; this.invuln = Math.max(this.invuln, 0.12); this.scene.popText(this.x, this.y - 32, 'SWAY!', [120, 230, 170]); this.scene.sfx.play('whoosh', { x: this.x, rate: 1.5 }); return 'none';
+    }
     const facingAttacker = this.facing === -hit.dir;
     const guardable = !hit.grab;      // (a GRAB goes through every shield)
     if (guardable && this.traits.shield === 'bubble' && this.guarding && this.stun <= 0 && this.bubbleHp > 0) {      // BUBBLE: blocks from every side
@@ -333,7 +355,8 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
       return 'parried';
     }
     if (guardable && this.guarding && facingAttacker && this.stun <= 0) {                     // a guard only works against what you are facing
-      this.setVelocityX(hit.dir * 70 * UNITS);
+      this.setVelocityX(hit.dir * (this.traits.shield === 'absorb' ? 100 : 70) * UNITS);
+      if (this.traits.shield === 'absorb') { this.absorb = Math.min(14, this.absorb + hit.dmg * 0.5); this.absorbT = 6; this.scene.spark(Math.round(this.x + this.facing * 8), Math.round(this.y - 6), [[255, 140, 220], [255, 255, 255]], 5); }      // ABSORB: half of it goes into his fists (GameScene.resolve lets it out)
       if (this.traits.style === 'boxer') this.counterT = 0.8;      // BOXER: the next punch within this time is a counter-punch
       if (this.traits.shield === 'thorns' && hit.melee && hit.src && hit.src !== this) this.scene.thornsFx(this, hit.src, hit.dir);      // THORNS: the attacker pays
       return 'blocked';
@@ -359,7 +382,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   applySnap(a) {
     const [x, y, vx, vy, facing, ground, mv, at, guard, hurt, pc, sk, dead, fl, iv, cc, lk, st] = a;
     this.tgt = { x, y }; this.vx = vx; this.vy = vy; this.facing = facing; this.ground = !!ground; this.mvName = mv; this.moveAt = at; this.guarding = !!guard; this.hurtKeyNow = hurt;
-    this.chain = a[19] | 0; this.chainT = this.chain ? 0.5 : 0; const ii = a[20]; if (ii !== undefined && ii >= 0 && ITEMS[ii] && this.item !== ITEMS[ii]) { this.item = ITEMS[ii]; if (this.scene.match) this.scene.match.refreshItem(this); }
+    this.chain = a[19] | 0; this.chainT = this.chain ? 0.5 : 0; const ii = a[20]; if (ii !== undefined && ii >= 0 && ITEMS[ii] && this.item !== ITEMS[ii]) { this.item = ITEMS[ii]; if (this.scene.match) this.scene.match.refreshItem(this); } this.absorb = a[21] || 0;
     this.itemReady = a[18] !== 0; this.percent = pc; this.stocks = sk; this.flash = fl ? 0.05 : 0; this.invuln = iv; this.combo.count = cc; this.locked = !!lk; this.stats = { hits: st[0], dealt: st[1], maxCombo: st[2] };
     if (dead && !this.dead) { this.dead = true; this.setVisible(false); this.comboLabel.setVisible(false); this.shownCombo = 0; }
     else if (!dead && this.dead) { this.dead = false; this.setVisible(true); this.setPosition(x, y); }
@@ -367,7 +390,7 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   puppetStep(dt) {
     if (!this.tgt || this.dead) return;
     this.move = this.mvName ? moveByName(this.mvName) : null;      // (only for the item's look: a puppet runs no moves)
-    this.itemLook();
+    this.itemLook(); this.animator.melt = this.isMelted(); this.hatMood(dt, !!this.hurtKeyNow);
     const dx = this.tgt.x - this.x, dy = this.tgt.y - this.y;
     if (Math.abs(dx) + Math.abs(dy) > 80) this.setPosition(this.tgt.x, this.tgt.y);                       // a respawn or a big jump: no gliding
     else { const k = Math.min(1, dt * 32 + 0.05); this.setPosition(this.x + dx * k, this.y + dy * k); }
@@ -450,11 +473,11 @@ export class Fighter extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** out of the match for a moment (knocked out) */
-  die() { if (this.fg) this.fg.clear(); this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
+  die() { this.absorb = 0; if (this.puddled) this.setPuddle(false); this.animator.melt = false; if (this.fg) this.fg.clear(); this.dead = true; if (this.wingImg) this.wingImg.setVisible(false); if (this.bubbleG) this.bubbleG.clear(); this.setRotation(0); this.setVisible(false); this.body.enable = false; this.comboLabel.setVisible(false); this.shownCombo = 0; }
   /** back in: 0%, a short time where nothing can hurt it */
   respawn(x, y) {
     this.dead = false; this.setVisible(true); this.body.enable = true; this.setPosition(x, y); this.setVelocity(0, 0);
-    this.offT = 0; this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
+    this.offT = 0; this.absorb = 0; this.swayCd = 0; this.moodT = 0; this.setPuddle(false); this.percent = 0; this.stun = 0; this.move = null; this.guarding = false; this.invuln = 2; this.guardT = 0; this.parryOpen = 0; this.bubbleHp = 3; this.bubbleCd = 0; this.rollT = 0; this.chain = 0; this.chainT = 0; this.specialCd = 0; this.blastUsed = false; this.lastHitBy = {}; this.combo.blocked();
   }
-  destroy(fromScene) { if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.fg) this.fg.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
+  destroy(fromScene) { if (this.twins) { const b = this.twins.b; this.twins = null; b.destroy(fromScene); } if (this.wingImg) this.wingImg.destroy(); if (this.scene && this.wingKey && this.scene.textures.exists(this.wingKey)) this.scene.textures.remove(this.wingKey); if (this.comboLabel) this.comboLabel.destroy(); if (this.bubbleG) this.bubbleG.destroy(); if (this.fg) this.fg.destroy(); if (this.scene && this.scene.textures.exists(this.texKey)) this.scene.textures.remove(this.texKey); super.destroy(fromScene); }
 }

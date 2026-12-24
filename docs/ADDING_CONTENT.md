@@ -47,3 +47,10 @@ Each style is tuned to the body doing it (end of `src/combat/moves.js`): the bru
 ## Wings (the ANGEL)
 
 A character with `wings: true` (and `airJumps: 1` for the extra jump in the air) gets the feathered wings from `src/character/wingData.js` (10 openness steps, drawn in code). `Fighter.wingLook` picks the step every frame: tucked on the ground, a flap on the double jump, spread in the air, wrapped round the front while guarding. A move with `wing: 'slap' | 'sweep' | 'rise' | 'dive'` swings the wings (see MOVESETS.angel in `src/combat/moves.js`).
+
+## INK, TWINS and the things that came with them
+- **Hat states**: a hat can have `states: { guard: { side, front }, hurt: { side } }`: another look while the shield is up / just after a hit (`Fighter.hatMood`). The knight's visor and the sleepy cat use it.
+- **Pictures** of the two hats and two items: `tools/content/make_new.py`, one letter per pixel. Keep to 3 or 4 flat tones, a soft dark outline and one bold shape, like the older hats. `python3 tools/content/make_new.py out.png` only makes a preview.
+- **TWINS** (`src/entities/Twins.js`): the second body is a full Fighter in `f.twins.b`. It is NOT in `scene.fighters`: use `scene.bodies` (every body of the players) or `scene.targets` (those and the enemies) for anything that can hit. Online: `tw` in the snapshot.
+- **Fishing rod** (`src/items/FishHook.js`, net kind 7) and **paint / ink spots** (`src/items/Paint.js`, net kind 8).
+- **ABSORB** stores half of the blocked damage (at most 14, for 6 seconds) for the next hit. **DRUNKEN** sways out of one hit every 4 seconds (`Fighter.receive`).

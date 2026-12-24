@@ -17,7 +17,7 @@ export class Crew {
     if (this.views[slot]) return this.views[slot];
     const s = this.s, crew = this, H = Horde.prototype, bound = new Map();
     const horde = {
-      s: null, streak: 0, fx: this.fx, get humans() { return s.fighters.filter((f) => f.slot !== slot).concat(crew.sf.tricks.decoys(slot)); }, get enemies() { return crew.list; },
+      s: null, streak: 0, fx: this.fx, get humans() { return s.fighters.filter((f) => f.slot !== slot).concat(crew.sf.tricks.decoys(slot)); }, get bodies() { return this.humans.concat(s.partners.filter((f) => f.slot !== slot)); }, get enemies() { return crew.list; },
       scale: () => 1, summon() {},
       // the eyes' lasers and the big spider's webs, drawn and flown by the Horde's own code, one list per owner
       shots: [], bursts: [], stampPool: [], stampN: 0, stampRec: null, shotG: s.add.graphics().setDepth(43.6), shot: H.shot, shotsTick: H.shotsTick, stamp: H.stamp, stampBegin: H.stampBegin, orb: H.orb, burst: H.burst, burstsTick: H.burstsTick,
@@ -25,7 +25,7 @@ export class Crew {
       enemyStrike(en, def) {                       // like the Horde's, but the golem's shockwave runs along whatever floor he stands on
         const dir = en.facing, slam = def.slam, r = def.reach, x0 = slam ? en.x - r * 1.5 : dir > 0 ? en.x - 6 : en.x - r, x1 = slam ? en.x + r * 1.5 : dir > 0 ? en.x + r : en.x + 6;
         if (slam) { s.vfx('wave', Math.round(en.x), Math.round(en.y), 1, 2, 0); s.cameras.main.shake(300, 0.011); s.sfx.play('land', { x: en.x, vol: 1.4 }); } else s.sfx.play('whoosh', { x: en.x, rate: 0.8, vol: 0.7 });
-        for (const p of this.humans) { const b = p.body; if (p.dead || x0 > b.right || x1 < b.left || en.y - en.h > b.bottom || en.y < b.top || (slam && Math.abs(b.bottom - en.y) > 14)) continue; this.hurtPlayer(en, p, def, Math.sign(p.x - en.x) || dir); }
+        for (const p of this.bodies) { const b = p.body; if (p.dead || x0 > b.right || x1 < b.left || en.y - en.h > b.bottom || en.y < b.top || (slam && Math.abs(b.bottom - en.y) > 14)) continue; this.hurtPlayer(en, p, def, Math.sign(p.x - en.x) || dir); }
       },
       onKill(en) { const x = Math.round(en.x), y = Math.round(en.y - en.h / 2); s.sfx.play('enemyDie', { x }); s.spark(x, y, [[255, 255, 255], [255, 226, 96], [200, 80, 60]], 10); if (en.d.split) for (const d of [-1, 1]) { const e = crew.spawn(en.d.split, en.x + d * 6, en.y, en.slot, d); e.vx = d * 80; e.vy = -175; } },
     };
@@ -66,7 +66,7 @@ export class Crew {
   }
   /** the fighters' punches land on other people's creatures */
   melee() {
-    for (const p of this.s.fighters) {
+    for (const p of this.s.bodies) {
       if (p.dead) continue; const hb = p.hitbox(); if (!hb) continue;
       for (const e of this.list) { const b = e.body; if (e.dying || e.team === p.team || hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top || e.hitBy[p.uid] === p.moveId) continue; e.hitBy[p.uid] = p.moveId; Horde.prototype.playerHit.call({ s: this.s }, p, e, hb); }
     }

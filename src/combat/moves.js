@@ -85,6 +85,16 @@ Object.assign(MOVES, {
   k_fly:   sx(MOVES.airkick, 'k_fly', { r: 1.3, x0: 10 }),
   k_dive:  sx(MOVES.dive, 'k_dive', { d: 1.05 }),
   k_slide: { name: 'k_slide', ...ATTACK_POSES.k_slide, t: [0.10, 0.28, 0.30], dmg: 9, hitbox: { x0: 6, x1: 42, y0: -14, y1: 0 }, knock: { angle: 0.9, mul: 1.1 }, lunge: 200 * U, fx: 'slash', reaction: 'swept' },
+  // drunken: sway = while he winds up, the first blow that would land misses him (Fighter.receive, 4 s between two of those)
+  d_cup:   { name: 'd_cup', ...ATTACK_POSES.d_cup, t: [0.09, 0.07, 0.13], dmg: 4.5, hitbox: { x0: 2, x1: 27, y0: -44, y1: -20 }, knock: { angle: 0.35, mul: 0.9 }, lunge: 45 * U, fx: 'small', reaction: 'back', sway: true },
+  d_swing: { name: 'd_swing', ...ATTACK_POSES.d_swing, t: [0.11, 0.08, 0.17], dmg: 7, hitbox: { x0: 0, x1: 32, y0: -48, y1: -18 }, knock: { angle: 0.3, mul: 1.1 }, lunge: 55 * U, fx: 'slash', reaction: 'snap', sway: true },
+  d_lean:  { name: 'd_lean', ...ATTACK_POSES.d_lean, t: [0.14, 0.09, 0.20], dmg: 8, hitbox: { x0: 4, x1: 35, y0: -40, y1: -12 }, knock: { angle: 0.5, mul: 1.15 }, lunge: 0, fx: 'slash', reaction: 'fold', sway: true },
+  d_toast: { name: 'd_toast', ...ATTACK_POSES.d_toast, t: [0.12, 0.10, 0.22], dmg: 8, hitbox: { x0: -4, x1: 22, y0: -72, y1: -24 }, knock: { angle: 1.35, mul: 1.15 }, lunge: 0, fx: 'big', reaction: 'up', sway: true },
+  d_low:   { name: 'd_low', ...ATTACK_POSES.d_low, t: [0.10, 0.09, 0.26], dmg: 6, hitbox: { x0: 2, x1: 36, y0: -18, y1: -1 }, knock: { angle: 0.85, mul: 1.0 }, lunge: 30 * U, fx: 'slash', reaction: 'swept' },
+  d_fall:  { name: 'd_fall', ...ATTACK_POSES.d_fall, t: [0.17, 0.11, 0.32], dmg: 11, hitbox: { x0: 2, x1: 42, y0: -50, y1: -8 }, knock: { angle: 0.6, mul: 1.4 }, lunge: 95 * U, fx: 'big', reaction: 'snap', sway: true },
+  d_run:   { name: 'd_run', ...ATTACK_POSES.d_run, t: [0.11, 0.26, 0.30], dmg: 8, hitbox: { x0: -2, x1: 26, y0: -48, y1: -6 }, knock: { angle: 0.6, mul: 1.2 }, lunge: 165 * U, fx: 'big', reaction: 'back', sway: true },
+  d_air:   { name: 'd_air', ...ATTACK_POSES.d_air, t: [0.07, 0.19, 0.14], dmg: 6, hitbox: { x0: 0, x1: 33, y0: -42, y1: -8 }, knock: { angle: 0.35, mul: 1.0 }, lunge: 0, fx: 'slash', reaction: 'fold' },
+  d_drop:  { name: 'd_drop', ...ATTACK_POSES.d_drop, t: [0.07, 0.60, 0.18], dmg: 8.5, hitbox: { x0: -8, x1: 18, y0: -8, y1: 20 }, knock: { angle: -0.85, mul: 1.1 }, lunge: 0, fx: 'big', reaction: 'down', dive: true },
   // grappler
   g_shove: { name: 'g_shove', ...ATTACK_POSES.g_shove, t: [0.07, 0.07, 0.14], dmg: 5, hitbox: { x0: 2, x1: 20, y0: -44, y1: -18 }, knock: { angle: 0.2, mul: 1.1 }, lunge: 25 * U, fx: 'small', reaction: 'back' },
   g_knee:  { name: 'g_knee', ...ATTACK_POSES.g_knee, t: [0.08, 0.07, 0.16], dmg: 8, hitbox: { x0: 2, x1: 20, y0: -40, y1: -12 }, knock: { angle: 0.9, mul: 1.0 }, lunge: 20 * U, fx: 'slash', reaction: 'fold' },
@@ -103,15 +113,18 @@ export const STYLE_SETS = {
               chain: [['k_flick', 'k_front'], ['k_flick', 'k_front', 'k_round', 'k_axe'], ['k_front', 'k_round', 'k_axe', 'k_spin']], finisher: 'k_spin', speed: 1.1 },
   grappler: { sweep: MOVES.g_grab, upkick: MOVES.g_upper, dive: MOVES.g_dive, airkick: MOVES.g_air, dash: MOVES.g_tackle,
               chain: [['g_shove', 'g_elbow'], ['g_shove', 'g_elbow', 'g_knee'], ['g_elbow', 'g_knee', 'g_upper']], finisher: 'g_slam', speed: 1.08 },
+  drunken:  { sweep: MOVES.d_low, upkick: MOVES.d_toast, dive: MOVES.d_drop, airkick: MOVES.d_air, dash: MOVES.d_run,
+              chain: [['d_cup', 'd_swing'], ['d_cup', 'd_swing', 'd_lean'], ['d_swing', 'd_lean', 'd_toast']], finisher: 'd_fall', speed: 1.2 },
 };
 // --- STYLE x CHARACTER: each style is tuned to the body doing it, so nothing looks odd. The moves above are drawn for the stick; the BRUTE gets his heavy poses (bpunch, tiger, charge, bodyslam),
 // OCTO keeps his arms for punches and does every kick as a tentacle lash / whip / sweep (a `plan` in src/character/Tentacles.js, with the reach of a tentacle). Variants are made here, named name_b / name_o.
-const BRUTE_POSE = { b_jab: 'bpunch', b_cross: 'bpunch', b_hook: 'bpunch', b_upper: 'tiger', b_rise: 'tiger', b_rush: 'charge', b_drop: 'bodyslam', k_slide: 'charge', k_dive: 'bodyslam', g_tackle: 'charge', g_dive: 'bodyslam' };
-const BRUTE_EXTRA = { b_rush: { armor: true }, b_drop: { landSlam: true }, k_slide: { armor: true, fx: 'big', hitbox: { x0: -2, x1: 30, y0: -50, y1: -6 }, reaction: 'back', knock: { angle: 0.5, mul: 1.35 } }, k_dive: { landSlam: true }, g_tackle: { armor: true }, g_dive: { landSlam: true } };
+const BRUTE_POSE = { b_jab: 'bpunch', b_cross: 'bpunch', b_hook: 'bpunch', b_upper: 'tiger', b_rise: 'tiger', b_rush: 'charge', b_drop: 'bodyslam', k_slide: 'charge', k_dive: 'bodyslam', g_tackle: 'charge', g_dive: 'bodyslam', d_run: 'charge', d_drop: 'bodyslam' };
+const BRUTE_EXTRA = { b_rush: { armor: true }, b_drop: { landSlam: true }, k_slide: { armor: true, fx: 'big', hitbox: { x0: -2, x1: 30, y0: -50, y1: -6 }, reaction: 'back', knock: { angle: 0.5, mul: 1.35 } }, k_dive: { landSlam: true }, g_tackle: { armor: true }, g_dive: { landSlam: true }, d_run: { armor: true }, d_drop: { landSlam: true } };
 const OCTO_PLAN = { b_jab: 'o_jab', b_cross: 'o_cross', b_hook: 'o_cross', b_upper: 'o_jab', b_rise: 'o_jab', b_body: 'o_low', b_rush: 'o_cross', b_air: 'o_air', b_drop: 'o_dive',
   k_flick: 'o_lash', k_front: 'o_lash', k_round: 'o_whip', k_spin: 'o_whip', k_axe: 'o_whip', k_rise: 'o_up', k_sweep: 'o_low', k_fly: 'o_air', k_dive: 'o_dive', k_slide: 'o_low',
-  g_shove: 'o_jab', g_elbow: 'o_cross', g_knee: 'o_jab', g_upper: 'o_jab', g_slam: 'o_cross', g_air: 'o_air', g_dive: 'o_dive', g_tackle: 'o_low', g_grab: 'reel' };
-const OCTO_REACH = { k_flick: 50, k_front: 54, k_round: 58, k_spin: 62, k_axe: 46, k_sweep: 54, k_fly: 44, k_slide: 54, g_grab: 44 };      // (a tentacle reaches much farther than a leg)
+  g_shove: 'o_jab', g_elbow: 'o_cross', g_knee: 'o_jab', g_upper: 'o_jab', g_slam: 'o_cross', g_air: 'o_air', g_dive: 'o_dive', g_tackle: 'o_low', g_grab: 'reel',
+  d_cup: 'o_jab', d_swing: 'o_cross', d_lean: 'o_lash', d_toast: 'o_up', d_low: 'o_low', d_fall: 'o_whip', d_run: 'o_low', d_air: 'o_air', d_drop: 'o_dive' };
+const OCTO_REACH = { k_flick: 50, k_front: 54, k_round: 58, k_spin: 62, k_axe: 46, k_sweep: 54, k_fly: 44, k_slide: 54, g_grab: 44, d_lean: 50, d_low: 52, d_fall: 58, d_air: 44 };      // (a tentacle reaches much farther than a leg)
 const MOVE_KEYS = ['sweep', 'upkick', 'dive', 'airkick', 'dash'];
 export const CHAR_STYLE_SETS = {};
 for (const [char, suffix, tf] of [
@@ -141,6 +154,22 @@ Object.assign(MOVES, {
 });
 MOVESETS.angel = { sweep: MOVES.a_low, upkick: MOVES.a_rise, dive: MOVES.a_dive, airkick: MOVES.a_air, dash: MOVES.a_glide,
   chain: [['a_slap', 'jab', 'cross'], ['a_slap', 'a_sweep', 'cross', 'hook'], ['a_sweep', 'a_slap', 'uppercut']], finisher: 'a_burst' };
+// --- INK: gooey, a bit longer reach, light hits. `puddle` = he is a puddle while it lasts: low as the floor, so anything higher goes over him (Fighter.setPuddle); he comes up under your feet at the end.
+Object.assign(MOVES, {
+  i_slap:   sx(MOVES.cross, 'i_slap', { d: 0.9, hb: { x0: 3, x1: 34, y0: -42, y1: -20 }, lunge: 35 * U }),
+  i_lash:   sx(MOVES.front, 'i_lash', { d: 0.9, hb: { x0: 6, x1: 40, y0: -36, y1: -12 } }),
+  i_whip:   sx(MOVES.roundhouse, 'i_whip', { d: 0.9, hb: { x0: 4, x1: 43, y0: -54, y1: -22 } }),
+  i_spout:  sx(MOVES.upkick, 'i_spout', { d: 0.95, hb: { x0: -10, x1: 24, y0: -84, y1: -20 }, hop: 190 * U }),
+  i_splat:  sx(MOVES.uppercut, 'i_splat', { d: 1.05, hb: { x0: 0, x1: 34, y0: -58, y1: -10 }, knock: { angle: 0.95, mul: 1.35 } }),
+  i_air:    sx(MOVES.airkick, 'i_air', { d: 0.95, hb: { x0: 0, x1: 36, y0: -44, y1: -6 } }),
+  i_drop:   sx(MOVES.dive, 'i_drop', { d: 0.95 }),
+  i_puddle: { name: 'i_puddle', ...ATTACK_POSES.i_melt, t: [0.10, 0.36, 0.30], dmg: 7, hitbox: { x0: -14, x1: 20, y0: -13, y1: 0 }, knock: { angle: 1.15, mul: 0.95 }, lunge: 205 * U, fx: 'slash', reaction: 'swept', puddle: true },
+});
+MOVESETS.ink = { sweep: MOVES.i_puddle, upkick: MOVES.i_spout, dive: MOVES.i_drop, airkick: MOVES.i_air, dash: MOVES.i_puddle,
+  chain: [['jab', 'i_slap', 'i_lash'], ['jab', 'i_slap', 'i_lash', 'hook'], ['i_slap', 'i_lash', 'i_whip']], finisher: 'i_splat' };
+// (with a fighting style he keeps the puddle: stick down, or running for the grappler, whose grab is on stick down)
+CHAR_STYLE_SETS.ink = Object.fromEntries(Object.entries(STYLE_SETS).map(([k, set]) => [k, k === 'grappler' ? { ...set, dash: MOVES.i_puddle } : { ...set, sweep: MOVES.i_puddle }]));
+
 /** the moveset a fighter really uses: his character's, or his fighting style's tuned to his body (traits.style) */
 export const movesetFor = (character, style) => (STYLE_SETS[style] ? (CHAR_STYLE_SETS[character.moveset] && CHAR_STYLE_SETS[character.moveset][style]) || STYLE_SETS[style] : MOVESETS[character.moveset] || MOVESETS.stick);
 

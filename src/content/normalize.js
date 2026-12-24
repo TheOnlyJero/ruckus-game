@@ -24,7 +24,8 @@ export function normalizeHat(def) {
   if (def.views.side && def.views.side.w) return def;               // (already in the game's format: the generated hats)
   const side = sprite(def.views.side, def.pal), views = {};
   for (const n of ['side', 'qf', 'front', 'qb', 'back']) views[n] = def.views[n] ? sprite(def.views[n], def.pal) : side;
-  return { id: def.id, name: def.name, rarity: def.rarity || 'COMMON', views };
+  const states = def.states && Object.fromEntries(Object.entries(def.states).map(([s, v]) => { const sd = sprite(v.side, def.pal); return [s, Object.fromEntries(['side', 'qf', 'front', 'qb', 'back'].map((n) => [n, v[n] ? sprite(v[n], def.pal) : sd]))]; }));      // other looks of the same hat
+  return { id: def.id, name: def.name, rarity: def.rarity || 'COMMON', views, states };
 }
 
 /**
@@ -34,5 +35,5 @@ export function normalizeHat(def) {
  */
 export function normalizeItem(def) {
   if (def.hand[0].w) return def;                                    // (already in the game's format)
-  return { id: def.id, name: def.name, kind: def.kind || 'SPECIAL', behave: def.behave, moves: def.moves, backFlip: def.backFlip, back: def.back, grip: def.grip, muzzle: def.muzzle, rot: def.rot, backLayer: def.backLayer, still: def.still, baseRot: def.baseRot || 0, handScale: def.handScale, backScale: def.backScale, hudScale: def.hudScale, hold: def.hold || [0, 0], hand: def.hand.map((v) => sprite(v, def.pal)) };
+  return { id: def.id, name: def.name, kind: def.kind || 'SPECIAL', behave: def.behave, moves: def.moves, backFlip: def.backFlip, back: def.back, grip: def.grip, muzzle: def.muzzle, rot: def.rot, tip: def.tip, backLayer: def.backLayer, still: def.still, baseRot: def.baseRot || 0, handScale: def.handScale, backScale: def.backScale, hudScale: def.hudScale, hold: def.hold || [0, 0], hand: def.hand.map((v) => sprite(v, def.pal)) };
 }

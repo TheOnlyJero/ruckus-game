@@ -23,7 +23,8 @@ const compileView = (d) => {
 };
 const compile = (d) => {
   const views = Object.fromEntries(Object.entries(d.views).map(([n, v]) => [n, compileView(v)]));
-  return { id: d.id, name: d.name, rarity: d.rarity, views, ...views.side, reach: Math.max(...Object.values(views).map((v) => v.reach)) };   // (the side view's fields stay on the hat itself: w, h, ax, ay, px)
+  const states = d.states ? Object.fromEntries(Object.entries(d.states).map(([s, vs]) => [s, { views: Object.fromEntries(Object.entries(vs).map(([n, v]) => [n, compileView(v)])) }])) : null;      // (states: another look while something goes on, e.g. the knight's visor. Fighter.hatMood picks it)
+  return { id: d.id, name: d.name, rarity: d.rarity, views, states, ...views.side, reach: Math.max(...Object.values(views).map((v) => v.reach)) };   // (the side view's fields stay on the hat itself: w, h, ax, ay, px)
 };
 export const HATS = [...HAT_DATA, ...EXTRA_HATS.map(normalizeHat)].map(compile);      // (the generated hats, then the ones in src/content/hats)
 export const hatById = (id) => HATS.find((h) => h.id === id) || null;

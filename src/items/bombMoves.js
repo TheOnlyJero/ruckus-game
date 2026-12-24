@@ -134,3 +134,52 @@ Object.assign(BOMB_MOVES, {
 });
 ITEM_MOVES.sword = { throw: 'swslash', up: 'swthrust', down: 'swplunge' };
 ITEM_MOVES.revdoor = { throw: 'drslam', up: 'drlift', down: 'drtrap' };
+
+// ---- the FISHING ROD: the rod follows the forearm like the sword, so these arm angles are the cast ----
+export const ROD_POSES = {
+  cast: {
+    wind: pose({ ...S, lean: -0.22, headLean: -0.06, dx: -1.2, leg: [[0.55, 0.45], [-0.5, 0.35]], arm: [[2.7, 0.75], [0.6, 0.6]] }),                  // the rod back over his shoulder
+    hit: pose({ ...S, lean: 0.12, headLean: 0.05, dx: 1.4, leg: [[0.7, 0.5], [-0.6, 0.3]], arm: [[1.45, 0.45], [1.0, 0.9]] }),                          // forward, the tip a bit up. He keeps it like this while the hook is out
+    t: [0.12, 1.4, 0.1],
+  },
+  up: {
+    wind: pose({ ...S, lean: 0.15, headLean: 0.05, leg: [[0.6, 0.8], [0.3, 0.7]], arm: [[0.7, 0.5], [0.4, 0.6]] }),
+    hit: pose({ ...S, lean: -0.1, headLean: -0.15, headPitch: -0.25, lift: 2, leg: [[0.6, 0.95], [0.15, 0.8]], arm: [[2.5, 0.25], [2.1, 0.3]] }),
+    t: [0.08, 0.9, 0.12],
+  },
+  low: {
+    wind: pose({ ...S, lean: 0.3, headLean: 0.1, leg: [[0.8, 1.5], [0.5, 1.3]], arm: [[2.0, 0.6], [0.8, 0.6]] }),
+    hit: pose({ ...S, lean: 0.45, headLean: 0.12, leg: [[0.9, 1.6], [0.55, 1.45]], arm: [[1.1, 0.2], [0.9, 0.5]] }),
+    t: [0.09, 0.8, 0.12],
+  },
+};
+// ---- the PAINTBRUSH: big strokes: down (the wall), overhead (the platform), along the floor ----
+export const BRUSH_POSES = {
+  wall: {
+    wind: pose({ ...S, lean: -0.2, headLean: -0.08, dx: -1, leg: [[0.55, 0.5], [-0.5, 0.4]], arm: [[2.6, 0.3], [0.6, 0.5]] }),
+    keys: [pose({ ...S, lean: 0.1, headLean: 0.02, dx: 1, leg: [[0.65, 0.5], [-0.55, 0.35]], arm: [[1.7, 0.1], [0.4, 0.5]] })],
+    hit: pose({ ...S, lean: 0.35, headLean: 0.1, dx: 2.2, leg: [[0.85, 0.9], [-0.7, 0.3]], arm: [[0.95, 0.05], [0.5, 0.5]] }),
+    t: [0.13, 0.15, 0.24],
+  },
+  plat: {
+    wind: pose({ ...S, lean: 0.35, headLean: 0.1, leg: [[0.9, 1.6], [0.6, 1.5]], arm: [[-0.4, 0.2], [0.5, 0.4]] }),
+    hit: pose({ ...S, lean: 0.2, headLean: 0.15, headPitch: 0.3, lift: 5, leg: [[1.5, 1.9], [0.9, 2.0]], arm: [[0.7, 0.0], [1.4, 0.4]] }),              // knees up, the brush sweeps under his feet
+    t: [0.09, 0.2, 0.18],
+  },
+  floor: {
+    wind: pose({ ...S, lean: 0.4, headLean: 0.12, leg: [[0.8, 1.55], [0.5, 1.35]], arm: [[-0.3, 0.1], [0.4, 0.4]] }),
+    hit: pose({ ...S, lean: 0.6, headLean: 0.2, dx: 1.5, leg: [[1.0, 1.7], [0.4, 1.4]], arm: [[1.0, 0.0], [0.5, 0.4]] }),
+    t: [0.1, 0.18, 0.22],
+  },
+};
+Object.assign(BOMB_MOVES, {
+  // (cooldown 99 = until the hook is back: FishHook.end sets the real wait)
+  rodcast: { name: 'rodcast', ...ROD_POSES.cast, special: 'hthrow', spawnAt: ROD_POSES.cast.t[0] + 0.04, cooldown: 99, keepHeld: true },
+  rodup: { name: 'rodup', ...ROD_POSES.up, special: 'hup', spawnAt: ROD_POSES.up.t[0] + 0.03, cooldown: 99, keepHeld: true },
+  rodlow: { name: 'rodlow', ...ROD_POSES.low, special: 'hdown', spawnAt: ROD_POSES.low.t[0] + 0.04, cooldown: 99, keepHeld: true },
+  brwall: { name: 'brwall', ...BRUSH_POSES.wall, special: 'pwall', spawnAt: BRUSH_POSES.wall.t[0] + 0.08, cooldown: 4.6, keepHeld: true, dmg: 8, hitbox: { x0: 2, x1: 42, y0: -58, y1: -4 }, knock: { angle: 0.45, mul: 1.0 }, lunge: 0, fx: 'slash', reaction: 'snap' },
+  brplat: { name: 'brplat', ...BRUSH_POSES.plat, special: 'pplat', spawnAt: BRUSH_POSES.plat.t[0] + 0.02, cooldown: 4.2, keepHeld: true, dmg: 6, hitbox: { x0: -18, x1: 26, y0: -10, y1: 22 }, knock: { angle: -0.6, mul: 0.8 }, lunge: 0, fx: 'small', reaction: 'down' },
+  brfloor: { name: 'brfloor', ...BRUSH_POSES.floor, special: 'pfloor', spawnAt: BRUSH_POSES.floor.t[0] + 0.06, cooldown: 4.5, keepHeld: true, dmg: 6, hitbox: { x0: 0, x1: 44, y0: -18, y1: 0 }, knock: { angle: 0.8, mul: 0.8 }, lunge: 0, fx: 'slash', reaction: 'swept' },
+});
+ITEM_MOVES.rod = { throw: 'rodcast', up: 'rodup', down: 'rodlow' };
+ITEM_MOVES.brush = { throw: 'brwall', up: 'brplat', down: 'brfloor' };

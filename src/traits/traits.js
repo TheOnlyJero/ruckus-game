@@ -12,6 +12,7 @@ export const TRAIT_CATEGORIES = [
       { id: 'bubble', name: 'BUBBLE', col: [120, 200, 255], text: 'A BUBBLE THAT BLOCKS FROM EVERY SIDE, EVEN BEHIND. IT POPS AFTER 3 HITS.', tips: ['POPPED: NO GUARD FOR 5 SECONDS', 'GROWS BACK ONE HIT AT A TIME'] },
       { id: 'roll', name: 'ROLL', col: [255, 211, 74], text: 'GUARD WHILE MOVING TO ROLL THROUGH A HIT. STAND STILL AND IT BLOCKS LIKE NORMAL.', tips: ['SAFE FOR A SPLIT SECOND', 'ABOUT 1 SECOND BETWEEN ROLLS'] },
       { id: 'thorns', name: 'THORNS', col: [107, 227, 107], text: 'BLOCKED ATTACKERS GET HURT: 5% AND A SHOVE THAT BREAKS THEIR COMBO.', tips: ['PUNISHES BUTTON MASHERS', 'ONLY WORKS ON BLOCKED HITS'] },
+      { id: 'absorb', name: 'ABSORB', col: [255, 140, 220], text: 'SAVES HALF THE DAMAGE YOU BLOCK, UP TO 14%. YOUR NEXT BLOW ADDS IT.', tips: ['YOUR FISTS GLOW WHEN CHARGED', 'FADES AFTER 6 SECONDS', 'BLOCKING PUSHES YOU FARTHER'] },
     ],
   },
   {
@@ -21,6 +22,7 @@ export const TRAIT_CATEGORIES = [
       { id: 'boxer', name: 'BOXER', col: [255, 90, 74], text: 'FAST PUNCHES ONLY. BLOCK A HIT AND YOUR NEXT PUNCH IS A COUNTER, 50% HARDER.', tips: ['STICK DOWN: BODY HOOK', 'RUN AND HIT: SUPERMAN PUNCH', 'SHORT REACH, LIGHT KNOCKBACK'] },
       { id: 'kicker', name: 'KICKER', col: [255, 161, 58], text: 'LONG LEGS: KICKS REACH 30% FARTHER. AXE KICK, SPIN KICK AND A SLIDE.', tips: ['RUN AND HIT: SLIDE KICK', 'SLOWER SWINGS', 'CANNOT HIT FOES RIGHT ON YOU'] },
       { id: 'grappler', name: 'GRAPPLER', col: [176, 112, 255], text: 'SHORT AND HEAVY. STICK DOWN AND HIT GRABS AND THROWS, THROUGH ANY SHIELD.', tips: ['RUN AND HIT: SHOULDER TACKLE', 'SLOW GRAB, EASY TO DODGE', 'SHORT REACH'] },
+      { id: 'drunken', name: 'DRUNKEN', col: [120, 230, 170], text: 'STUMBLING MOVES THAT SWAY AWAY: THE FIRST BLOW THAT HITS YOUR WIND-UP MISSES.', tips: ['ONE SWAY EVERY 4 SECONDS', 'STICK UP: A TOAST WITH THE KNEE', 'GRABS STILL CATCH YOU'] },
     ],
   },
   // --- CUSTOM (cosmetic: they change how your fighter LOOKS, never how it fights; the lobby lists them on the CUSTOM screen, not the traits screen) ---

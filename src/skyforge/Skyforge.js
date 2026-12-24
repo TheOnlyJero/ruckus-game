@@ -185,7 +185,7 @@ export class Skyforge {
   /** walking or falling into the END of a plank (or ledge) that is level with your feet: you step up onto it instead of slipping through or past */
   ledges() {
     const floors = this.s.platforms.getChildren();
-    for (const f of this.s.fighters) {
+    for (const f of this.s.bodies) {
       const b = f.body; if (f.dead || !b.enable || b.blocked.down || b.touching.down || b.velocity.y < -5) continue;
       for (const r of floors) {
         const q = r.body; if (!q || !q.enable || !q.checkCollision.up) continue; const under = b.bottom - q.top; if (under <= 0.5 || under > LEDGE || b.right < q.left - 1 || b.left > q.right + 1) continue;

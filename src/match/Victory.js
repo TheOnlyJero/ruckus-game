@@ -67,6 +67,7 @@ export class Victory {
     this.tex = fresh(scene, 'vic_actor', FRAME, FRAME);
     this.cx = cx; this.feetY = feetY;
     this.actor = add(scene.uiAdd.image(cx, feetY - (FEET - FRAME / 2), 'vic_actor').setDepth(D + 5));
+    this.mate = winner.character.twins ? add(scene.uiAdd.image(cx - Math.round(SCALE * 17), feetY - (FEET - FRAME / 2), 'vic_actor').setDepth(D + 4).setFlipX(true).setTint(0xc8c8e0)) : null; if (this.mate) this.actor.x += Math.round(SCALE * 9);      // (TWINS: both of them dance)
     if (this.wtex) { this.wingImg = add(scene.uiAdd.image(cx, feetY - (FEET - FRAME / 2), 'vic_wings').setDepth(D + 4)); this.rays = add(scene.uiAdd.graphics().setDepth(D + 3)); this.orb = add(scene.uiAdd.graphics().setDepth(D + 7)); }
     this.drawActor(0);
 
@@ -132,7 +133,7 @@ export class Victory {
     const v = this.w.character.victory(t), p = { ...v.pose };
     if (v.wing !== undefined && this.rend.wing) this.rend.wing = { open: v.wing, front: false, far: Math.max(0, v.wing - 0.04 * Math.sin(t * 3)) };
     this.tex.context.putImageData(this.rend.render(solvePose(p)), 0, 0); this.tex.refresh();
-    this.actor.y = Math.round(this.feetY - (this.FEET - this.F / 2) - v.rise * this.S);
+    this.actor.y = Math.round(this.feetY - (this.FEET - this.F / 2) - v.rise * this.S); if (this.mate) this.mate.y = this.actor.y;
     if (this.wingImg) {
       this.wtex.context.putImageData(this.rend.wbuf, 0, 0); this.wtex.refresh(); this.wingImg.setPosition(this.actor.x, this.actor.y);
       const hand = this.rend.lastJ && this.rend.lastJ.arms ? this.rend.map(this.rend.lastJ.arms[0].hand) : null, K = this.rend.K;

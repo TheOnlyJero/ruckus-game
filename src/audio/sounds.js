@@ -164,6 +164,8 @@ export const SOUNDS = {
     tone({ f: 260, to: 60, att: 0.001, sus: 0.03, rel: 0.16, vol: 0.9 }),
     tone({ shape: 4, f: 800, rel: 0.08, filter: -900, vol: 0.5 }),
   ] },
+  hiss: { gain: 0.55, gap: 0.6, layers: [tone({ shape: 4, f: 3000, to: 3300, att: 0.02, sus: 0.16, rel: 0.2, filter: -3200, vol: 0.9 }), tone({ shape: 2, f: 420, to: 420, att: 0.02, sus: 0.05, rel: 0.14, filter: 1800, noise: 0.3, vol: 0.3 })] },      // the sleepy cat wakes up
+  splash: { gain: 0.6, gap: 0.08, layers: [tone({ shape: 4, f: 700, att: 0.004, sus: 0.03, rel: 0.13, filter: 1600, vol: 0.9 }), tone({ f: 420, to: 130, rel: 0.12, vol: 0.6 }), tone({ at: 0.06, f: 700, to: 1100, rel: 0.05, vol: 0.3 })] },
   // ---- SKYFORGE's cards: dealt, turned over, and the big ones
   cardDeal: { gain: 0.4, gap: 0.03, layers: [tone({ shape: 4, f: 1500, att: 0.004, sus: 0.01, rel: 0.05, filter: -1200, vol: 0.8 }), tone({ f: 240, to: 150, rel: 0.05, vol: 0.4 })] },
   cardFlip: { gain: 0.5, gap: 0.03, layers: [tone({ shape: 4, f: 2200, rel: 0.03, filter: -2000, vol: 0.7 }), tone({ at: 0.03, shape: 1, f: 520, to: 760, sus: 0.01, rel: 0.07, vol: 0.7 })] },

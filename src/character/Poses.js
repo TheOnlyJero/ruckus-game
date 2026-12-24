@@ -201,6 +201,30 @@ Object.assign(ATTACK_POSES, {
 
 void GA;
 
+// --- DRUNKEN style: leaning, stumbling, falling into it (angles after the drunken-fist forms: lean back with the cup hand, crane toast, stumble, falling strike)
+Object.assign(ATTACK_POSES, {
+  d_cup:   { wind: pose({ lean: -0.5, headLean: -0.25, dx: -1.5, leg: [[0.75, 0.2], [-0.2, 1.0]], arm: [[1.05, 1.75], [-0.7, 0.5]] }),                 // leaning far back, the cup at his mouth
+             hit:  pose({ lean: 0.35, headLean: -0.25, dx: 2.5, leg: [[0.8, 0.9], [-0.7, 0.4]], arm: [[1.6, 0.25], [-0.9, 0.6]] }) },
+  d_swing: { wind: pose({ lean: 0.25, headLean: -0.35, dx: -1, leg: [[0.45, 0.6], [-0.45, 0.7]], arm: [[-1.0, 0.7], [0.6, 1.5]] }),                    // swaying, then a loose backfist
+             hit:  pose({ lean: 0.45, headLean: 0.3, dx: 3, leg: [[1.0, 1.0], [-0.8, 0.2]], arm: [[1.75, 0.0], [-1.5, 0.2]] }) },
+  d_lean:  { wind: pose({ lean: -0.65, headLean: -0.3, dx: -2, leg: [[1.3, 1.6], [-0.2, 0.5]], arm: [[1.2, 1.7], [-0.9, 0.4]] }),                      // he almost falls over backwards, and the leg comes up
+             hit:  pose({ lean: -0.85, headLean: -0.3, dx: -1, leg: [[1.75, 0.05], [-0.15, 0.4]], arm: [[1.5, 1.5], [-1.4, 0.2]] }) },
+  d_toast: { wind: pose({ lean: -0.18, headLean: -0.35, leg: [[1.4, 1.75], [0, 0.35]], arm: [[1.75, 1.9], [0.35, 1.5]] }),                            // the crane: one knee up, a toast to you. Then the knee and the cup go up together
+             hit:  pose({ lean: -0.25, headLean: -0.4, lift: 4, leg: [[1.9, 1.5], [-0.15, 0.1]], arm: [[2.7, 0.3], [-0.6, 0.5]] }) },
+  d_low:   { wind: pose({ lean: 0.6, headLean: 0.1, leg: [[0.9, 1.7], [-0.3, 1.5]], arm: [[-0.3, 0.2], [-1.4, 0.3]] }),                                // sits down on the floor, legs out
+             hit:  pose({ lean: -0.95, headLean: -0.2, dx: 1.5, leg: [[1.5, 0.05], [1.2, 0.5]], arm: [[-0.9, 0.2], [-1.3, 0.2]] }) },
+  d_fall:  { wind: pose({ lean: -0.45, headLean: -0.3, lift: 1, leg: [[1.0, 1.2], [-0.2, 0.6]], arm: [[2.4, 0.4], [-0.7, 0.5]] }),                     // toppling forward with the whole body behind the fist
+             keys: [pose({ lean: 0.4, headLean: -0.1, dx: 1, leg: [[0.9, 1.2], [-0.6, 0.5]], arm: [[2.0, 0.1], [-1.3, 0.2]] })],
+             hit:  pose({ lean: 1.12, headLean: 0.35, dx: 4, leg: [[1.05, 1.4], [-0.95, 0.15]], arm: [[1.62, 0.0], [-1.75, 0.0]] }) },
+  d_run:   { wind: pose({ lean: 0.2, headLean: -0.3, leg: [[0.9, 0.9], [-0.6, 1.4]], arm: [[-0.35, 0.3], [-1.4, 0.4]] }),                              // he trips over his own feet, into you, shoulder first
+             hit:  pose({ lean: 0.95, headLean: 0.2, dx: 3, leg: [[0.9, 0.9], [-1.1, 0.4]], arm: [[-1.3, 0.3], [-1.6, 0.2]] }) },
+  d_air:   { wind: pose({ lean: -0.3, leg: [[0.9, 1.6], [0.4, 1.4]], arm: [[2.2, 0.5], [-1.0, 0.5]] }),
+             hit:  pose({ lean: -0.9, headLean: -0.2, leg: [[1.65, 0.05], [1.0, 1.3]], arm: [[-1.2, 0.3], [-1.6, 0.3]] }) },
+  d_drop:  { wind: pose({ lean: -0.2, leg: [[1.3, 1.6], [1.0, 1.5]], arm: [[2.4, 0.3], [-2.2, 0.3]] }),                                                // sits on you
+             hit:  pose({ lean: -0.45, headLean: 0.1, leg: [[1.55, 0.3], [1.3, 0.5]], arm: [[2.0, 0.2], [-1.8, 0.2]] }) },
+  i_melt:  { wind: pose({ lean: 0.3, headLean: 0.1, leg: [[1.0, 1.9], [0.7, 1.8]], arm: [[0.6, 0.2], [0.3, 0.2]] }), hit: pose({ lean: 0.5, leg: [[1.1, 2.1], [0.8, 2.0]], arm: [[0.8, 0.2], [0.2, 0.2]] }) },      // INK melts (the puddle itself is drawn by Rig.puddle)
+});
+
 // --- hit reactions, one per kind of hit ---
 export const HURT_POSES = {
   back:  HURT,                                                                                                                                  // straight punches: snapped back, arms up

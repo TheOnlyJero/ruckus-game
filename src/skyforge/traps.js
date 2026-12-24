@@ -9,7 +9,7 @@ import { grounded } from './gear.js';
 const INK = 0x0a060e, WHITE = 0xffffff;
 const hit = (b, r, pad = 0) => b.right > r.x - pad && b.left < r.x + r.w + pad && b.bottom > r.y - pad && b.top < r.y + r.h + pad;
 const stands = (f, r) => grounded(f) && Math.abs(f.body.bottom - r.y) < 4 && f.body.right > r.x && f.body.left < r.x + r.w;
-const fighters = (W) => W.s.fighters.filter((f) => !f.dead);
+const fighters = (W) => W.s.bodies.filter((f) => !f.dead);
 const foes = (W, o) => fighters(W).filter((f) => f.slot !== o.r.owner);
 const midY = (f) => (f.body.top + f.body.bottom) / 2;
 const ready = (o, f, t) => { if ((o.seen[f.uid] || 0) > o.t) return false; o.seen[f.uid] = o.t + t; return true; };
@@ -18,7 +18,7 @@ const sound = (W, name, x, rate = 1, vol = 1) => W.s.sfx.play(name, { x, rate, v
 const nearest = (l, x, y) => l.reduce((a, f) => { const d = Math.hypot(f.x - x, midY(f) - y); return !a || d < a.d ? { f, d } : a; }, null);
 /** hold a creature where it is (glue, bear trap) */
 const pin = (e, x) => { e.x = x; e.vx = 0; e.sync(); };
-const creature = (W, f) => !W.s.fighters.includes(f);
+const creature = (W, f) => !W.s.bodies.includes(f);
 /** the lowest a falling column at x gets before something that does not burn stops it */
 const floorUnder = (W, x, y) => W.sf.land.concat(W.list.filter((q) => !q.broken && (q.p.id === 'stone' || q.p.id === 'floater')).map((q) => q.r)).reduce((m, r) => (x > r.x && x < r.x + r.w && r.y >= y && r.y < m ? r.y : m), W.s.arena.h + 40);
 const between = (ax, ay, bx, by, b) => { for (let i = 0; i <= 24; i++) { const x = ax + (bx - ax) * i / 24, y = ay + (by - ay) * i / 24; if (x > b.left && x < b.right && y > b.top && y < b.bottom) return true; } const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 6); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (x > b.left - 2 && x < b.right + 2 && y > b.top && y < b.bottom) return true; } return false; };

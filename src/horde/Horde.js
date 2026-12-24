@@ -49,6 +49,8 @@ export class Horde {
   load() { try { return JSON.parse(localStorage.getItem(KEY(this.modeKey))) || { wave: 0, score: 0 }; } catch (e) { return { wave: 0, score: 0 }; } }
   save() { try { const b = this.best; localStorage.setItem(KEY(this.modeKey), JSON.stringify(b)); } catch (e) { /* private mode: no memory */ } }
   get humans() { return this.s.fighters; }
+  /** every body a blow can land on or come from: the players and the second twins */
+  get bodies() { return this.s.bodies; }
   /** how many people are playing right now (somebody who left an online game does not count) */
   get players() { return Math.max(1, this.humans.filter((p) => !p.gone).length); }
   /** 1 + rate for every player beyond the first (see PER_PLAYER) */
@@ -228,7 +230,7 @@ export class Horde {
   // ---------------------------------------------------------------- the player hits enemies
   meleeTick() {
     const s = this.s;
-    for (const p of this.humans) {
+    for (const p of (this.bodies || this.humans)) {
       if (p.dead) continue; const hb = p.hitbox(); if (!hb) continue;
       for (const e of this.enemies) {
         if (e.dying) continue; const b = e.body;
@@ -263,7 +265,7 @@ export class Horde {
     if (slam) { x0 = en.x - reach * 1.5; x1 = en.x + reach * 1.5; this.s.vfx('wave', Math.round(en.x), Math.round(en.y), 1, 2, 0); this.s.cameras.main.shake(en.d.ai === 'golem' ? 340 : 240, en.d.ai === 'golem' ? 0.013 : 0.009); this.s.sfx.play('land', { x: en.x, vol: 1.4 }); }
     else if (en.boss) this.s.sfx.play('whooshLow', { x: en.x, vol: 1 });
     else this.s.sfx.play('whoosh', { x: en.x, rate: 0.8, vol: 0.7 });
-    for (const p of this.humans) {
+    for (const p of (this.bodies || this.humans)) {
       if (p.dead) continue; const b = p.body;
       if (x0 > b.right || x1 < b.left || y0 > b.bottom || y1 < b.top) continue;
       if (slam && Math.abs(b.bottom - this.s.arena.gy) > 14) continue;                    // the brute's shockwave runs along the floor: jump it
@@ -272,7 +274,7 @@ export class Horde {
   }
   /** a diving hornet: touching a fighter is the hit */
   enemyTouch(en, dmgMul) {
-    for (const p of this.humans) {
+    for (const p of (this.bodies || this.humans)) {
       if (p.dead) continue; const b = p.body, e = en.body;
       if (e.left - 3 > b.right || e.right + 3 < b.left || e.top - 3 > b.bottom || e.bottom + 3 < b.top) continue;
       this.hurtPlayer(en, p, { dmg: dmgMul }, Math.sign(p.x - en.x) || en.facing); return true;
@@ -331,7 +333,7 @@ export class Horde {
         }
         continue;
       }
-      for (const p of this.humans) {
+      for (const p of (this.bodies || this.humans)) {
         if (p.dead) continue; const b = p.body;
         if (sh.x < b.left - 2 || sh.x > b.right + 2 || sh.y < b.top - 2 || sh.y > b.bottom + 2) continue;
         sh.life = 0; const dir = Math.sign(sh.vx) || 1, res = this.hurtPlayer(sh.owner, p, { dmg: sh.dmg }, dir);

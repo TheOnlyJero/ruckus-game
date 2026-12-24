@@ -4,8 +4,12 @@
 
 // --- hats ---
 // import wizard from './hats/wizard.js';
+import knight from './hats/knight.js';
+import sleepycat from './hats/sleepycat.js';
 export const EXTRA_HATS = [
   // wizard,
+  knight,
+  sleepycat,
 ];
 
 // --- items ---
@@ -14,16 +18,24 @@ import yoyo from './items/yoyo.js';
 import watergun from './items/watergun.js';
 import diamondsword from './items/diamondsword.js';
 import revdoor from './items/revdoor.js';
+import fishingrod from './items/fishingrod.js';
+import paintbrush from './items/paintbrush.js';
 export const EXTRA_ITEMS = [
   // shuriken,
   yoyo,
   watergun,
   diamondsword,
   revdoor,
+  fishingrod,
+  paintbrush,
 ];
 
 // --- characters ---
 import angel from './characters/angel.js';
+import ink from './characters/ink.js';
+import twins from './characters/twins.js';
 export const EXTRA_CHARACTERS = [
   angel,
+  ink,
+  twins,
 ];

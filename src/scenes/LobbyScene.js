@@ -230,7 +230,7 @@ export class LobbyScene extends Phaser.Scene {
     this.skinName.setTexture(pixelText(this, sk.name, WHITE, 2, 0));
     const item = this.items[this.ed];
     this.itemLbl.setTexture(pixelText(this, this.two ? `P${this.ed + 1} ITEM` : 'ITEM', GOLD, 2, 2));
-    if (item) this.itemIcon.setTexture(this.itemIconFor(item)).setScale(Math.min(1, 40 / (item.frames[0].h * (item.frames[0].h * 2 > 40 ? 1 : 2)))).setVisible(true); else this.itemIcon.setVisible(false);
+    if (item) this.itemIcon.setTexture(this.itemIconFor(item)).setVisible(true).setScale(Math.min(1, 40 / (item.frames[0].h * (item.frames[0].h * 2 > 40 ? 1 : 2)), 44 / this.itemIcon.width)); else this.itemIcon.setVisible(false);
     this.itemNone.setVisible(!item);
     this.itemName.setTexture(pixelText(this, item ? item.name : 'NONE', WHITE, 2, 0));
     this.itemKind.setTexture(pixelText(this, item ? item.kind : '-', item ? GOLD : GREY, 1, 0));
@@ -498,7 +498,11 @@ export class LobbyScene extends Phaser.Scene {
 
   drawActor(dt) {
     const flame = Math.floor(this.time.now / 90) % 4;                                  // the bomb's fuse flickers
-    for (const h of this.heroes) { h.anim.renderer.itemFrame = flame; h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); h.tex.refresh(); }
+    for (const h of this.heroes) {
+      h.anim.renderer.itemFrame = flame; h.tex.context.putImageData(h.anim.update(dt, { speed: 0, vy: 0, onGround: true }), 0, 0); h.tex.refresh(); const two = !!CHARACTERS[this.chars[h.i]].twins, d = two ? Math.round(this.S * (this.two ? 7 : 11)) : 0; h.actor.x = h.cx + d;
+      if (two && !h.mate) h.mate = this.add.image(h.cx, h.actor.y, h.tex.key).setDepth(19).setFlipX(true);      // (TWINS: the second one next to him)
+      if (h.mate) h.mate.setVisible(two).setPosition(h.cx - d, h.actor.y).setAlpha(h.actor.alpha * 0.92).setTint(0xc8c8e0);
+    }
   }
 
   update(time, delta) {

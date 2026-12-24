@@ -22,7 +22,7 @@ Pixel-art stickman party fighter by TheOnlyJero, on phone and PC. Smash-style: d
 
 ## What is in the game
 - **Fighting:** random combo chain, aimed and air kicks, guard, parry, hit-stop.
-- **Fighters:** stick, brute, octo, angel. 13 hats. 7 items: bomb, molotov, boomerang, yo-yo, water gun, diamond sword, revolving door.
+- **Fighters:** stick, brute, octo, angel, INK, TWINS. 15 hats. 9 items: bomb, molotov, boomerang, yo-yo, water gun, diamond sword, revolving door, fishing rod, paintbrush. Shields also have ABSORB, styles also have DRUNKEN.
 - **Modes:** Versus (bots: easy, normal, hard, insane, dummy; 2 on one screen; online 2-4, FFA or 2v2), Horde (solo, 2 on one screen, online 2-4), training.
 - **Maps:** Chamber, Desert, Scorched (one screen each), Moonlit Ruins (5 screens, scrolling). Horde is Ruins only.
 - **Lobby:** GAME MODE bar + READY, then GAME MODES and PLAY screens. Online: host / join / no internet.

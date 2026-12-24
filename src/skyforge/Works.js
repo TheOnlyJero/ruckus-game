@@ -54,7 +54,7 @@ export class Works {
 
   // ---------------------------------------------------------------- what the behaviours use
   /** who can be touched. Given a part: only the creatures that are not on its owner's side (every fighter always counts) */
-  bodies(o = null) { const l = this.s.fighters.filter((f) => !f.dead); for (const e of this.sf.crew.list) if (!e.dying && !e.d.fly && (!o || e.slot !== o.r.owner)) l.push(e); return l; }
+  bodies(o = null) { const l = this.s.bodies.filter((f) => !f.dead); for (const e of this.sf.crew.list) if (!e.dying && !e.d.fly && (!o || e.slot !== o.r.owner)) l.push(e); return l; }
   isFoe(o, f) { return f.slot !== o.r.owner; }
   /** the "attacker" of a part's hits: on its owner's side, or on nobody's (all = the owner can be hurt too) */
   agent(slot, all = false, painted = null) {
@@ -68,7 +68,7 @@ export class Works {
     if (res === 'hit') { s.spark(x, y, [[255, 255, 255], [255, 226, 96]], 5); s.fx(dmg > 9 ? 'big' : 'small', x, y, dir); s.hitStop(0.03 + Math.min(0.04, dmg / 300)); s.sfx.play(dmg > 9 ? 'hitMed' : 'hitSmall', { x }); if (dmg > 7) s.cameras.main.shake(90, 0.004); } else { s.fx('block', x, y, dir); s.sfx.play('block', { x }); }
     return res;
   }
-  touch(o, f) { if (f.body && this.s.fighters.includes(f)) this.sf.ledger.touch(f.slot, o.r.owner, this.now); }
+  touch(o, f) { if (f.body && this.s.bodies.includes(f)) this.sf.ledger.touch(f.slot, o.r.owner, this.now); }
   /** the time that passes for fighter f while dt passes for part o (one of them may be in a time bubble) */
   own(f, o, dt) { return dt * this.sf.pace(f.x, f.y) / this.sf.pace(o.cx, o.cy); }
   every(o, dt) { o.cd -= dt; if (o.cd > 0) return false; o.cd = o.p.every; return true; }
@@ -113,7 +113,7 @@ export class Works {
   }
   /** punches break what can be broken (not your own) */
   melee() {
-    for (const p of this.s.fighters) {
+    for (const p of this.s.bodies) {
       const hb = !p.dead && p.hitbox(); if (!hb) continue;
       for (const c of this.chicks) if (overlap(hb, { x: c.x - 6, y: c.y - 6, w: 12, h: 12 })) c.dead = true;
       for (const o of this.list) { const k = KINDS[o.p.kind], ring = k && k.strike; if ((!ring && (!(o.hp > 0) || o.r.owner === p.slot)) || o.broken || o.seen['m' + p.uid] === p.moveId || !overlap(hb, o.r)) continue; o.seen['m' + p.uid] = p.moveId; if (ring) { k.strike(o, p, this); continue; } this.s.fx('small', Math.round(p.x + p.facing * 16), Math.round(hb.y + hb.h / 2), p.facing); this.s.sfx.play('hitMed', { x: o.cx }); this.s.hitStop(0.03); this.damage(o, p.move.dmg * p.stat.power); }

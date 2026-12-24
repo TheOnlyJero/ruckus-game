@@ -38,6 +38,9 @@ import { Boomerang } from '../items/Boomerang.js';
 import { YoYo } from '../items/YoYo.js';
 import { WaterStream } from '../items/WaterStream.js';
 import { RevDoor } from '../items/RevDoor.js';
+import { FishHook } from '../items/FishHook.js';
+import { Paint, PAINT_MODES } from '../items/Paint.js';
+import { Twins } from '../entities/Twins.js';
 import { MOLOTOV_FX } from '../items/molotovFx.js';
 import { pixelText } from '../ui/PixelText.js';
 import { prefs, buzz, strength } from '../menu/prefs.js';
@@ -78,7 +81,10 @@ export class GameScene extends Phaser.Scene {
   /** the frame size of an enemy sheet (the hand-made JSONs next to the PNGs say it too; these numbers are checked against them when the Horde starts) */
   sheetFrame(k) { return { zombie: { frameWidth: 64, frameHeight: 64 }, goblin: { frameWidth: 32, frameHeight: 32 }, hornet: { frameWidth: 56, frameHeight: 56 }, plane: { frameWidth: 40, frameHeight: 31 }, eye: { frameWidth: 64, frameHeight: 65 }, eye_boss: { frameWidth: 112, frameHeight: 113 }, spider_s: { frameWidth: 62, frameHeight: 54 }, spider_l: { frameWidth: 96, frameHeight: 79 }, slime: { frameWidth: 60, frameHeight: 64 }, bomber: { frameWidth: 54, frameHeight: 74 }, golem: { frameWidth: 173, frameHeight: 152 }, ghost: { frameWidth: 80, frameHeight: 82 } }[k]; }
   /** everything a hit can land on: the fighters, and in the Horde the enemies too (bombs, boomerangs, the yo-yo... all go through this) */
-  get targets() { return this.horde ? this.fighters.concat(this.horde.enemies) : this.skyforge ? this.fighters.concat(this.skyforge.crew.list) : this.fighters; }
+  get targets() { const l = this.bodies; return this.horde ? l.concat(this.horde.enemies) : this.skyforge ? l.concat(this.skyforge.crew.list) : l; }
+  /** the second bodies of the TWINS that are still in (src/entities/Twins.js), and every body a player has */
+  get partners() { const l = []; for (const f of this.fighters) if (f.twins && f.twins.alive) l.push(f.twins.b); return l; }
+  get bodies() { const p = this.partners; return p.length ? this.fighters.concat(p) : this.fighters; }
   /** the floor line under world x for something whose lowest point was at y: the arena's one floor, or in SKYFORGE whatever has been built there (far below the screen = nothing) */
   groundAt(x, y) { return this.skyforge ? this.skyforge.nav.floor(x, y) : this.arena.gy; }
 
@@ -184,6 +190,7 @@ export class GameScene extends Phaser.Scene {
     this.slotBrains = {};                                              // online: a player who left is played by a bot from then on
     this.tags = this.fighters.length > 2 ? this.fighters.map((f) => this.add.image(0, 0, pixelText(this, 'P' + (f.slot + 1), this.teams ? (f.team ? [255, 150, 60] : [90, 160, 255]) : [244, 246, 250], 1, 1)).setOrigin(0.5, 1).setDepth(54)) : null;
     for (const f of this.fighters) this.physics.add.collider(f, this.platforms);
+    for (const f of this.fighters) if (f.character.twins) new Twins(this, f);      // (he hangs on f.twins)
     this.slow = 1; this.freezeT = 0;
     this.bombs = []; this.patches = []; this.bombId = 0;                                   // bombs in the world (the host simulates them, the guest shows them)
     for (const [k, e, loop] of [['fx_burst', MOLOTOV_FX.fire, 0], ['fx_glass', MOLOTOV_FX.glass, 0], ['fx_patch', MOLOTOV_FX.patch, 1]]) {
@@ -370,7 +377,7 @@ export class GameScene extends Phaser.Scene {
     const [p1, p2] = this.fighters;
     if (this.horde) this.horde.update(dt, rdt);
     this.dazeTick(dt); this.afx.frame();
-    if (this.skyforge) { const hold = this.skyforge.update(rdt, dt); if (hold) { this.updateTags(); return; } }
+    if (this.skyforge) { const hold = this.skyforge.update(rdt, dt); if (hold) { this.twinStep(dt); this.updateTags(); return; } }
     if (this.netSession) this.updateNetTag();
     this.updateTags();
     if (this.guest) { this.updateGuest(rdt, dt); return; }
@@ -396,13 +403,15 @@ export class GameScene extends Phaser.Scene {
       p1.step([this.touch, this.keyboard], dt);
       if (p2) p2.step(this.two ? [this.keyboard2, this.touch.p2] : [this.brain], dt);
     }
+    this.twinStep(dt);
     if (this.gates) for (const f of this.fighters) this.gates.fighter(f);
-    if (this.match.fighting && !frozen) for (const a of this.fighters) for (const v of this.fighters) if (a !== v && a.team !== v.team) this.resolve(a, v);
+    const all = this.bodies; if (this.match.fighting && !frozen) for (const a of all) for (const v of all) if (a !== v && a.team !== v.team) this.resolve(a, v);
     this.showCombos(); this.qolTick(rdt);
     this.match.update(rdt);
     if (this.netSession) this.netSession.hostTick(this);
   }
 
+  twinStep(dt) { for (const f of this.fighters) if (f.twins) f.twins.step(dt); }
   /** the nearest fighter that is not on his team and still in the game (what a bot aims at) */
   nearestFoe(me) {
     let best = null, bd = 1e9;
@@ -448,7 +457,7 @@ export class GameScene extends Phaser.Scene {
     this.patches = this.patches.filter((p) => { if (p.dead) p.destroy(); return !p.dead; });
     n.applyLatest(this);
     for (const f of this.fighters) f.step([], dt);
-    this.showCombos(); this.qolTick(rdt);
+    this.twinStep(dt); this.showCombos(); this.qolTick(rdt);
     this.match.update(rdt);
   }
   /** online: show whether the match runs phone to phone (DIRECT) or through the server (RELAY) */
@@ -487,13 +496,15 @@ export class GameScene extends Phaser.Scene {
     if (!hb || vic.dead || vic.lastHitBy[att.uid] === att.moveId) return;
     const b = vic.body;
     if (hb.x > b.right || hb.x + hb.w < b.left || hb.y > b.bottom || hb.y + hb.h < b.top) return;
-    const m = att.move, dir = att.facing, mul = att.combo.damageMul, counter = att.counterT > 0 && !m.grab && !m.special, dmg = m.dmg * mul * att.stat.power * (counter ? 1.5 : 1);
-    const res = vic.receive({ id: att.moveId, dmg, dir, knock: m.knock, reaction: m.reaction, src: att, melee: true, grab: !!m.grab });
+    const m = att.move, dir = att.facing, mul = att.combo.damageMul, counter = att.counterT > 0 && !m.grab && !m.special, saved = att.absorb > 0 && !m.grab ? att.absorb : 0, dmg = m.dmg * mul * att.stat.power * (counter ? 1.5 : 1) + saved;
+    const res = vic.receive({ id: att.moveId, dmg, dir, knock: saved ? { angle: m.knock.angle, mul: m.knock.mul * (1 + saved / 40) } : m.knock, reaction: m.reaction, src: att, melee: true, grab: !!m.grab });
     if (res === 'none') return;
     if (res === 'parried') { vic.lastHitBy[att.uid] = att.moveId; this.parryFx(att, vic, dir, Math.round(dir > 0 ? b.left : b.right), Math.round(hb.y + hb.h / 2)); return; }
     vic.lastHitBy[att.uid] = att.moveId;
     const px = Math.round(dir > 0 ? b.left : b.right), py = Math.round(hb.y + hb.h / 2);
     if (res === 'hit' && m.grab) { vic.setPosition(Math.round(att.x + dir * 8), Math.round(att.y - 18)); this.sfx.play('land', { x: px, vol: 1.2 }); this.cameras.main.shake(180, 0.008); this.popText(att.x, att.y - 34, 'GRAB!', [190, 120, 255]); }      // GRAPPLER: lifted over his head, then thrown behind him
+    if (res === 'hit' && saved) { att.absorb = 0; this.popText(att.x, att.y - 34, 'RELEASE!', [255, 140, 220]); this.vfx('ring', px, py, dir, 30, 1); this.spark(px, py, [[255, 140, 220], [255, 255, 255]], 10); }      // ABSORB
+    if (res === 'hit' && att.character.moveset === 'ink') this.inkSpot(att, vic.x, vic.body.bottom);
     if (res === 'hit' && counter) { att.counterT = 0; this.popText(att.x, att.y - 34, 'COUNTER!', [255, 110, 90]); }      // BOXER
     if (res === 'hit') {
       att.combo.landed(); att.stats.hits++; att.stats.dealt += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, att.combo.count);
@@ -573,6 +584,27 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 16, alpha: 0, delay: 380, duration: 340, onComplete: () => t.destroy() });
   }
 
+  /** INK landed a hit: some of him stays on the floor there (4 spots at most) */
+  inkSpot(f, x, y) {
+    if (x < 10 || x > this.arena.w - 10) return; const g = this.floorAt(x, y - 4); if (g == null || g > y + 120) return; const mine = this.bombs.filter((b) => b.kind === 'paint' && b.mode === 'ink' && b.owner === f && !b.dead);
+    const near = mine.find((b) => Math.abs(b.x - x) < 26 && Math.abs(b.y - g) < 4); if (near) { near.t = Math.min(near.t, 0.2); return; } if (mine.length >= 4) mine[0].dead = true;
+    this.addPaint({ owner: f, oi: this.fighters.indexOf(f), mode: 'ink', x, y: g, item: f.item }); this.spark(Math.round(x), Math.round(g - 3), [[18, 14, 36], [60, 48, 102], [140, 132, 208]], 5);
+  }
+  addPaint(o) { const b = new Paint(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  addHook(o) { const b = new FishHook(this, { id: ++this.bombId, ...o }); this.bombs.push(b); return b; }
+  /** the fishing hook catches somebody. Returns 'hit' / 'blocked' / 'none' */
+  hookHit(b, f, { dmg, dir, angle, mul, trip = false }) {
+    const o = b.owner, res = f.receive({ src: o, id: ++this.bombId + 8000, dmg, dir, knock: { angle, mul }, reaction: trip ? 'swept' : 'fold' }), x = Math.round(f.x), y = Math.round(trip ? f.body.bottom - 6 : f.y - 4);
+    if (res === 'hit') { if (o) { o.stats.hits++; o.stats.dealt += dmg; } this.spark(x, y, [[255, 255, 255], [224, 60, 60], [188, 202, 223]], 6); this.fx('small', x, y, dir); this.hitStop(0.04); this.sfx.play('hitSmall', { x, rate: 1.2 }); }
+    else if (res === 'blocked') { this.fx('block', x, y, dir); this.sfx.play('block', { x }); }
+    return res;
+  }
+  /** somebody ran over wet paint */
+  paintSlip(b, f) {
+    const dir = Math.sign(f.body.velocity.x) || 1, res = f.receive({ src: b.owner, id: ++this.bombId + 9000, dmg: 3, dir, knock: { angle: 0.9, mul: 0.45 }, reaction: 'swept' }); if (res !== 'hit') return;
+    if (b.owner) { b.owner.stats.hits++; b.owner.stats.dealt += 3; } this.popText(f.x, f.y - 30, 'SLIP!', [255, 236, 40]); this.sfx.play('whoosh', { x: f.x, rate: 1.7 }); this.spark(Math.round(f.x), Math.round(f.body.bottom - 2), [[255, 134, 196], [255, 255, 255]], 6);
+  }
+
   // ---- the item: the bomb ----
   /** a fighter's special reaches its moment (host only): throw the bomb, set it as a mine, or blast off the ground */
   useSpecial(f, kind, aim, moveX) {
@@ -627,6 +659,14 @@ export class GameScene extends Phaser.Scene {
       const slam = kind === 'dslam';
       this.addDoor({ owner: f, oi: this.fighters.indexOf(f), mode: slam ? 'slam' : 'trap', x: f.x + dir * (slam ? 26 : 40), y: f.body.bottom, facing: dir, item: f.item });
       f.specialCd = 99; this.sfx.play(slam ? 'whoosh' : 'land', { x: f.x, rate: slam ? 0.7 : 1.1, vol: 0.8 });
+    } else if (kind === 'hthrow' || kind === 'hup' || kind === 'hdown') {            // the fishing rod (src/items/FishHook.js)
+      const mode = kind === 'hup' ? 'up' : kind === 'hdown' ? 'down' : 'throw', h = f.handPos(); if (mode === 'up') f.blastUsed = true;
+      this.addHook({ owner: f, oi: this.fighters.indexOf(f), mode, x: h[0] + dir * 14, y: mode === 'down' ? f.body.bottom - 3 : h[1] - 6, facing: dir, item: f.item }); f.specialCd = 99; this.sfx.play('whoosh', { x: f.x, rate: 1.3 });
+    } else if (kind === 'pwall' || kind === 'pplat' || kind === 'pfloor') {          // the paintbrush (src/items/Paint.js). The stroke itself hits through the move's hitbox
+      const oi = this.fighters.indexOf(f), W = this.arena.w; this.sfx.play('splash', { x: f.x, rate: kind === 'pplat' ? 1.2 : 1 });
+      if (kind === 'pplat') { f.blastUsed = true; f.setVelocityY(Math.min(f.body.velocity.y, -340 * U)); this.addPaint({ owner: f, oi, mode: 'plat', x: Math.max(30, Math.min(W - 30, f.x + dir * 6)), y: Math.min(f.body.bottom + 3, (this.floorAt(f.x, f.body.bottom - 2) ?? 1e9) - 34), facing: dir, item: f.item }); }
+      else { const x = f.x + dir * (kind === 'pwall' ? 34 : 56), y = this.floorAt(x, f.body.bottom - 8); if (y != null && y < f.body.bottom + (kind === 'pwall' ? 70 : 16) && x > 8 && x < W - 8) this.addPaint({ owner: f, oi, mode: kind === 'pwall' ? 'wall' : 'floor', x, y, facing: dir, item: f.item }); }
+      this.spark(Math.round(f.x + dir * 26), Math.round(f.y), [[255, 134, 196], [84, 200, 232], [255, 223, 77]], 9);
     } else if (kind === 'wspray') {                                      // the water gun: a stream that runs while the button is held (WaterStream.end sets the wait)
       this.addStream({ owner: f, oi: this.fighters.indexOf(f), facing: dir, item: f.item });
       f.specialCd = 99;
@@ -778,8 +818,8 @@ export class GameScene extends Phaser.Scene {
       const item = ITEMS[ii] || null;
       seen.add(id);
       let b = this.bombs.find((o) => o.id === id);
-      if (!b) { b = mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', scale: aux || 1, sim: false, facing, item }); this.bombs.push(b); }
-      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4) b.phase = aux & 3; if (mine === 5) b.aux = aux; if (mine === 6) b.aux_ = aux;
+      if (!b) { b = mine === 8 ? new Paint(this, { id, x, y, oi, mode: PAINT_MODES[aux] || 'floor', sim: false, facing, item }) : mine === 7 ? new FishHook(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 6 ? new RevDoor(this, { id, x, y, oi, mode: aux ? 'trap' : 'slam', sim: false, facing, item }) : mine === 5 ? new WaterStream(this, { id, oi, sim: false, facing, item }) : mine === 4 ? new YoYo(this, { id, x, y, oi, mode: ['throw', 'up', 'down'][aux >> 2] || 'throw', sim: false, facing, item }) : mine === 3 ? new Boomerang(this, { id, x, y, sim: false, facing, item }) : mine === 2 ? new Bottle(this, { id, x, y, sim: false, facing, item }) : new Bomb(this, { id, x, y, kind: mine === 1 ? 'mine' : 'throw', scale: aux || 1, sim: false, facing, item }); this.bombs.push(b); }
+      b.tx = x; b.ty = y; b.facing = facing; if (mine === 4 || mine === 7) b.phase = aux & 3; if (mine === 5) b.aux = aux; if (mine === 6) b.aux_ = aux;
     }
     this.bombs = this.bombs.filter((b) => { if (!seen.has(b.id)) { b.destroy(); return false; } return true; });
   }

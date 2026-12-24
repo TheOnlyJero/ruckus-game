@@ -53,7 +53,7 @@ export class BotBrain extends Pad {
     // the item: lob the bomb from a distance now and then; when it has been blown off the side, a blast jump to get back
     if (me.itemReady && me.item && !me.move) {
       if (!grounded && me.y > arena.gy - 10 && (me.x < 20 || me.x > arena.w - 20) && !me.blastUsed) { this.moveY = -1; this.moveX = me.x < 20 ? 0.6 : -0.6; this._special = true; return; }
-      const how = me.item.behave, [near, far] = how === 'yoyo' ? [30, 105] : how === 'watergun' ? [25, 125] : [70, 210];      // each item has its own good distance
+      const how = me.item.behave, [near, far] = how === 'yoyo' ? [30, 105] : how === 'watergun' ? [25, 125] : how === 'rod' ? [50, 145] : how === 'brush' ? [16, 48] : [70, 210];      // each item has its own good distance
       if (adx > near && adx < far && Math.abs(foe.y - me.y) < 60 && Math.random() < 0.004 + 0.01 * L) { this._special = true; if (how === 'watergun') this._specialHold = 0.5 + Math.random() * 1.4; }      // (the stream runs while the bot "holds" the button)
     }
     this.moveX = 0.07 * dir;                                                  // always face you
@@ -214,6 +214,12 @@ export class InsaneBrain extends Pad {
       if (adx < 34 && aligned && grounded) return fire();                                                         // side slam
       if (foeAbove && adx < 30 && grounded) { up = -1; return fire(); }                                           // carousel lift
       if (grounded && adx > 40 && adx < 90 && (p.rush > 0.35 || foeAtk === false && Math.random() < 0.012)) { up = 1; return fire(); }      // floor trap where you will run in
+    } else if (how === 'rod') {
+      if (grounded && adx > 24 && adx < 112 && foeGrounded && aligned && Math.random() < 0.02 + 0.03 * F + (foe.guarding ? 0.06 : 0)) { up = 1; return fire(); }      // a turtle: take his feet
+      if (pad > 48 && pad < 150 && ay < 24 && !foe.guarding && Math.random() < 0.05 + 0.05 * F) return fire();
+    } else if (how === 'brush') {
+      if (adx < 44 && aligned && grounded && (foeAtk || Math.random() < 0.03 + 0.02 * F)) return fire();          // the stroke hits, the wall stays between you
+      if (grounded && foeGrounded && adx > 50 && adx < 120 && (p.rush > 0.35 || Math.random() < 0.01)) { up = 1; return fire(); }
     } else if (how === 'yoyo') {
       if (pad > 22 && pad < 112 && aligned) { return fire(); }
     } else if (how === 'watergun') {

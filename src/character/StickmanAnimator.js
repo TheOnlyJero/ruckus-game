@@ -86,7 +86,11 @@ export class StickmanAnimator {
       }
       else final = lerpPose(move.hit, final, smooth(0, r, at - w - a));
     }
+    if (this.drunk) {                                             // DRUNKEN style: he never stands quite still
+      const k = (1 - this.hurtW) * (1 - 0.7 * this.guardW) * (move ? 0.35 : 1), t = this.t, w = 1 - 0.5 * this.moveW; final = { ...final, lean: final.lean + k * w * (0.2 * Math.sin(t * 2.1) + 0.08 * Math.sin(t * 3.7)), headLean: final.headLean - k * (0.22 * Math.sin(t * 2.1 + 0.8)), dx: final.dx + k * w * 1.6 * Math.sin(t * 2.1 + 0.3) };
+    }
     if (this.hurtW > 0.01) final = lerpPose(final, this.hurtPose, this.hurtW);
+    this.puddle = approach(this.puddle || 0, this.melt ? 1 : 0, 24, dt); this.renderer.puddle = this.puddle > 0.02 ? this.puddle : 0; this.renderer.inkGround = onGround;
     if (this.floatIdle) {      // the ANGEL hovers only while he stands: walking, jumping, guarding, attacking and being hit put him back on the floor
       const want = (1 - this.moveW) * (1 - this.air) * (1 - this.guardW) * (1 - this.hurtW) * (move ? 0 : 1);
       this.hover = approach(this.hover || 0, want, 7, dt);
